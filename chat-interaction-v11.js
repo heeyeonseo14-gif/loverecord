@@ -245,7 +245,7 @@
       menu.hidden=true;menuOpen=false;plus.textContent='＋';
       const action=button.dataset.lrAction;
       if(action==='image') $('lrChatImageInput').click();
-      if(action==='sticker') openStickerPicker();
+      if(action==='sticker'){ if(window.LRStickerCenter?.open) window.LRStickerCenter.open(); else openStickerPicker(); }
       if(action==='transfer') sendTransfer();
       if(action==='location') sendLocation();
       if(action==='schedule') openSchedule();
@@ -439,7 +439,15 @@
       const bubble=row.querySelector('.chat-bubble');if(!bubble)return;
       if(msg.kind==='sticker'&&msg.attachmentId){
         bubble.textContent='表情包加载中…';
-        attachmentUrl(msg.attachmentId).then(url=>{if(url&&bubble.isConnected)bubble.innerHTML='<img class="lr-sticker-image" src="'+url+'" alt="表情包">';else if(bubble.isConnected)bubble.textContent='表情包无法读取';}).catch(()=>{bubble.textContent='表情包无法读取';});
+        attachmentUrl(msg.attachmentId).then(url=>{
+          if(!url||!bubble.isConnected){if(bubble.isConnected)bubble.textContent='表情包无法读取';return;}
+          const image=document.createElement('img');image.className='lr-sticker-image';image.alt='表情包';
+          image.onload=()=>{
+            const compact=msg.stickerDisplayMode ? msg.stickerDisplayMode==='compact' : (image.naturalWidth>0&&image.naturalHeight>0&&Math.max(image.naturalWidth,image.naturalHeight)<=420&&image.naturalWidth*image.naturalHeight<=176400);
+            bubble.classList.toggle('lrsc-sticker-compact',compact);bubble.classList.toggle('lrsc-sticker-bubble',!compact);
+          };
+          image.src=url;bubble.replaceChildren(image);
+        }).catch(()=>{bubble.textContent='表情包无法读取';});
       } else if(msg.kind==='image'&&msg.attachmentId){
         bubble.textContent='图片加载中…';
         attachmentUrl(msg.attachmentId).then(url=>{if(url&&bubble.isConnected)bubble.innerHTML='<img class="lr-chat-image" src="'+url+'" alt="聊天图片">';else if(bubble.isConnected)bubble.textContent='图片无法读取';}).catch(()=>{bubble.textContent='图片无法读取';});
@@ -581,8 +589,9 @@
   function exposeGroupActionBridge() {
     window.LRChatInteractionV11 = {
       saveAttachment,
+      sendStickerForSingle: message => pushMessage(message),
       loadAttachmentDataUrl: attachmentDataUrl,
-      openStickerPickerForGroup: onSend => openStickerPicker(onSend),
+      openStickerPickerForGroup: onSend => window.LRStickerCenter?.open ? window.LRStickerCenter.open(onSend) : openStickerPicker(onSend),
       openTransferForGroup: onSend => sendTransfer(onSend),
       openLocationForGroup: onSend => sendLocation(onSend),
       openScheduleFor: contactId => openSchedule(String(contactId||'')),

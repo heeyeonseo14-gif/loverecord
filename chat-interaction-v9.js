@@ -449,7 +449,7 @@
         } catch (stickerError) { console.warn('[LOVE RECORD] sticker library read failed in actual reply path', stickerError); }
       }
       savedStickers = Array.isArray(savedStickers) ? savedStickers.filter(x => x && x.id != null && x.attachmentId != null) : [];
-      const stickerListText = savedStickers.map(x => `${x.id}（分类：${x.category || '自定义'}${x.name ? '；名称：' + x.name : ''}）`).join('；');
+      const stickerListText = savedStickers.map(x => `${x.id}（分类：${(Array.isArray(x.categories)&&x.categories.length?x.categories:[x.category||'自定义']).join('、')}${x.name ? '；名称：' + x.name : ''}）`).join('；');
       const stickerPrompt = !stickerSyncOn ? '用户已关闭 AI 表情包同步，不要发送表情包。' : savedStickers.length
         ? `用户真实收藏的表情包如下：${stickerListText}。你可以根据角色当下情绪和聊天语境自然、自主地发送一张。若决定发送，必须输出机器标记 [[LR_STICKER:收藏ID]]，ID 必须逐字取自清单。绝不能把文件名或表情包描述当成图片发送。用户明确要求测试或发送表情包时，必须选择一张。`
         : '当前没有可用的已收藏表情包，不要编造图片或文件名。';
@@ -478,7 +478,7 @@
         const categoryWords = {
           '开心':['开心','高兴','快乐','兴奋','欢呼','喜悦','happy','joy'], '伤心':['伤心','难过','哭','委屈','眼泪','sad','cry'],
           '生气':['生气','愤怒','恼火','angry','mad'], '平静':['平静','淡定','无表情','冷静','祥和','心如止水','波澜不惊','安详','无聊','bored','calm','neutral'],
-          '可爱':['可爱','萌','猫','小猫','狗','小狗','cute'], '撒娇':['撒娇','求抱抱','贴贴'], '害羞':['害羞','脸红','不好意思'],
+          '可爱':['可爱','萌','猫','小猫','狗','小狗','cute'], '搞笑':['搞笑','哈哈','笑死','好笑','meme','funny','lol'], '委屈':['委屈','难受','不开心','可怜','心酸'], '爱意':['爱你','喜欢你','想你','亲爱的','心动','love','heart'], '撒娇':['撒娇','求抱抱','贴贴'], '害羞':['害羞','脸红','不好意思'],
           '亲亲':['亲亲','亲吻','kiss'], '疑惑':['疑惑','问号','困惑'], '无奈':['无奈','无语','叹气'], '晚安':['晚安','睡觉','困了']
         };
         const searchText = (pendingUserText + '\n' + rawReply).toLowerCase();
@@ -489,7 +489,7 @@
           chosenSticker = savedStickers.find(x => String(x.name || '').toLowerCase() === stem || String(x.name || '').toLowerCase().includes(stem)) || null;
         }
         if (!chosenSticker && (explicitStickerRequest || /(?:表情包|贴图|贴纸)/i.test(rawReply))) {
-          chosenSticker = savedStickers.find(x => String(x.category || '') === wantedCategory) || savedStickers[0] || null;
+          chosenSticker = savedStickers.find(x => (Array.isArray(x.categories)&&x.categories.length?x.categories:[x.category||'']).includes(wantedCategory)) || savedStickers[0] || null;
         }
         if (chosenSticker) {
           rawReply = rawReply.replace(/[【\[][^】\]\n]+?\.(?:png|jpe?g|gif|webp|bmp)[】\]]/gi, '').replace(/[^。！？\n]*(?:发来一张|发送了一张|发了一个|表情包图片|表情包|贴图|贴纸|配字|图片是)[^。！？\n]*[。！？]?/gi, '').trim();
@@ -543,8 +543,8 @@
       if (chosenSticker && chosenSticker.attachmentId != null) {
         current.splice(Math.min(requestBoundary + newMessages.length, current.length), 0, {
           role:'assistant', kind:'sticker', attachmentId:chosenSticker.attachmentId,
-          stickerId:String(chosenSticker.id), stickerCategory:String(chosenSticker.category || '自定义'),
-          text:'[表情包：'+String(chosenSticker.category || '自定义')+']', at:now + newMessages.length, turnId:'ai-'+now
+          stickerId:String(chosenSticker.id), stickerCategory:String(chosenSticker.category || chosenSticker.categories?.[0] || '未分类'), stickerCategories:Array.isArray(chosenSticker.categories)?chosenSticker.categories.slice():[String(chosenSticker.category||'未分类')], stickerPackageId:String(chosenSticker.packageId||''),
+          text:'[表情包：'+(Array.isArray(chosenSticker.categories)?chosenSticker.categories.join(' / '):String(chosenSticker.category || '未分类'))+']', at:now + newMessages.length, turnId:'ai-'+now
         });
       }
       latest[id] = current;

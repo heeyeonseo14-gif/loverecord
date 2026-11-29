@@ -82,7 +82,7 @@ async function renderGroupList(){const list=ensureGroupList();if(!list)return;tr
  }catch(err){console.warn('[LOVE RECORD] group list render failed',err)}}
 function setChatTopBar(group){const bar=$('systemAppbar'),title=$('systemAppTitle'),action=$('systemAppbarAction'),back=bar?.querySelector('.system-back');bar?.classList.add('show');if(title)title.textContent=settingsOpen?'群聊设置':(group.name||'群聊');if(action){action.hidden=!!settingsOpen;action.textContent='⚙';action.setAttribute('aria-label','群聊设置')}if(back)back.removeAttribute('data-launch-home')}
 function groupMessageBody(m){
- if(m.kind==='image'||m.kind==='sticker')return `<div class="lr-group-attachment" data-group-attachment="${esc(m.attachmentId)}" data-group-attachment-kind="${m.kind}">图片加载中…</div>`;
+ if(m.kind==='image'||m.kind==='sticker')return `<div class="lr-group-attachment" data-group-attachment="${esc(m.attachmentId)}" data-group-attachment-kind="${m.kind}" data-group-attachment-mode="${esc(m.stickerDisplayMode||'')}">图片加载中…</div>`;
  if(m.kind==='transfer'){
   const status=m.transferStatus==='accepted'?'已接收':m.transferStatus==='refunded'?'已退还':'';
   const canResolve=m.senderType==='character'&&!status;
@@ -102,7 +102,7 @@ function groupMessageMarkup(m,group){
  const isUser=m.senderType==='user';const name=isUser?groupUserNickname(group):(m.senderNameSnapshot||getName(m.senderId));
  return `<article class="lr-group-message-row ${isUser?'is-user':'is-character'} ${selected?'is-selected':''}" data-group-message-id="${esc(m.id)}" data-created-at="${Number(m.createdAt)||0}"><div class="lr-group-message-avatar">${messageAvatar(m,group)}</div><div class="lr-group-message-content"><div class="lr-group-message-name">${esc(name)} <time>${esc(timeLabel(m.createdAt))}</time></div>${groupMessageQuoteMarkup(m)}<div class="lr-group-message-bubble ${m.kind==='image'?'has-image':''} ${m.kind==='sticker'?'has-sticker':''}">${groupMessageBody(m)}</div></div></article>`;
 }
-async function hydrateGroupAttachments(root=$('lrGroupMessages')){const bridge=window.LRChatInteractionV11;if(!bridge?.loadAttachmentDataUrl||!root)return;for(const node of root.querySelectorAll('[data-group-attachment]')){const id=node.dataset.groupAttachment,kind=node.dataset.groupAttachmentKind;try{const url=await bridge.loadAttachmentDataUrl(id);if(!url||!node.isConnected)continue;const img=document.createElement('img');img.src=url;img.alt=kind==='sticker'?'表情包':'聊天图片';img.className=kind==='sticker'?'lr-group-sticker-image':'lr-group-chat-image';node.replaceChildren(img)}catch(err){if(node.isConnected)node.textContent='图片无法读取'}}}
+async function hydrateGroupAttachments(root=$('lrGroupMessages')){const bridge=window.LRChatInteractionV11;if(!bridge?.loadAttachmentDataUrl||!root)return;for(const node of root.querySelectorAll('[data-group-attachment]')){const id=node.dataset.groupAttachment,kind=node.dataset.groupAttachmentKind;try{const url=await bridge.loadAttachmentDataUrl(id);if(!url||!node.isConnected)continue;const img=document.createElement('img');img.alt=kind==='sticker'?'表情包':'聊天图片';img.className=kind==='sticker'?'lr-group-sticker-image':'lr-group-chat-image';if(kind==='sticker'){img.onload=()=>{const bubble=node.closest('.lr-group-message-bubble');if(!bubble)return;const forced=node.dataset.groupAttachmentMode;const compact=forced?forced==='compact':(img.naturalWidth>0&&img.naturalHeight>0&&Math.max(img.naturalWidth,img.naturalHeight)<=420&&img.naturalWidth*img.naturalHeight<=176400);bubble.classList.toggle('is-sticker-compact',compact);bubble.classList.toggle('is-sticker-bubble',!compact)}}img.src=url;node.replaceChildren(img)}catch(err){if(node.isConnected)node.textContent='图片无法读取'}}}
 function renderGroupMessages(messages,group){const box=$('lrGroupMessages');if(!box)return;const root=$('lrGroupConversation');if(root)root.dataset.lrGroupId=String(group.id);let previousAt=0;const content=messages.map(m=>{const at=Number(m.createdAt)||0;const divider=at&&previousAt&&at-previousAt>=10*60*1000?groupTimeDividerMarkup(at):'';if(at)previousAt=at;return divider+groupMessageMarkup(m,group)}).join('');box.innerHTML=messages.length?content:'<div class="lr-group-empty">群聊还没有消息。<br>说点什么，让大家认识一下吧 ♡</div>';box.scrollTop=box.scrollHeight;hydrateGroupAttachments(box);updateGroupMessageToolbar();}
 function appendGroupMessageToView(message,group){
  if(activeGroupId!==String(group.id)||settingsOpen)return;
@@ -288,6 +288,9 @@ const GROUP_STICKER_KEYWORDS={
  '生气':['生气','愤怒','恼火','气死','angry','mad'],
  '平静':['平静','淡定','无表情','冷静','祥和','心如止水','波澜不惊','安详','平和','calm','neutral','serene'],
  '可爱':['可爱','萌','猫','小猫','狗','小狗','卡皮巴拉','cute','kawaii'],
+ '搞笑':['搞笑','哈哈','笑死','好笑','逗','meme','funny','lol'],
+ '委屈':['委屈','难受','不开心','可怜','心酸','🥺'],
+ '爱意':['爱你','喜欢你','想你','亲爱的','心动','爱意','love','heart'],
  '撒娇':['撒娇','求抱抱','贴贴','乖','clingy'],
  '害羞':['害羞','脸红','不好意思','shy','blush'],
  '亲亲':['亲亲','亲吻','kiss'],
@@ -296,7 +299,7 @@ const GROUP_STICKER_KEYWORDS={
  '晚安':['晚安','睡觉','困了','goodnight','sleepy']
 };
 function detectGroupStickerCategory(text,items){
- const value=String(text||'').toLowerCase(),categories=[...new Set((items||[]).map(x=>String(x?.category||'')).filter(Boolean))];
+ const value=String(text||'').toLowerCase(),categories=[...new Set((items||[]).flatMap(x=>Array.isArray(x?.categories)&&x.categories.length?x.categories:[x?.category||'']).map(x=>String(x||'')).filter(Boolean))];
  const bracket=value.match(/[【\[（(]\s*([^】\]）)]+)\s*[】\]）)]/);
  if(bracket&&categories.includes(bracket[1].trim()))return bracket[1].trim();
  for(const category of categories)if(value.includes(category.toLowerCase()))return category;
@@ -307,13 +310,12 @@ async function getUsableGroupStickers(){
  let items=[];
  try{items=typeof window.lrGetStickerItems==='function'?await window.lrGetStickerItems():[]}catch(error){console.warn('[LOVE RECORD] group sticker metadata unavailable',error);return []}
  if(!Array.isArray(items)||!items.length)return [];
- const loader=window.lrLoadChatAttachmentDataUrl||window.LRChatInteractionV11?.loadAttachmentDataUrl;
- if(typeof loader!=='function'){console.warn('[LOVE RECORD] group sticker attachment loader unavailable');return []}
  const usable=[];
- for(const item of items.slice(0,120)){
+ for(const item of items){
   if(!item||item.id==null||item.attachmentId==null)continue;
-  try{const data=await loader(item.attachmentId);if(/^data:image\//i.test(String(data||'')))usable.push({...item});}
-  catch(error){console.warn('[LOVE RECORD] unusable group sticker attachment',item.id,error)}
+  // Do not materialize every image as a base64 data URL: large user libraries stay
+  // lightweight, and the selected attachment is loaded only when a message renders.
+  usable.push({...item});
  }
  return usable;
 }
@@ -323,7 +325,7 @@ function buildGroupSystem(group,activeMembers,history,stickerItems=[],stickerEna
  const userProfile=groupUserProfile(group),userPersona=groupUserPersona(group),userNickname=groupUserNickname(group);
  const userProfileText=`当前真实用户的群聊资料：群昵称=${userNickname}；群头像=${userProfile.avatar?'已设置':'未设置'}；所选自设=${userPersona?.name||'未指定'}；自设用户昵称=${userPersona?.nickname||''}；身份=${userPersona?.role||''}；人设=${userPersona?.persona||[userPersona?.personality,userPersona?.appearance,userPersona?.speech].filter(Boolean).join('；')||''}；背景故事=${userPersona?.background||''}。这些资料只用于理解用户本人，不可把用户当成 AI 群成员，也不可替用户生成台词或行动。若自然地直接称呼或 @ 用户，只能使用群昵称“${userNickname}”；若使用 @，正文中写作 @${userNickname}。禁止猜测或使用任何固定姓名。`;
  const memberProfiles=activeMembers.map(m=>{const p=getPerson(m.contactId)||{},meta=host().getChatMeta?.(m.contactId)||{};return `角色 ID：${m.contactId}\n姓名：${p.name||m.name}\n身份：${p.role||m.role||''}\n人设：${p.persona||p.personality||''}\n背景：${p.background||''}\n人物规则：${p.instructions||'保持人物一致，不要替用户决定行动、台词或情绪。'}\n个人长期记忆：${String(meta.longTermMemory||'暂无').slice(0,2500)}`}).join('\n\n---\n\n');
- const stickerList=stickerItems.map(x=>`${x.id}（分类：${x.category||'自定义'}${x.name?'；名称：'+x.name:''}）`).join('；');
+ const stickerList=stickerItems.map(x=>`${x.id}（分类：${(Array.isArray(x.categories)&&x.categories.length?x.categories:[x.category||'未分类']).join('、')}${x.name?'；名称：'+x.name:''}）`).join('；');
  const stickerRules=stickerEnabled&&stickerItems.length?`\n用户真实收藏的表情包库（只能使用以下 ID）：${stickerList}。每位角色都可以像单聊一样，根据自己的语气、情绪和聊天语境决定是否发送。若要发送，优先在对应消息对象中设置 kind="sticker"、stickerId 为准确 ID；也可在 text 中添加 [[LR_STICKER:准确ID]] 标记。ID 必须逐字来自清单，不能自己编造图片；一次群聊回复最多一张，适合时再发，不要每条都发。用户明确要求发送、测试或展示表情包时，必须选择一张真实收藏图片并返回 kind="sticker" 与 stickerId，不能只用文字说"发了表情包"。`: '\n用户已关闭 AI 表情包同步，或者没有可用的收藏表情包。禁止生成表情包消息。';
  const timeZone=groupTimeZone(group);const strictTime=group.strongTimeAwarenessEnabled!==false;const timeRules=strictTime?'强烈时间感知已开启：历史每条消息都必须依据自己的真实时间戳和本群时区解释“今天、昨天、明天、前天、上周”等相对日期；当前时钟只用于判断此刻，绝不能覆盖事件发生时间。不得把旧事说成今天刚发生，不得凭空推断经过了多久，不得将消息写入时间当成事件发生时间；缺少时间依据时先询问或保持模糊，不可编造。':'强烈时间感知已关闭，但当前时间和每条历史消息时间戳仍是事实依据；不得伪造时间、篡改日期或把旧事当今天。';
  return `你是 LOVE RECORD 的自然群聊调度器。你需要在同一个群聊里扮演多位独立角色。群名：${group.name||'群聊'}。群公告：${group.announcement||'无'}。\n\n${'当前真实时间：'+exactGroupDateTime(Date.now(),group)+'；指定时区：'+timeZone+'。'}\n${timeRules}\n\n可参与的角色资料：\n${memberProfiles}\n\n${userProfileText}\n\n群聊长期记忆：\n${sharedMemory||'暂无'}\n\n共同世界书：\n${world||'未选择世界书'}\n\n近期群聊历史（每条消息都带有真实 ID，可用于引用）：\n${history||'暂无历史'}\n${stickerRules}\n\n核心规则：\n1. 用户是群主和真实参与者。绝对不要替用户生成台词、行为、想法或情绪。\n2. 自然群聊：根据当前话题判断哪些角色适合发言。不要求所有角色每轮都回复。\n3. 允许角色互相回应、接话、吐槽或延续彼此话题，不要每条都只回答用户。\n4. 每条消息必须由一个真实成员发送，senderId 必须严格来自上方角色 ID。保持每个人的人设、语气、关系与知识边界，不得混淆身份。\n5. 角色只能知道自己亲自经历、被告知或在群聊中看到的事情。\n6. 如果用户 @ 某位角色，优先考虑该角色回应，但仍允许其他角色自然参与。\n7. 本轮最多生成 ${groupReplyLimit(group)} 条 AI 独立消息。上限不是必须凑满的固定目标，但也不要默认每轮只生成三条；如果有多位角色确实适合回应、接话或彼此互动，请充分展开到自然合理的数量，最多不超过上限。没有内容可说时才少发或返回空数组，绝不灌水。\n8. 每条消息应像即时通讯气泡，简洁自然；不写客服式总结，不强行在结尾提问。每位角色分别使用自己的 senderId（角色 ID）；不要用姓名代替 ID。\n9. 如果近期上下文附有群聊图片，必须先观察图片，并结合聊天语境回应图片中能确认的内容；不能确认的细节不要猜。\n10. 当回应某条消息时可以通过 quoteMessageId 引用它；只能使用历史中确实出现的消息 ID，不得编造 ID。特别适合回应用户引用消息或角色之间接话时使用，不要每条都引用。\n11. 角色可以主动发送模拟转账卡：在消息对象中设置 kind="transfer"、amount（正数）、note；这只是聊天模拟，不会发生真实付款。也可在 text 中输出 [[LR_TRANSFER amount=金额 currency=￥ note=备注]]。\n12. 角色可以分享地点卡：仅使用聊天里已提到、设定里已知或角色明确说明的地点，不得假装读取 GPS 或编造用户实时位置。消息对象设置 kind="location"、place、note；也可在 text 中写 [[LR_LOCATION place=地点名称|note=补充说明]]。\n13. memoryUpdates 的 content 必须使用对应历史消息的真实时间戳为事件标注完整年月日（YYYY-MM-DD）；若对话里说“昨天/今天/上周”，必须按那条消息自己的时间戳换算，不能使用当前日期代替事件日期。没有足够依据时标注“日期未确认”，不要编造。\n14. 仅输出 JSON，不要 Markdown，不要代码围栏。\n\n返回结构：\n{"messages":[{"senderId":"上方某个角色ID","text":"该角色发出的消息","quoteMessageId":"可选，引用的真实消息ID","kind":"可选：transfer、location 或 sticker","amount":"转账金额","note":"备注","place":"地点名称","stickerId":"可选的真实表情包ID"}],"memoryUpdates":[{"contactId":"角色ID","content":"仅记录该角色确实知道且长期有意义的重要事件"}]}\n\nmemoryUpdates 只记录明确、稳定且值得未来记住的事件或约定；必须用对应消息的历史日期标注事件时间，不要把当前写入时间当成事件发生时间；不要记录日常寒暄、猜测或角色没有参与/不知道的事情。没有重要事件时返回空数组。内容要短小、准确。`;
@@ -406,7 +408,7 @@ async function generateGroupTurn(group,userMessage,turn){
    if(stickerMarker)text=text.replace(stickerMarker[0],'').trim();
    if(explicitKind==='sticker'&&(!chosenStickerId||!stickerById.has(chosenStickerId))){
     const requestedCategory=String(item?.stickerCategory||item?.category||'').trim()||detectGroupStickerCategory(text,stickerItems);
-    const categoryMatch=requestedCategory?stickerItems.find(x=>String(x.category||'')===requestedCategory):null;
+    const categoryMatch=requestedCategory?stickerItems.find(x=>(Array.isArray(x.categories)&&x.categories.length?x.categories:[x.category||'']).includes(requestedCategory)):null;
     const nameMatch=stickerItems.find(x=>String(x.name||'').trim()&&text.toLowerCase().includes(String(x.name).toLowerCase()));
     const selected=nameMatch||categoryMatch||stickerItems[0];if(selected)chosenStickerId=String(selected.id);
    }
@@ -415,7 +417,7 @@ async function generateGroupTurn(group,userMessage,turn){
     const bubbles=splitBubbles(text);
     for(const bubble of bubbles){if(outgoing.length>=limit)break;outgoing.push({...common,text:bubble});}
    }
-   if(chosenStickerId&&stickerEnabled&&!stickerSentThisTurn&&stickerById.has(chosenStickerId)&&outgoing.length<limit){const sticker=stickerById.get(chosenStickerId);outgoing.push({...common,kind:'sticker',attachmentId:sticker.attachmentId,stickerId:String(sticker.id),stickerCategory:String(sticker.category||'自定义'),text:'[表情包：'+String(sticker.category||'自定义')+']'});stickerSentThisTurn=true;}
+   if(chosenStickerId&&stickerEnabled&&!stickerSentThisTurn&&stickerById.has(chosenStickerId)&&outgoing.length<limit){const sticker=stickerById.get(chosenStickerId);outgoing.push({...common,kind:'sticker',attachmentId:sticker.attachmentId,stickerId:String(sticker.id),stickerCategory:String(sticker.category||sticker.categories?.[0]||'未分类'),stickerCategories:Array.isArray(sticker.categories)?sticker.categories.slice():[String(sticker.category||'未分类')],stickerPackageId:String(sticker.packageId||''),text:'[表情包：'+(Array.isArray(sticker.categories)?sticker.categories.join(' / '):String(sticker.category||'未分类'))+']'});stickerSentThisTurn=true;}
    if(!text&&!chosenStickerId&&!transferMarker&&!locationMarker&&explicitKind==='transfer')continue;
   }
   // Match the single-chat fallback: a model that forgets the marker must not turn an explicit sticker request into text-only narration.
@@ -431,14 +433,14 @@ async function generateGroupTurn(group,userMessage,turn){
    const preferredCategory=detectGroupStickerCategory(combined,stickerItems);
    const filenameMatch=combined.match(/[【\[]([^】\]]+\.(?:png|jpe?g|gif|webp|bmp))】?/i);
    const named=filenameMatch?stickerItems.find(x=>String(x.name||'').toLowerCase().includes(filenameMatch[1].replace(/\.(?:png|jpe?g|gif|webp|bmp)$/i,'').toLowerCase())):null;
-   const chosen=named||(preferredCategory?stickerItems.find(x=>String(x.category||'')===preferredCategory):null)||stickerItems[0];
+   const chosen=named||(preferredCategory?stickerItems.find(x=>(Array.isArray(x.categories)&&x.categories.length?x.categories:[x.category||'']).includes(preferredCategory)):null)||stickerItems[0];
    if(chosen){
     // Respect the configured per-round cap; replace the last plain text bubble only if the cap is already full.
     if(outgoing.length>=limit){let replaceIndex=outgoing.map((m,i)=>({m,i})).reverse().find(x=>x.m.kind!=='sticker')?.i;if(replaceIndex==null&&outgoing.length)replaceIndex=outgoing.length-1;if(replaceIndex!=null)outgoing.splice(replaceIndex,1);}
     if(outgoing.length<limit){
      const lastSpeaker=[...outgoing].reverse().find(m=>m.senderType==='character');
      const fallbackMember=members.find(m=>String(m.contactId)===String(lastSpeaker?.senderId))||mentionedMember||members[0];
-     outgoing.push({senderType:'character',senderId:String(fallbackMember.contactId),senderNameSnapshot:fallbackMember.name||getName(fallbackMember.contactId),senderRoleSnapshot:fallbackMember.role||'',turnId:turn.id,kind:'sticker',attachmentId:chosen.attachmentId,stickerId:String(chosen.id),stickerCategory:String(chosen.category||'自定义'),text:'[表情包：'+String(chosen.category||'自定义')+']'});
+     outgoing.push({senderType:'character',senderId:String(fallbackMember.contactId),senderNameSnapshot:fallbackMember.name||getName(fallbackMember.contactId),senderRoleSnapshot:fallbackMember.role||'',turnId:turn.id,kind:'sticker',attachmentId:chosen.attachmentId,stickerId:String(chosen.id),stickerCategory:String(chosen.category||chosen.categories?.[0]||'未分类'),stickerCategories:Array.isArray(chosen.categories)?chosen.categories.slice():[String(chosen.category||'未分类')],stickerPackageId:String(chosen.packageId||''),text:'[表情包：'+(Array.isArray(chosen.categories)?chosen.categories.join(' / '):String(chosen.category||'未分类'))+']'});
     }
    }
   }
