@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f5eff8">
 <title>ALBUM ROOM · LOVE RECORD</title>
-<link rel="stylesheet" href="./album-room.css?v=1">
+<link rel="stylesheet" href="./album-room.css?v=2">
 </head>
 <body>
 <div class="ar-app" id="albumRoomApp">
@@ -36,16 +36,15 @@
     <div class="ar-modal-backdrop" data-close-odds></div>
     <div class="ar-modal-sheet ar-odds-sheet" role="dialog" aria-modal="true" aria-labelledby="arOddsTitle">
       <div class="ar-sheet-head"><div><span class="ar-kicker">PULL PROBABILITY</span><h2 id="arOddsTitle">小卡卡池概率</h2></div><button class="ar-close" type="button" data-close-odds>×</button></div>
-      <p class="ar-muted">每次拆封抽取一张。概率公开显示，可自行调整；四项总和必须为 100%。</p>
-      <div class="ar-odds-grid">
-        <label><span class="rarity-dot common"></span>普通 <input id="arOddsCommon" type="number" min="0" max="100" step="1"></label>
-        <label><span class="rarity-dot rare"></span>稀有 <input id="arOddsRare" type="number" min="0" max="100" step="1"></label>
-        <label><span class="rarity-dot special"></span>特别 <input id="arOddsSpecial" type="number" min="0" max="100" step="1"></label>
-        <label><span class="rarity-dot hidden"></span>隐藏 <input id="arOddsHidden" type="number" min="0" max="100" step="1"></label>
+      <p class="ar-muted">每次拆封抽取一张。概率固定公开显示，不提供修改入口。</p>
+      <div class="ar-odds-grid ar-odds-readonly">
+        <div><span class="rarity-dot common"></span>普通 <strong>60%</strong></div>
+        <div><span class="rarity-dot rare"></span>稀有 <strong>25%</strong></div>
+        <div><span class="rarity-dot special"></span>特别 <strong>12%</strong></div>
+        <div><span class="rarity-dot hidden"></span>隐藏 <strong>3%</strong></div>
       </div>
-      <div class="ar-odds-total" id="arOddsTotal">总计 100%</div>
-      <button class="ar-primary" id="arOddsSave" type="button">保存概率</button>
-      <p class="ar-micro">初始建议值：普通 60% · 稀有 25% · 特别 12% · 隐藏 3%。这是可调整的默认配置，并非固定规则。</p>
+      <div class="ar-odds-total">总计 100%</div>
+      <p class="ar-micro">卡池概率为系统固定规则。若某个稀有度尚未生成卡面，抽取时会在已有卡面之间按其原始概率比例进行抽取。</p>
     </div>
   </section>
   <section class="ar-modal" id="arOpenModal" hidden>
@@ -56,6 +55,6 @@
     </div>
   </section>
 </div>
-<script src="./album-room.js?v=1"></script>
+<script src="./album-room.js?v=2"></script>
 </body>
 </html>
