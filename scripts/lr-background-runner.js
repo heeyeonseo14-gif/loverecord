@@ -33,19 +33,22 @@ function minuteOfDay(value) {
 function inQuietHours(settings, now = new Date()) {
   const quiet = settings?.quietHours;
   if (!quiet || quiet.enabled !== true) return false;
-  const tz = text(settings.timezone || 'Asia/Kuala_Lumpur', 80);
+  const tz = safeZone(text(settings.timezone || 'Asia/Shanghai', 80));
   let parts;
   try { parts = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now); }
-  catch { parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kuala_Lumpur', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now); }
+  catch { parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now); }
   const get = (type) => Number(parts.find((p) => p.type === type)?.value || 0);
   const current = get('hour') * 60 + get('minute');
   const start = minuteOfDay(quiet.start || '23:00'), end = minuteOfDay(quiet.end || '08:00');
   if (start === null || end === null || start === end) return false;
   return start < end ? current >= start && current < end : current >= start || current < end;
 }
+function safeZone(zone) { try { new Intl.DateTimeFormat('zh-CN', { timeZone: zone }).format(new Date()); return zone; } catch { return 'Asia/Shanghai'; } }
+function dateTime(value, zone='Asia/Shanghai') { const n=Number(value); if(!Number.isFinite(n)||n<=0)return '时间未知'; return new Intl.DateTimeFormat('zh-CN',{timeZone:safeZone(zone),year:'numeric',month:'2-digit',day:'2-digit',weekday:'short',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date(n)); }
 function recentTranscript(conversation) {
+  const zone=safeZone(conversation.timeZone || 'Asia/Shanghai');
   return (Array.isArray(conversation.recentMessages) ? conversation.recentMessages : []).slice(-20)
-    .map((m) => `[${m.role === 'user' ? '用户' : (m.name || '角色')}] ${text(m.text, 1800)}`)
+    .map((m) => `【消息时间：${dateTime(m.at, zone)}】[${m.role === 'user' ? '用户' : (m.name || '角色')}] ${text(m.text, 1800)}`)
     .filter(Boolean).join('\n').slice(-18000);
 }
 function safeUserName(value, fallback = '用户') {
@@ -54,7 +57,12 @@ function safeUserName(value, fallback = '用户') {
   return !name || oldAccountDefaults.includes(name.toUpperCase()) ? fallback : name;
 }
 function makePrompt(userName, conversation, settings) {
-  const time = new Date().toLocaleString('zh-CN', { timeZone: settings.timezone || 'Asia/Kuala_Lumpur', hour12: false });
+  const zone = safeZone(conversation.timeZone || settings.timezone || 'Asia/Shanghai');
+  const time = dateTime(Date.now(), zone);
+  const strictTime = conversation.strongTimeAwarenessEnabled !== false;
+  const timeRules = strictTime
+    ? '强烈时间感知已开启：当前真实时钟只代表现在；必须逐条依据历史消息自带的时间戳和指定时区理解事件发生日期。今天、昨天、明天、前天、上周等相对日期必须以对应那条消息的时间戳为基准，不能按现在重新换算。不得把旧事说成今天刚发生；不得将消息写入时间当作事件发生时间；不得无依据地推断经过了几个小时或几天；没有时间证据时先询问或保持模糊，不可编造。'
+    : '强烈时间感知已关闭，但仍须尊重当前真实时钟和每条历史消息时间戳，不得篡改历史日期或编造时间经过。';
   const transcript = recentTranscript(conversation) || '目前没有近期聊天记录。请以温和自然的方式开启一段简短对话。';
   const selfProfile = conversation.userPersona || {};
   const groupProfile = conversation.userProfile || {};
@@ -65,7 +73,8 @@ function makePrompt(userName, conversation, settings) {
   const baseRules = [
     '你是 LOVE RECORD 中持续存在的角色，不是客服或任务机器人。',
     '你的表达要符合人物设定、最近的真实聊天和长期记忆，不要编造用户已经做过的事。',
-    `用户称呼：${actualUserName}。只有使用用户资料里的昵称或自设名称时才可直接称呼用户；不得猜测、套用其他用户的姓名，也不要替用户发言。当前时间：${time}。`,
+    `用户称呼：${actualUserName}。只有使用用户资料里的昵称或自设名称时才可直接称呼用户；不得猜测、套用其他用户的姓名，也不要替用户发言。当前真实时间：${time}；时区：${zone}。`,
+    timeRules,
     `世界书/共同世界：${text(conversation.worldContext, 12000) || '无'}`,
     `长期记忆：${text(conversation.longMemory, 10000) || '无'}`,
     `最近对话：\n${transcript}`,
@@ -106,6 +115,23 @@ async function callAi(api, prompt) {
     return answer.trim().slice(0, 4000);
   } finally { clearTimeout(timer); }
 }
+async function callAiWithRetry(api, prompt) {
+  let lastError;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try { return await callAi(api, prompt); }
+    catch (error) {
+      lastError = error;
+      const message = String(error?.message || error);
+      const permanent = /HTTP (400|401|403|404|405|422)|configuration is incomplete|not HTTPS/i.test(message);
+      if (permanent || attempt === 3) break;
+      const delay = attempt * 5000;
+      console.warn(`AI request attempt ${attempt} failed; retrying in ${delay}ms: ${text(message,160)}`);
+      await new Promise(resolve => setTimeout(resolve, delay));
+    }
+  }
+  throw lastError || new Error('AI request failed after retries.');
+}
+
 function parseJsonReply(raw) {
   const value = String(raw || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
   try { return JSON.parse(value); } catch {
@@ -151,18 +177,32 @@ function parseGroupBatch(raw, members, max = 3) {
 async function sendToUserDevices(uid, payload) {
   const snap = await db.collection(`users/${uid}/devices`).where('active', '==', true).limit(30).get();
   let successes = 0;
+  const data = Object.fromEntries(Object.entries(payload).map(([k, v]) => [k, String(v ?? '')]));
   for (const doc of snap.docs) {
     const token = text(doc.data()?.token, 4096);
     if (!token) continue;
-    try {
-      await messaging.send({ token, data: Object.fromEntries(Object.entries(payload).map(([k, v]) => [k, String(v ?? '')])) });
-      successes++;
-    } catch (error) {
-      if (['messaging/registration-token-not-registered', 'messaging/invalid-registration-token'].includes(error?.code)) {
-        await doc.ref.set({ active: false, invalidAt: FieldValue.serverTimestamp() }, { merge: true });
-      } else {
-        console.warn('FCM delivery failed:', error?.code || 'unknown-error');
+    let delivered = false, invalid = false, lastError = null;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        await messaging.send({ token, data, webpush: { headers: { Urgency: 'high' } } });
+        successes++; delivered = true; break;
+      } catch (error) {
+        lastError = error;
+        if (['messaging/registration-token-not-registered', 'messaging/invalid-registration-token'].includes(error?.code)) {
+          invalid = true;
+          await doc.ref.set({ active: false, invalidAt: FieldValue.serverTimestamp(), lastDeliveryError: error.code }, { merge: true });
+          break;
+        }
+        if (attempt < 3) {
+          const delay = attempt * 3000;
+          console.warn(`FCM delivery attempt ${attempt}/3 failed (${error?.code || 'unknown-error'}); retrying in ${delay}ms.`);
+          await new Promise(resolve => setTimeout(resolve, delay));
+        }
       }
+    }
+    if (!delivered && !invalid) {
+      console.warn('FCM delivery failed after 3 attempts:', lastError?.code || 'unknown-error');
+      await doc.ref.set({ lastDeliveryError: text(lastError?.code || lastError?.message || 'unknown-error', 180), lastDeliveryAttemptAt: FieldValue.serverTimestamp() }, { merge: true }).catch(() => {});
     }
   }
   return successes;
@@ -195,9 +235,9 @@ async function claimConversation(ref, intervalMinutes) {
     const last = Number(data.lastGeneratedAt) || 0;
     const lock = Number(data.lockUntil) || 0;
     if (lock > now) return { claimed: false, reason: 'locked' };
-    // Preserve the original due-time cadence. If a GitHub scheduled run is late,
-    // keep the missed slot due so a later run catches it up instead of resetting
-    // the clock from the delayed execution time.
+    // Keep a conversation due until it has generated successfully. A delayed
+    // GitHub run is picked up by the next 5-minute poll; after success,
+    // nextDueAt is reset from the actual generation time to avoid catch-up bursts.
     const previousInterval = Number(data.scheduledIntervalMinutes) || 0;
     const storedNextDue = Number(data.nextDueAt) || 0;
     const dueAt = storedNextDue && previousInterval === intervalMinutes
@@ -212,23 +252,23 @@ async function runConversation(uid, userName, settings, controlDoc, api) {
   const control = controlDoc.data() || {};
   const kind = control.type === 'group' ? 'group' : 'single';
   const id = text(control.conversationId, 180);
-  if (!id || control.enabled !== true) return;
+  if (!id || control.enabled !== true) return true;
   const contextRef = db.doc(`users/${uid}/background/conversations/items/${controlDoc.id}`);
   const contextSnap = await contextRef.get();
-  if (!contextSnap.exists) { console.log(`Skip ${kind} ${id.slice(0, 24)}: cloud context missing.`); return; }
+  if (!contextSnap.exists) { console.log(`Skip ${kind} ${id.slice(0, 24)}: cloud context missing.`); return true; }
   const context = contextSnap.data() || {};
-  if (context.enabled !== true || context.conversationId !== id || context.type !== kind) { console.log(`Skip ${kind} ${id.slice(0, 24)}: context disabled or mismatched.`); return; }
+  if (context.enabled !== true || context.conversationId !== id || context.type !== kind) { console.log(`Skip ${kind} ${id.slice(0, 24)}: context disabled or mismatched.`); return true; }
   const perConversationInterval = Number(control.intervalMinutes);
   const globalDefaultInterval = Number(settings.intervalMinutes) || 120;
   const selectedInterval = Number.isFinite(perConversationInterval) && perConversationInterval > 0 ? perConversationInterval : globalDefaultInterval;
   const interval = Math.max(15, Math.min(720, Math.round(selectedInterval)));
   const claim = await claimConversation(contextRef, interval);
-  if (!claim.claimed) { console.log(`Skip ${kind} ${id.slice(0, 24)}: ${claim.reason}; interval=${interval}m; lastGeneratedAt=${Number(context.lastGeneratedAt)||0}; nextDueAt=${Number(context.nextDueAt)||0}; checkedAt=${Date.now()}.`); return; }
+  if (!claim.claimed) { console.log(`Skip ${kind} ${id.slice(0, 24)}: ${claim.reason}; interval=${interval}m; lastGeneratedAt=${Number(context.lastGeneratedAt)||0}; nextDueAt=${Number(context.nextDueAt)||0}; checkedAt=${Date.now()}.`); return true; }
   try {
     const oneOnly = String(settings.messagesPerRun || '2-3') === '1';
     const maxMessages = oneOnly ? 1 : 3;
     const prompt = makePrompt(userName, context, settings);
-    const raw = await callAi(api, prompt);
+    const raw = await callAiWithRetry(api, prompt);
     const batch = kind === 'group'
       ? parseGroupBatch(raw, Array.isArray(context.members) ? context.members : [], maxMessages)
       : parseSingleBatch(raw, maxMessages);
@@ -238,7 +278,7 @@ async function runConversation(uid, userName, settings, controlDoc, api) {
     if (!freshControl.exists || freshControl.data()?.enabled !== true || !freshContext.exists || freshContext.data()?.enabled !== true || freshContext.data()?.deletedLocally === true) {
       await contextRef.set({ lockUntil:0, lastRunStatus:'cancelled-disabled-before-send', lastCancelledAt:Date.now() }, { merge:true });
       console.log(`Discard ${kind} ${id.slice(0,24)}: conversation was disabled/deleted during AI generation; no message or push sent.`);
-      return;
+      return true;
     }
     const createdAt = Date.now();
     const messageRefs = [];
@@ -266,18 +306,21 @@ async function runConversation(uid, userName, settings, controlDoc, api) {
       previous.push({ role: 'assistant', name: kind === 'group' ? batch[i].senderName : text(context.person?.name || '角色', 80), text: batch[i].text.slice(0, 1800), at: createdAt + i });
     }
     await contextRef.set({
-      recentMessages: previous.slice(-20), lastGeneratedAt: createdAt, nextDueAt: Number(claim.dueAt || createdAt) + interval * 60000, scheduledIntervalMinutes: interval, lastMessageId: messageRefs.at(-1).id,
+      recentMessages: previous.slice(-20), lastGeneratedAt: createdAt, nextDueAt: createdAt + interval * 60000, scheduledIntervalMinutes: interval, lastMessageId: messageRefs.at(-1).id,
       lockUntil: 0, lastRunStatus: deviceCount ? 'sent' : 'generated-no-device',
       lastDeviceCount: deviceCount, lastBatchCount: batch.length, lastError: FieldValue.delete()
     }, { merge: true });
-    console.log(`CHAR batch generated for UID ${uid.slice(0, 8)} / ${kind} conversation; messages=${batch.length}; devices=${deviceCount}`);
+    console.log(`CHAR batch generated for UID ${uid.slice(0, 8)} / ${kind} conversation; messages=${batch.length}; devices=${deviceCount}; lastGeneratedAt=${createdAt}; nextDueAt=${createdAt + interval * 60000}; interval=${interval}m`);
+    return true;
   } catch (error) {
     await contextRef.set({ lockUntil: 0, lastRunStatus: 'error', lastError: text(error?.message || 'generation failed', 240), lastAttemptAt: Date.now() }, { merge: true });
     console.warn(`CHAR generation failed for UID ${uid.slice(0, 8)} / ${kind}:`, text(error?.message || error, 180));
+    return false;
   }
 }
 async function run() {
   const userSnap = await db.collection('users').get();
+  let failures = 0;
   console.log('Background runner: users=', userSnap.size);
   for (const userDoc of userSnap.docs) {
     const uid = userDoc.id;
@@ -296,11 +339,13 @@ async function run() {
       const api = apiSnap.data() || {};
       const controls = await root.doc('settings').collection('conversations').where('enabled', '==', true).limit(30).get();
       console.log(`UID ${uid.slice(0, 8)}: enabled conversations=${controls.size}; global interval=${Number(settings.intervalMinutes) || 120}m; batch=${settings.messagesPerRun || '2-3'}.`);
-      for (const controlDoc of controls.docs) await runConversation(uid, text(profile.userName || '用户', 80), settings, controlDoc, api);
+      for (const controlDoc of controls.docs) { const ok = await runConversation(uid, text(profile.userName || '用户', 80), settings, controlDoc, api); if (ok === false) failures++; }
       if (!controls.size) console.log(`Skip UID ${uid.slice(0, 8)}: no enabled single/group conversations.`);
     } catch (error) {
+      failures++;
       console.warn(`Background processing failed for UID ${uid.slice(0, 8)}:`, text(error?.message || error, 200));
     }
   }
+  if (failures) throw new Error(`${failures} background conversation(s) failed; GitHub Actions will retry the runner.`);
 }
 run().then(() => { console.log('Background runner completed.'); process.exit(0); }).catch((error) => { console.error('Background runner fatal error:', text(error?.message || error, 300)); process.exit(1); });
