@@ -12,6 +12,26 @@
   const META_ID = '__love_record_sticker_meta__';
   const LEGACY_KEY = 'love-record-stickers-v1';
   const LIBRARY_KEY = 'love-record-sticker-library-v2';
+  const BUILTIN_PACK_ID = 'lr-official-ferret-v1';
+  const BUILTIN_ASSET_DIR = './assets/stickers/';
+  const BUILTIN_STICKERS = [
+    ['tuantuan-01','团团·挥爪打招呼','tuantuan-01.png',['可爱','搞笑']],
+    ['tuantuan-02','团团·抱住爱心','tuantuan-02.png',['爱意','撒娇']],
+    ['tuantuan-03','团团·开心大笑','tuantuan-03.png',['可爱','搞笑']],
+    ['tuantuan-04','团团·害羞期待','tuantuan-04.png',['可爱','撒娇']],
+    ['tuantuan-05','团团·委屈哭哭','tuantuan-05.png',['伤心','委屈']],
+    ['tuantuan-06','团团·小小生气','tuantuan-06.png',['生气','委屈']],
+    ['tuantuan-07','团团·安心睡觉','tuantuan-07.png',['平静','可爱']],
+    ['tuantuan-08','团团·捧着热饮','tuantuan-08.png',['平静','可爱']],
+    ['mianmian-01','绵绵·温柔微笑','mianmian-01.png',['平静','可爱']],
+    ['mianmian-02','绵绵·好奇探头','mianmian-02.png',['可爱','搞笑']],
+    ['mianmian-03','绵绵·开心挥爪','mianmian-03.png',['可爱','搞笑']],
+    ['mianmian-04','绵绵·抱着云朵','mianmian-04.png',['爱意','撒娇']],
+    ['mianmian-05','绵绵·月夜晚安','mianmian-05.png',['平静','可爱']],
+    ['mianmian-06','绵绵·有点不服气','mianmian-06.png',['生气','委屈']],
+    ['mianmian-07','绵绵·伸懒腰','mianmian-07.png',['可爱','平静']],
+    ['mianmian-08','绵绵·抱住星星','mianmian-08.png',['爱意','撒娇']]
+  ];
   const DEFAULT_CATEGORIES = ['可爱', '伤心', '平静', '生气', '搞笑', '撒娇', '委屈', '爱意', '其他'];
   const PSEUDO_CATEGORIES = ['最近使用', '全部'];
   const MAX_ZIP_BYTES = 180 * 1024 * 1024;
@@ -73,7 +93,11 @@
       req.onerror = () => reject(req.error || new Error('表情包图片读取失败'));
     });
   }
-  async function imageUrl(id) {
+  async function imageUrl(itemOrId) {
+    const item = itemOrId && typeof itemOrId === 'object' ? itemOrId : library.items.find(x => x.id === String(itemOrId));
+    if (item && item.builtIn && item.assetSrc) return item.assetSrc;
+    const id = item ? item.attachmentId : itemOrId;
+    if (id == null) return '';
     const key = String(id);
     if (objectUrls.has(key)) return objectUrls.get(key);
     const record = await getAttachment(id);
@@ -101,7 +125,7 @@
     };
   }
   function normalizeLibrary(source) {
-    const items = Array.isArray(source.items) ? source.items.map(normalizeItem).filter(x => x.attachmentId != null) : [];
+    const items = Array.isArray(source.items) ? source.items.map(normalizeItem).filter(x => x.attachmentId != null || (x.builtIn && x.assetSrc)) : [];
     const packages = Array.isArray(source.packages) ? source.packages.filter(x => x && x.id).map(x => ({ ...x, id: String(x.id), name: String(x.name || '未命名表情包').slice(0, 80), createdAt: Number(x.createdAt) || Date.now() })) : [];
     if (items.some(x => x.packageId === 'sticker-pack-legacy') && !packages.some(x => x.id === 'sticker-pack-legacy')) {
       packages.unshift({ id: 'sticker-pack-legacy', name: '原有收藏', sourceName: '旧版表情包收藏', createdAt: Date.now(), legacy: true });
@@ -111,6 +135,21 @@
     const recentIds = Array.isArray(source.recentIds) ? source.recentIds.map(String).slice(0, 40) : [];
     return { items, packages, categories: [...new Set(categories)], recentIds };
   }
+  function ensureBuiltinStickers() {
+    if (!library.packages.some(x => x.id === BUILTIN_PACK_ID)) {
+      library.packages.unshift({ id: BUILTIN_PACK_ID, name: '团团 & 绵绵 · 官方表情包', sourceName: 'LOVE RECORD 官方内置', createdAt: 1, coverStickerId: 'tuantuan-01', builtIn: true });
+    } else {
+      const pack = library.packages.find(x => x.id === BUILTIN_PACK_ID);
+      pack.name = '团团 & 绵绵 · 官方表情包'; pack.builtIn = true; pack.sourceName = 'LOVE RECORD 官方内置';
+    }
+    BUILTIN_STICKERS.forEach((definition, index) => {
+      const [id, name, file, categories] = definition;
+      if (!library.items.some(x => x.id === id)) {
+        library.items.push({ id, packageId: BUILTIN_PACK_ID, name, assetSrc: BUILTIN_ASSET_DIR + file, builtIn: true, attachmentId: null, mime: 'image/png', categories: categories.slice(), category: categories[0], width: 512, height: 512, createdAt: 1000 - index });
+      }
+    });
+  }
+
   async function loadLibrary() {
     let source = null;
     try {
@@ -127,6 +166,7 @@
       try { const old = JSON.parse(localStorage.getItem(LEGACY_KEY) || '[]'); if (Array.isArray(old)) source = { items: old }; } catch (_) {}
     }
     library = normalizeLibrary(source || {});
+    ensureBuiltinStickers();
     // Persist migration and keep the legacy array readable by older AI/chat code.
     await saveLibrary(false);
     return library;
@@ -139,7 +179,7 @@
     let dbSaved = false, localSaved = false;
     try { await writeMetaRecord(payload); dbSaved = true; } catch (error) { console.error('[LOVE RECORD] sticker library IndexedDB save failed', error); }
     try {
-      localStorage.setItem(LEGACY_KEY, JSON.stringify(library.items));
+      localStorage.setItem(LEGACY_KEY, JSON.stringify(library.items.filter(x => !x.builtIn && x.attachmentId != null)));
       localStorage.setItem(LIBRARY_KEY, JSON.stringify({ items: library.items, packages: library.packages, categories: library.categories, recentIds: library.recentIds }));
       localSaved = true;
     } catch (error) { console.warn('[LOVE RECORD] sticker library localStorage mirror unavailable', error); }
@@ -175,11 +215,11 @@
         <div id="lrscCategoryBar" class="lrsc-categories"></div>
         <div id="lrscPackageBar" class="lrsc-package-bar" hidden></div>
         <div id="lrscGrid" class="lrsc-grid"></div>
-        <div id="lrscCategoryEditor" class="lrsc-editor" hidden><div class="lrsc-editor-head"><strong>选择分类</strong><button type="button" data-lrsc="editor-close">×</button></div><p>一张表情包可以同时属于多个分类。</p><div id="lrscEditorChoices" class="lrsc-editor-choices"></div><div class="lrsc-editor-actions"><button type="button" data-lrsc="editor-cancel">取消</button><button type="button" class="lrsc-primary" data-lrsc="editor-save">保存分类</button></div></div>
         <div id="lrscStatus" class="lrsc-status" role="status" aria-live="polite"></div>
         <input id="lrscZipInput" type="file" accept=".zip,application/zip,application/x-zip-compressed" hidden>
         <input id="lrscImageInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
-      </section>`;
+      </section>
+      <div id="lrscCategoryEditor" class="lrsc-editor" hidden><section class="lrsc-editor-panel" role="dialog" aria-modal="true" aria-labelledby="lrscEditorTitle"><div class="lrsc-editor-head"><strong id="lrscEditorTitle">选择分类</strong><button type="button" data-lrsc="editor-close" aria-label="关闭分类选择">×</button></div><p>一张表情包可以同时属于多个分类。</p><div id="lrscEditorChoices" class="lrsc-editor-choices"></div><div class="lrsc-editor-actions"><button type="button" data-lrsc="editor-cancel">取消</button><button type="button" class="lrsc-primary" data-lrsc="editor-save">保存分类</button></div></section></div>`;
     document.body.appendChild(modal);
     addStyles();
     modal.addEventListener('click', onModalClick);
@@ -199,7 +239,7 @@
       .lrsc-tabs{display:flex;gap:7px;margin-top:15px;padding-bottom:10px;border-bottom:1px solid #eee6f1}.lrsc-tabs button{border:0;border-radius:99px;background:#f4eef6;padding:9px 15px;color:#8d7c94;font:inherit;font-size:12px}.lrsc-tabs button.active{background:#b99bc8;color:#fff}
       .lrsc-categories{display:flex;gap:7px;overflow:auto;padding:12px 0;scrollbar-width:none}.lrsc-categories button{flex:none;border:1px solid #e8ddec;border-radius:99px;background:rgba(255,255,255,.82);padding:7px 11px;color:#85728e;font:inherit;font-size:11px}.lrsc-categories button.active{background:#b99bc8;color:#fff;border-color:#b99bc8}.lrsc-categories button .x{margin-left:5px;opacity:.75}
       .lrsc-package-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 10px;color:#82728a;font-size:12px}.lrsc-package-bar button{border:0;background:transparent;color:#9a7ba7;font:inherit;font-size:11px}
-      .lrsc-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.lrsc-card{position:relative;min-width:0;min-height:125px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:7px;padding:9px 7px;border:1px solid #eee5f1;border-radius:17px;background:rgba(255,255,255,.75);text-align:center}.lrsc-card img{display:block;width:100%;height:82px;object-fit:contain}.lrsc-card small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#8e7d97;font-size:10px}.lrsc-card-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;width:100%}.lrsc-card-actions button,.lrsc-pack-actions button{border:1px solid #e9dfed;border-radius:99px;background:#fff;padding:5px 8px;color:#887492;font:inherit;font-size:10px}.lrsc-card-actions .send{background:#b99bc8;border-color:#b99bc8;color:#fff}.lrsc-empty{grid-column:1/-1;padding:30px 10px;text-align:center;color:#a294aa;font-size:12px;line-height:1.8}.lrsc-pack{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 8px;border:1px solid #eee5f1;border-radius:18px;background:rgba(255,255,255,.76);text-align:center}.lrsc-pack img{width:78px;height:78px;object-fit:contain}.lrsc-pack strong{font-size:12px;font-weight:500;color:#62556b}.lrsc-pack small{font-size:10px;color:#9b8da2}.lrsc-pack-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:5px}.lrsc-status{min-height:17px;margin-top:10px;color:#9c8ba4;font-size:10px;line-height:1.5;text-align:center}.lrsc-editor{position:absolute;inset:12% 5% 8%;z-index:2;overflow:auto;padding:18px;border:1px solid #e8deec;border-radius:20px;background:rgba(255,253,255,.98);box-shadow:0 15px 45px rgba(65,46,78,.18)}.lrsc-editor[hidden]{display:none!important}.lrsc-editor p{margin:8px 0 14px;color:#98899e;font-size:11px}.lrsc-editor-head button{border:0;background:transparent;color:#9a87a2;font-size:22px}.lrsc-editor-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.lrsc-editor-choices label{display:flex;align-items:center;gap:7px;padding:9px;border:1px solid #eee6f1;border-radius:12px;color:#76677e;font-size:11px}.lrsc-editor-choices input{accent-color:#a98ab7}.lrsc-editor-actions{margin-top:15px}.lrsc-editor-actions button{flex:1}
+      .lrsc-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.lrsc-card{position:relative;min-width:0;min-height:125px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:7px;padding:9px 7px;border:1px solid #eee5f1;border-radius:17px;background:rgba(255,255,255,.75);text-align:center}.lrsc-card img{display:block;width:100%;height:82px;object-fit:contain}.lrsc-card small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#8e7d97;font-size:10px}.lrsc-card-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;width:100%}.lrsc-card-actions button,.lrsc-pack-actions button{border:1px solid #e9dfed;border-radius:99px;background:#fff;padding:5px 8px;color:#887492;font:inherit;font-size:10px}.lrsc-card-actions .send{background:#b99bc8;border-color:#b99bc8;color:#fff}.lrsc-empty{grid-column:1/-1;padding:30px 10px;text-align:center;color:#a294aa;font-size:12px;line-height:1.8}.lrsc-pack{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 8px;border:1px solid #eee5f1;border-radius:18px;background:rgba(255,255,255,.76);text-align:center}.lrsc-pack img{width:78px;height:78px;object-fit:contain}.lrsc-pack strong{font-size:12px;font-weight:500;color:#62556b}.lrsc-pack small{font-size:10px;color:#9b8da2}.lrsc-pack-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:5px}.lrsc-status{min-height:17px;margin-top:10px;color:#9c8ba4;font-size:10px;line-height:1.5;text-align:center}#lrStickerModal .lrsc-editor{position:fixed;inset:0;z-index:11020;display:grid;place-items:center;box-sizing:border-box;padding:16px;background:rgba(42,32,49,.34);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);overflow:hidden}#lrStickerModal .lrsc-editor[hidden]{display:none!important}#lrStickerModal .lrsc-editor-panel{box-sizing:border-box;display:flex;flex-direction:column;width:min(100%,520px);max-height:min(82dvh,720px);overflow:hidden;padding:20px;border:1px solid #e8deec;border-radius:22px;background:rgba(255,253,255,.99);box-shadow:0 18px 55px rgba(45,31,54,.24);color:#76677e}#lrStickerModal .lrsc-editor p{flex:none;margin:8px 0 14px;color:#98899e;font-size:12px;line-height:1.55}#lrStickerModal .lrsc-editor-head{flex:none;min-height:32px}#lrStickerModal .lrsc-editor-head strong{font-size:15px;font-weight:600}#lrStickerModal .lrsc-editor-head button{flex:none;width:34px;height:34px;padding:0;border:0;background:transparent;color:#9a87a2;font-size:24px;line-height:1}#lrStickerModal .lrsc-editor-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px 1px 6px;scrollbar-width:thin}#lrStickerModal .lrsc-editor-choices label{box-sizing:border-box;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:10px;width:100%;min-width:0;min-height:52px;padding:10px 12px;border:1px solid #eee6f1;border-radius:14px;color:#76677e;font-size:13px;line-height:1.35;writing-mode:horizontal-tb!important;text-orientation:mixed!important;white-space:normal!important;word-break:keep-all!important;overflow-wrap:normal!important}#lrStickerModal .lrsc-editor-choices label span{display:block;min-width:0;flex:1;text-align:left;writing-mode:horizontal-tb!important;white-space:nowrap!important}#lrStickerModal .lrsc-editor-choices input{flex:none;width:18px;height:18px;margin:0;accent-color:#a98ab7}#lrStickerModal .lrsc-editor-actions{flex:none;display:flex;gap:10px;margin-top:14px;padding-top:10px;border-top:1px solid #f0eaf2;background:rgba(255,253,255,.99)}#lrStickerModal .lrsc-editor-actions button{flex:1;min-height:44px}#lrStickerModal .lrsc-editor-panel *{writing-mode:horizontal-tb!important}
       #chatMessages .chat-message-row .chat-bubble.lrsc-sticker-compact{padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;overflow:visible!important}
       #chatMessages .chat-message-row .chat-bubble.lrsc-sticker-compact .lr-sticker-image{max-width:min(42vw,150px)!important;max-height:150px!important;border:0!important;box-shadow:none!important}
       #chatMessages .chat-message-row .chat-bubble.lrsc-sticker-bubble .lr-sticker-image{max-width:min(52vw,190px)!important;max-height:205px!important;object-fit:contain}
@@ -215,6 +255,8 @@
   function setStatus(message) { const el = $('lrscStatus'); if (el) el.textContent = String(message || ''); }
   function onModalClick(event) {
     const btn = event.target.closest('[data-lrsc],[data-lrsc-tab],[data-lrsc-category],[data-lrsc-package]');
+    const editorOverlay = $('lrscCategoryEditor');
+    if (editorOverlay && !editorOverlay.hidden && event.target === editorOverlay) { closeCategoryEditor(); return; }
     if (event.target === modal) { close(); return; }
     if (!btn) return;
     if (btn.hasAttribute('data-lrsc-tab')) { activeView = btn.dataset.lrscTab; activePackageId = ''; activeCategory = '全部'; render(); return; }
@@ -253,11 +295,13 @@
     for (const item of items) {
       const card = document.createElement('article'); card.className = 'lrsc-card';
       const img = document.createElement('img'); img.alt = item.name; img.loading = 'lazy';
-      try { img.src = await imageUrl(item.attachmentId); } catch (_) {}
-      const label = document.createElement('small'); label.textContent = item.name + ' · ' + (item.categories || [item.category]).join(' / ');
+      try { img.src = await imageUrl(item); } catch (_) {}
+      const label = document.createElement('small'); label.textContent = item.name + (item.builtIn ? ' · 官方内置' : '') + ' · ' + (item.categories || [item.category]).join(' / ');
       const actions = document.createElement('div'); actions.className = 'lrsc-card-actions';
       if (manageMode) {
-        actions.innerHTML = `<button type="button" data-lrsc="category-edit" data-sticker-id="${esc(item.id)}">分类</button><button type="button" data-lrsc="set-cover" data-sticker-id="${esc(item.id)}">设为封面</button><button type="button" data-lrsc="remove-sticker" data-sticker-id="${esc(item.id)}">移除</button>`;
+        actions.innerHTML = item.builtIn
+          ? `<button type="button" data-lrsc="category-edit" data-sticker-id="${esc(item.id)}">分类</button><button type="button" class="send" data-lrsc="send" data-sticker-id="${esc(item.id)}">发送</button>`
+          : `<button type="button" data-lrsc="category-edit" data-sticker-id="${esc(item.id)}">分类</button><button type="button" data-lrsc="set-cover" data-sticker-id="${esc(item.id)}">设为封面</button><button type="button" data-lrsc="remove-sticker" data-sticker-id="${esc(item.id)}">移除</button>`;
       } else {
         actions.innerHTML = `<button type="button" class="send" data-lrsc="send" data-sticker-id="${esc(item.id)}">发送</button>`;
       }
@@ -272,17 +316,19 @@
       const items = packageItems(pack.id), card = document.createElement('article'); card.className = 'lrsc-pack';
       const img = document.createElement('img'); img.alt = pack.name;
       const cover = items.find(x => String(x.id) === String(pack.coverStickerId)) || items[0];
-      if (cover) { try { img.src = await imageUrl(cover.attachmentId); } catch (_) {} }
+      if (cover) { try { img.src = await imageUrl(cover); } catch (_) {} }
       const title = document.createElement('strong'); title.textContent = pack.name;
       const count = document.createElement('small'); count.textContent = `${items.length} 张表情`;
       const actions = document.createElement('div'); actions.className = 'lrsc-pack-actions';
-      actions.innerHTML = `<button type="button" data-lrsc="open-pack" data-package-id="${esc(pack.id)}">${manageMode ? '查看 / 整理' : '打开'}</button>${manageMode ? `<button type="button" data-lrsc="rename-pack" data-package-id="${esc(pack.id)}">重命名</button><button type="button" data-lrsc="delete-pack" data-package-id="${esc(pack.id)}">删除整包</button>` : ''}`;
+      actions.innerHTML = `<button type="button" data-lrsc="open-pack" data-package-id="${esc(pack.id)}">${pack.builtIn ? '查看官方表情' : (manageMode ? '查看 / 整理' : '打开')}</button>${manageMode && !pack.builtIn ? `<button type="button" data-lrsc="rename-pack" data-package-id="${esc(pack.id)}">重命名</button><button type="button" data-lrsc="delete-pack" data-package-id="${esc(pack.id)}">删除整包</button>` : ''}`;
       card.append(img, title, count, actions); grid.appendChild(card);
     }
   }
   async function render() {
     ensureModal();
-    $('lrscSummary').textContent = `${library.packages.length} 个表情包包 · ${library.items.length} 张表情`;
+    const builtinCount = library.items.filter(x => x.builtIn).length;
+    const customCount = library.items.length - builtinCount;
+    $('lrscSummary').textContent = `${library.packages.length} 个表情包包 · ${builtinCount} 张官方内置 + ${customCount} 张自定义表情`;
     updateAiSyncControl();
     document.querySelectorAll('#lrStickerModal [data-lrsc-tab]').forEach(x => x.classList.toggle('active', x.dataset.lrscTab === activeView));
     const manageButton = modal.querySelector('[data-lrsc="manage"]'); if (manageButton) manageButton.textContent = manageMode ? '完成管理' : '管理';
@@ -291,7 +337,7 @@
     if (activePackageId) {
       const pack = library.packages.find(x => x.id === activePackageId);
       packageBar.hidden = false;
-      packageBar.innerHTML = `<span>${esc(pack?.name || '表情包包')} · ${packageItems(activePackageId).length} 张</span><div><button type="button" data-lrsc="add-images">＋ 添加图片</button><button type="button" data-lrsc="back-packages">返回表情包包</button></div>`;
+      packageBar.innerHTML = `<span>${pack?.builtIn ? '官方内置' : '自定义表情包'} · ${esc(pack?.name || '表情包包')} · ${packageItems(activePackageId).length} 张</span><div>${pack?.builtIn ? '' : '<button type="button" data-lrsc="add-images">＋ 添加图片</button>'}<button type="button" data-lrsc="back-packages">返回表情包包</button></div>`;
       $('lrscCategoryBar').hidden = false;
     } else { packageBar.hidden = true; packageBar.innerHTML = ''; }
     $('lrscCategoryBar').hidden = activeView === 'packs';
@@ -302,7 +348,7 @@
     const item = library.items.find(x => x.id === String(stickerId)); if (!item) return;
     editingStickerId = item.id; checkedCategories = new Set(item.categories || [item.category || '未分类']);
     const editor = $('lrscCategoryEditor'), choices = $('lrscEditorChoices');
-    choices.innerHTML = [...new Set(['未分类', ...library.categories])].map(cat => `<label><input type="checkbox" value="${esc(cat)}" ${checkedCategories.has(cat) ? 'checked' : ''}>${esc(cat)}</label>`).join('');
+    choices.innerHTML = [...new Set(['未分类', ...library.categories])].map(cat => `<label><input type="checkbox" value="${esc(cat)}" ${checkedCategories.has(cat) ? 'checked' : ''}><span>${esc(cat)}</span></label>`).join('');
     choices.querySelectorAll('input').forEach(input => input.addEventListener('change', () => { input.checked ? checkedCategories.add(input.value) : checkedCategories.delete(input.value); }));
     editor.hidden = false;
   }
@@ -340,7 +386,7 @@
     notify('表情包封面已更新');
   }
   async function removeSticker(id) {
-    const item = library.items.find(x => x.id === String(id)); if (!item) return;
+    const item = library.items.find(x => x.id === String(id)); if (!item || item.builtIn) return;
     if (!confirm(`从表情包库移除「${item.name}」？已经发送到聊天里的历史消息不会被删除。`)) return;
     library.items = library.items.filter(x => x.id !== item.id);
     library.packages.forEach(pack => { if (pack.coverStickerId === item.id) pack.coverStickerId = packageItems(pack.id)[0]?.id || ''; });
@@ -348,14 +394,14 @@
     await saveLibrary(); render();
   }
   async function renamePackage(id) {
-    const pack = library.packages.find(x => x.id === String(id)); if (!pack) return;
+    const pack = library.packages.find(x => x.id === String(id)); if (!pack || pack.builtIn) return;
     const name = prompt('修改表情包包名称：', pack.name);
     if (name == null) return;
     pack.name = String(name).trim().slice(0, 80) || pack.name;
     await saveLibrary(); render();
   }
   async function deletePackage(id) {
-    const pack = library.packages.find(x => x.id === String(id)); if (!pack) return;
+    const pack = library.packages.find(x => x.id === String(id)); if (!pack || pack.builtIn) return;
     if (!confirm(`删除表情包包「${pack.name}」及其中 ${packageItems(pack.id).length} 张收藏？已发送到聊天的历史消息仍会保留。`)) return;
     const removeIds = new Set(packageItems(pack.id).map(x => x.id));
     library.items = library.items.filter(x => x.packageId !== pack.id);
@@ -369,9 +415,22 @@
     item.lastUsedAt = Date.now();
     await saveLibrary(false);
   }
+  async function ensureBuiltinAttachment(item) {
+    if (!item || !item.builtIn || item.attachmentId != null) return item && item.attachmentId;
+    const bridge = window.LRChatInteractionV11;
+    if (!bridge?.saveAttachment) throw new Error('聊天图片储存模块尚未加载');
+    const response = await fetch(item.assetSrc, { cache: 'force-cache' });
+    if (!response.ok) throw new Error('官方表情资源读取失败，请检查项目文件是否完整');
+    const blob = await response.blob();
+    const file = new File([blob], item.name + '.png', { type: blob.type || 'image/png', lastModified: Date.now() });
+    item.attachmentId = await bridge.saveAttachment(file);
+    await saveLibrary(false);
+    return item.attachmentId;
+  }
   async function getDimensions(id) {
     const item = library.items.find(x => x.id === String(id));
     if (item && item.width && item.height) return { width: item.width, height: item.height };
+    if (item && item.builtIn && item.attachmentId == null) return { width: 512, height: 512 };
     const record = await getAttachment(item?.attachmentId ?? id);
     if (!record?.blob) return { width: 0, height: 0 };
     const url = URL.createObjectURL(record.blob);
@@ -384,7 +443,12 @@
     } finally { URL.revokeObjectURL(url); }
   }
   async function sendSticker(id) {
-    const item = library.items.find(x => x.id === String(id)); if (!item || item.attachmentId == null) return;
+    const item = library.items.find(x => x.id === String(id)); if (!item) return;
+    if (item.builtIn && item.attachmentId == null) {
+      try { await ensureBuiltinAttachment(item); }
+      catch (error) { notify('官方表情包发送失败：' + error.message); return; }
+    }
+    if (item.attachmentId == null) return;
     const callback = sendCallback;
     if (typeof callback !== 'function' && typeof window.LRChatInteractionV11?.sendStickerForSingle !== 'function') { notify('聊天消息模块尚未就绪'); return; }
     let mode = 'bubble';
