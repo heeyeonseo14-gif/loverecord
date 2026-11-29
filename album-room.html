@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f5eff8">
+<title>ALBUM ROOM · LOVE RECORD</title>
+<link rel="stylesheet" href="./album-room.css?v=1">
+</head>
+<body>
+<div class="ar-app" id="albumRoomApp">
+  <header class="ar-topbar">
+    <button class="ar-back" id="arClose" type="button" aria-label="返回">‹</button>
+    <div class="ar-brand"><span>LOVE RECORD</span><strong>ALBUM ROOM</strong></div>
+    <button class="ar-icon-button" id="arOddsOpen" type="button" aria-label="卡池概率">⋯</button>
+  </header>
+  <main class="ar-main">
+    <section class="ar-hero">
+      <div class="ar-hero-copy">
+        <span class="ar-kicker">THE PRIVATE COLLECTION</span>
+        <h1>属于 TA 的<br>专辑收藏室。</h1>
+        <p>从一张封面开始，收藏每一次相遇。</p>
+      </div>
+      <div class="ar-hero-stamp"><span>LOVE</span><b>✦</b><span>RECORD</span></div>
+    </section>
+    <nav class="ar-tabs" aria-label="专辑房间分区">
+      <button class="active" data-tab="store" type="button">专辑商店</button>
+      <button data-tab="albums" type="button">我的专辑</button>
+      <button data-tab="photos" type="button">写真收藏</button>
+      <button data-tab="cards" type="button">小卡收藏册</button>
+    </nav>
+    <section class="ar-view" id="arView" aria-live="polite"></section>
+  </main>
+  <div class="ar-toast" id="arToast" role="status" aria-live="polite"></div>
+  <section class="ar-modal" id="arOddsModal" hidden>
+    <div class="ar-modal-backdrop" data-close-odds></div>
+    <div class="ar-modal-sheet ar-odds-sheet" role="dialog" aria-modal="true" aria-labelledby="arOddsTitle">
+      <div class="ar-sheet-head"><div><span class="ar-kicker">PULL PROBABILITY</span><h2 id="arOddsTitle">小卡卡池概率</h2></div><button class="ar-close" type="button" data-close-odds>×</button></div>
+      <p class="ar-muted">每次拆封抽取一张。概率公开显示，可自行调整；四项总和必须为 100%。</p>
+      <div class="ar-odds-grid">
+        <label><span class="rarity-dot common"></span>普通 <input id="arOddsCommon" type="number" min="0" max="100" step="1"></label>
+        <label><span class="rarity-dot rare"></span>稀有 <input id="arOddsRare" type="number" min="0" max="100" step="1"></label>
+        <label><span class="rarity-dot special"></span>特别 <input id="arOddsSpecial" type="number" min="0" max="100" step="1"></label>
+        <label><span class="rarity-dot hidden"></span>隐藏 <input id="arOddsHidden" type="number" min="0" max="100" step="1"></label>
+      </div>
+      <div class="ar-odds-total" id="arOddsTotal">总计 100%</div>
+      <button class="ar-primary" id="arOddsSave" type="button">保存概率</button>
+      <p class="ar-micro">初始建议值：普通 60% · 稀有 25% · 特别 12% · 隐藏 3%。这是可调整的默认配置，并非固定规则。</p>
+    </div>
+  </section>
+  <section class="ar-modal" id="arOpenModal" hidden>
+    <div class="ar-modal-backdrop" data-close-open></div>
+    <div class="ar-modal-sheet ar-open-sheet" role="dialog" aria-modal="true" aria-labelledby="arOpenTitle">
+      <div class="ar-sheet-head"><div><span class="ar-kicker">UNBOXING MOMENT</span><h2 id="arOpenTitle">专辑拆封</h2></div><button class="ar-close" type="button" data-close-open>×</button></div>
+      <div id="arUnboxStage" class="ar-unbox-stage"></div>
+    </div>
+  </section>
+</div>
+<script src="./album-room.js?v=1"></script>
+</body>
+</html>

@@ -1443,6 +1443,7 @@ body.lr-theme-dark :is(#space,.community-root){
         <div id="lrCountdownDisplay"><div class="lr-countdown-empty">留下一个想认真期待的日子。</div></div>
       </section>
       <section class="launcher-grid lr-secondary-app-grid lr-page-two-app-grid" data-launcher-grid="more" aria-label="第二页应用">
+        <button class="launcher-app" type="button" data-launch-album-room data-drag-id="app-album-room"><span class="app-icon" style="background:linear-gradient(145deg,#f5eafa,#d9d0e9);color:#8b719b;box-shadow:0 8px 24px rgba(132,103,169,.16)">✧</span><span style="font-size:9px;letter-spacing:-.2px">ALBUM ROOM</span></button>
         <button class="launcher-app" data-launch-games type="button" data-drag-id="app-games" aria-label="农场"><span class="app-icon" style="background:linear-gradient(145deg,#f1e5ff,#b995e6);color:#67458e;box-shadow:0 8px 24px rgba(132,103,169,.18)"><svg class="lr-farm-icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M6.5 21.2 24 8.5l17.5 12.7"/><path d="M11 19.5v20.2h26V19.5"/><path d="M19 39.7V27h10v12.7"/><path d="M15.5 25h2.8m11.4 0h2.8"/><path d="M24 8.5V4.2"/><path d="M22 7.4c-1.1-3.1-4.2-3.5-5.8-1.5 1.6 1.8 3.5 2.3 5.8 1.5Z"/><path d="M26 7.4c1.1-3.1 4.2-3.5 5.8-1.5-1.6 1.8-3.5 2.3-5.8 1.5Z"/></svg></span><span>农场</span></button>
         <a class="launcher-app" href="appearance.html" data-drag-id="app-appearance" aria-label="美化" style="text-decoration:none"><span class="app-icon" style="background:linear-gradient(145deg,#fffaff,#ded0f0);color:#8f72b5;box-shadow:0 8px 24px rgba(132,103,169,.16)">✧</span><span>美化</span></a>
         <button class="launcher-app" type="button" data-checkin-placeholder data-drag-id="app-checkin" aria-label="查岗（周末开放）"><span class="app-icon" style="background:linear-gradient(145deg,rgba(255,252,255,.98),rgba(218,201,239,.88));color:#8f72b5;box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 10px 26px rgba(132,103,169,.18);border:1px solid rgba(255,255,255,.9)">◉</span><span>查岗</span></button>
@@ -2967,7 +2968,7 @@ const homeIconBindings=[
  {id:'app-star-assistant',symbol:'✦'},{id:'app-dream-fate',symbol:'✧'},{id:'app-weather',symbol:'☼'},{id:'app-zodiac',symbol:'✶'},{id:'app-space',symbol:'♡'},
  {id:'app-chat',symbol:'♡'},{id:'app-community',symbol:'◎'},
  {id:'app-music',symbol:'♫'},{id:'app-appearance',symbol:'✧'},
- {id:'app-games',symbol:'<svg class=\"lr-farm-icon\" viewBox=\"0 0 48 48\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M6.5 21.2 24 8.5l17.5 12.7\"/><path d=\"M11 19.5v20.2h26V19.5\"/><path d=\"M19 39.7V27h10v12.7\"/><path d=\"M15.5 25h2.8m11.4 0h2.8\"/><path d=\"M24 8.5V4.2\"/><path d=\"M22 7.4c-1.1-3.1-4.2-3.5-5.8-1.5 1.6 1.8 3.5 2.3 5.8 1.5Z\"/><path d=\"M26 7.4c1.1-3.1 4.2-3.5 5.8-1.5-1.6 1.8-3.5 2.3-5.8 1.5Z\"/></svg>'},{id:'app-checkin',symbol:'◉'},{id:'app-lr-store',symbol:'✧'}
+ {id:'app-album-room',symbol:'✧'},{id:'app-games',symbol:'<svg class=\"lr-farm-icon\" viewBox=\"0 0 48 48\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M6.5 21.2 24 8.5l17.5 12.7\"/><path d=\"M11 19.5v20.2h26V19.5\"/><path d=\"M19 39.7V27h10v12.7\"/><path d=\"M15.5 25h2.8m11.4 0h2.8\"/><path d=\"M24 8.5V4.2\"/><path d=\"M22 7.4c-1.1-3.1-4.2-3.5-5.8-1.5 1.6 1.8 3.5 2.3 5.8 1.5Z\"/><path d=\"M26 7.4c1.1-3.1 4.2-3.5 5.8-1.5-1.6 1.8-3.5 2.3-5.8 1.5Z\"/></svg>'},{id:'app-checkin',symbol:'◉'},{id:'app-lr-store',symbol:'✧'}
 ];
 document.querySelector('[data-checkin-placeholder]')?.addEventListener('click',()=>{location.href='./checkin.html';});
 async function loadHomeCustomIcons(){
@@ -3519,6 +3520,8 @@ body.lr-external-app-open{overflow:hidden}
   activeUrl='';
  }
  document.addEventListener('click',function(event){
+  const albumRoom=event.target.closest('[data-launch-album-room],[data-drag-id="app-album-room"]');
+  if(albumRoom){event.preventDefault();event.stopImmediatePropagation();openApp('./album-room.html');return}
   const dreamFate=event.target.closest('[data-launch-dream-fate],[data-drag-id="app-dream-fate"]');
   if(dreamFate){event.preventDefault();event.stopImmediatePropagation();openApp('./dream-fate.html');return}
   const weather=event.target.closest('[data-launch-weather],[data-drag-id="app-weather"]');
