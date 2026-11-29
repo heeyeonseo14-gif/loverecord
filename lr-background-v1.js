@@ -302,6 +302,36 @@
       return { local: true, cloud: false, reason: error?.message || String(error) };
     }
   }
+  async function removeConversation(type, conversationId) {
+    const kind = type === 'group' ? 'group' : 'single';
+    const id = String(conversationId || '').trim();
+    if (!id) return { local: false, cloud: false };
+    const key = kind + ':' + id;
+    let controls = {}; try { controls = JSON.parse(localStorage.getItem(CONTROL_KEY) || '{}') || {}; } catch {}
+    if (controls[key]) controls[key] = { ...controls[key], enabled: false, removedAt: Date.now(), updatedAt: Date.now() };
+    localStorage.setItem(CONTROL_KEY, JSON.stringify(controls));
+    try { window.LRMessageUX?.removeConversation?.(kind, id); } catch {}
+    try { window.LRForegroundAutonomy?.removeConversation?.(kind, id); } catch {}
+    try {
+      const { user, db } = await initFirebase(); await ensureUserDocument(user, db);
+      const controlId = await sha256Hex(kind + ':' + id);
+      const stamp = firebase.firestore.FieldValue.serverTimestamp();
+      const root = db.collection('users').doc(user.uid).collection('background');
+      await root.doc('settings').collection('conversations').doc(controlId).set({ type:kind, conversationId:id, enabled:false, deletedLocally:true, removedAt:stamp, updatedAt:stamp }, { merge:true });
+      await root.doc('conversations').collection('items').doc(controlId).set({ enabled:false, deletedLocally:true, removedAt:stamp, updatedAt:stamp }, { merge:true });
+      const pending = await root.doc('messages').collection('items').where('conversationId','==',id).limit(100).get();
+      const batch = db.batch(); const stale = pending.docs.filter(d => d.data()?.status === 'pending' && d.data()?.type === kind);
+      stale.forEach(d => batch.update(d.ref,{ status:'discarded-deleted-conversation', discardedAt:stamp }));
+      if (stale.length) await batch.commit();
+      try { const reg = await navigator.serviceWorker?.ready; const shown = await reg?.getNotifications?.(); (shown || []).filter(n => String(n.data?.conversationId || '') === id).forEach(n => n.close()); } catch {}
+      return { local:true, cloud:true, discarded:stale.length };
+    } catch (error) {
+      console.warn('[LOVE RECORD] cloud conversation removal queued for next reconciliation', error);
+      scheduleCloudContextSync();
+      return { local:true, cloud:false, reason:error?.message || String(error) };
+    }
+  }
+
   function getEnabledControls() {
     try {
       const controls = JSON.parse(localStorage.getItem(CONTROL_KEY) || '{}') || {};
@@ -367,7 +397,17 @@
       await db.collection('users').doc(user.uid).collection('background').doc('requests').collection('queue').doc(requestId).set({
         type: 'test-push', status: 'pending', createdAt: Date.now(), deviceCount: devices.size
       });
-      status('测试通知已排入云端队列。GitHub Actions 约每 5 分钟巡检一次；实际发送可能延迟。');
+      // Immediate local confirmation: this proves the browser can show notifications;
+      // the separate queued request still verifies actual remote FCM delivery.
+      if ('serviceWorker' in navigator && Notification.permission === 'granted') {
+        const registration = await navigator.serviceWorker.ready;
+        await registration.showNotification('LOVE RECORD', {
+          body: '本机通知已开启。云端 Firebase 推送测试已提交，稍后会由后台工作流发送。',
+          icon: './icon-192.png', badge: './icon-192.png', tag: 'lr-local-test-' + requestId,
+          data: { url: './index.html' }
+        });
+      }
+      status('本机确认通知已发送；云端 FCM 测试已排队，等待 GitHub Actions 巡检。');
     } catch (error) {
       console.error('[LOVE RECORD] test push enqueue failed', error);
       status('测试通知提交失败：' + (error?.message || String(error)));
@@ -383,13 +423,45 @@
       const { user, db } = await initFirebase();
       await ensureUserDocument(user, db);
       const snapshot = await window.__LOVE_RECORD_GET_BACKGROUND_CONTEXT();
+      const root = db.collection('users').doc(user.uid);
+      const priorConsent = read().cloudConsentGranted === true;
+      const desired = new Set((Array.isArray(snapshot?.conversations) ? snapshot.conversations : [])
+        .filter(c => (c.type === 'group' ? 'group' : 'single') && c.backgroundActivityEnabled !== false)
+        .map(c => (c.type === 'group' ? 'group' : 'single') + ':' + String(c.conversationId || '')));
+      // Revoke remote controls that no longer exist in the local contact/group list.
+      let disabledRemoteCount = 0;
+      if (priorConsent) {
+        const oldControls = await root.collection('background').doc('settings').collection('conversations').get();
+        for (const oldDoc of oldControls.docs) {
+          const old = oldDoc.data() || {};
+          const oldKey = (old.type === 'group' ? 'group' : 'single') + ':' + String(old.conversationId || '');
+          if (old.enabled === true && !desired.has(oldKey)) {
+            const stamp = firebase.firestore.FieldValue.serverTimestamp();
+            await oldDoc.ref.set({ enabled:false, deletedLocally:true, removedAt:stamp, updatedAt:stamp }, { merge:true });
+            await root.collection('background').doc('conversations').collection('items').doc(oldDoc.id).set({ enabled:false, deletedLocally:true, removedAt:stamp, updatedAt:stamp }, { merge:true });
+            const pending = await root.collection('background').doc('messages').collection('items').where('conversationId','==',String(old.conversationId || '')).limit(100).get();
+            const batch = db.batch(); const stale = pending.docs.filter(d => d.data()?.status === 'pending' && d.data()?.type === (old.type === 'group' ? 'group' : 'single'));
+            stale.forEach(d => batch.update(d.ref,{ status:'discarded-deleted-conversation', discardedAt:stamp }));
+            if (stale.length) await batch.commit();
+            disabledRemoteCount++;
+          }
+        }
+        let localControls = {}; try { localControls = JSON.parse(localStorage.getItem(CONTROL_KEY) || '{}') || {}; } catch {}
+        let localChanged = false;
+        Object.entries(localControls).forEach(([key,value]) => { if (value?.enabled === true && !desired.has(key)) { localControls[key] = { ...value, enabled:false, removedAt:Date.now(), updatedAt:Date.now() }; localChanged = true; } });
+        if (localChanged) localStorage.setItem(CONTROL_KEY, JSON.stringify(localControls));
+      }
+      if (!Array.isArray(snapshot.conversations) || !snapshot.conversations.length) {
+        if (priorConsent) await root.collection('background').doc('settings').set({ enabled:false, syncingContext:false, updatedAt:firebase.firestore.FieldValue.serverTimestamp() }, { merge:true });
+        const old = read(); write({ ...old, cloudContextSyncedAt:Date.now(), cloudConversationCount:0 });
+        aiStatus('没有已启用的后台聊天；已撤销云端旧聊天任务 ' + disabledRemoteCount + ' 个');
+        if (!silent) status('当前没有启用后台保活的单聊或群聊；已清理不再存在的云端聊天任务。');
+        return { ok:true, conversationCount:0, disabledRemoteCount };
+      }
       if (!snapshot?.apiConfig?.apiBase || !snapshot?.apiConfig?.apiKey || !snapshot?.apiConfig?.apiModel) {
         throw new Error('请先在 LOVE RECORD 的 AI/API 设置中连接一个可用模型。');
       }
-      if (!Array.isArray(snapshot.conversations) || !snapshot.conversations.length) {
-        throw new Error('没有找到已开启「允许后台保活」的单聊或群聊。请先到对应聊天设置开启。');
-      }
-      const priorConsent = read().cloudConsentGranted === true;
+
       const accepted = priorConsent || window.confirm(
         '开启 CHAR 云端后台活动前，需要明确授权：\n\n' +
         '• 同步已开启后台保活的聊天角色设定、世界书/长期记忆摘要及最近 20 条文字消息；\n' +
@@ -399,7 +471,6 @@
         'Firebase 项目所有者及拥有后台服务凭证的人仍可能访问云端数据。API 服务商也会按其政策处理请求。是否继续？'
       );
       if (!accepted) { if (!silent) status('已取消云端同步；本机数据没有上传。'); return { cancelled: true }; }
-      const root = db.collection('users').doc(user.uid);
       const now = Date.now();
       const api = snapshot.apiConfig;
       const prefs = collectPreferences();
@@ -418,7 +489,7 @@
         if (!id) continue;
         const refId = await sha256Hex(kind + ':' + id);
         const clean = {
-          type: kind, conversationId: id, enabled: true,
+          type: kind, conversationId: id, enabled: conversation.backgroundActivityEnabled !== false,
           intervalMinutes: conversation.intervalMinutes == null ? null : Math.max(15, Math.min(720, Number(conversation.intervalMinutes) || 120)),
           name: String(conversation.name || '').slice(0, 120),
           person: conversation.person || null,
@@ -475,6 +546,21 @@
       for (const doc of snap.docs) {
         const message = doc.data() || {};
         try {
+          const conversationId = String(message.conversationId || '');
+          let existsLocally = false;
+          if (message.type === 'group') {
+            const group = await window.LRGroupChatActions?.getGroup?.(conversationId);
+            existsLocally = !!group;
+          } else {
+            const contacts = typeof window.readChatContacts === 'function' ? window.readChatContacts().map(String) : [];
+            const person = typeof window.contactById === 'function' ? window.contactById(conversationId) : null;
+            existsLocally = contacts.includes(conversationId) && !!person;
+          }
+          if (!existsLocally) {
+            await doc.ref.update({ status:'discarded-deleted-conversation', discardedAt:firebase.firestore.FieldValue.serverTimestamp() });
+            window.LRMessageUX?.removeConversation?.(message.type === 'group' ? 'group' : 'single', conversationId);
+            continue;
+          }
           if (message.type === 'group') {
             if (!window.LRGroupChatActions?.appendMessage) continue;
             await window.LRGroupChatActions.appendMessage({
@@ -600,7 +686,7 @@
   }, 5 * 60 * 1000);
   window.LRBackground = {
     render, enablePush, refreshRegisteredPushToken, savePreferences, sendTestPush, syncCloudContext, syncIncomingMessages,
-    testBackgroundRuntime, setConversationControl, getEnabledControls, isConversationEnabled,
+    testBackgroundRuntime, setConversationControl, removeConversation, getEnabledControls, isConversationEnabled,
     setGlobalActivityEnabled, isConfigured: appConfigured, isPushConfigured: pushConfigured,
     ensureIdentity: bootstrapIdentity, getCurrentUser: () => currentUser
   };

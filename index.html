@@ -1910,7 +1910,7 @@ body.lr-theme-dark :is(#space,.community-root){
         </select>
         <label for="lrBackgroundMessagesPerRun">后台每轮主动消息数</label>
         <select id="lrBackgroundMessagesPerRun"><option value="2-3" selected>自然发送 2–3 条</option><option value="1">每轮 1 条</option></select>
-        <div class="settings-help">这是所有聊天的默认间隔和每轮消息数。云端每约 5 分钟巡检一次，但 GitHub 定时任务可能延迟；角色最短生成间隔仍按你设定的 15 分钟或更长时间计算。</div>
+        <div class="settings-help">这是所有聊天的默认间隔和每轮消息数。云端约每 5 分钟巡检一次；若某次巡检延迟，后续运行会继续检查并补执行到期任务。但 GitHub 不保证准点或每次触发，不能承诺严格精确到分钟。</div>
         <label class="lr-background-toggle"><span><strong>夜间免打扰</strong><small>免打扰时段内不发送推送通知。</small></span><input id="lrBackgroundQuietEnabled" type="checkbox" checked></label>
         <div class="lr-background-time-row"><label>开始 <input id="lrBackgroundQuietStart" type="time" value="23:00"></label><label>结束 <input id="lrBackgroundQuietEnd" type="time" value="08:00"></label></div>
         <button class="btn" id="lrBackgroundSavePrefs" type="button">保存后台活动设置</button>
@@ -2282,7 +2282,7 @@ function splitChatNarrationSegments(value){
  while((m=re.exec(raw))){addText(raw.slice(last,m.index));const n=String(m[1]||'').trim();if(n)out.push({kind:'narration',text:n});last=re.lastIndex;}addText(raw.slice(last));
  return out.length?out:[{kind:'text',text:raw.replace(/【\s*消息(?:真实)?时间\s*[：:][^】]*】/g,'').trim()}].filter(x=>x.text);
 }
-function renderChatMessageRows(m,p,meta){
+function renderChatMessageRows(m,p,meta,messageIndex){
  const role=m.role==='user'?'user':'ai';const avatar=role==='user'?'我':chatAvatarMarkup(p,true);
  const avatarHtml=`<span class="chat-message-avatar">${avatar}</span>`;
  const narrationEnabled=meta?.narrationEnabled!==false;
@@ -2290,9 +2290,9 @@ function renderChatMessageRows(m,p,meta){
  return segments.map(segment=>{
   if(segment.kind==='narration'){
    if(!narrationEnabled)return '';
-   return `<div class="chat-message-row ai lr-narration-row">${avatarHtml}<div class="lr-chat-narration-text">${esc(segment.text).replace(/\n/g,'<br>')}</div></div>`;
+   return `<div class="chat-message-row ai lr-narration-row" data-lr-message-index="${Number.isInteger(messageIndex)?messageIndex:-1}">${avatarHtml}<div class="lr-chat-narration-text">${esc(segment.text).replace(/\n/g,'<br>')}</div></div>`;
   }
-  return `<div class="chat-message-row ${role}">${avatarHtml}<div class="chat-bubble ${role}">${renderChatMessageContent(segment.text,role==='user'?'user':'assistant')}</div></div>`;
+  return `<div class="chat-message-row ${role}" data-lr-message-index="${Number.isInteger(messageIndex)?messageIndex:-1}">${avatarHtml}<div class="chat-bubble ${role}">${renderChatMessageContent(segment.text,role==='user'?'user':'assistant')}</div></div>`;
  }).join('');
 }
 function renderChat(){
@@ -2337,7 +2337,7 @@ function renderChat(){
  $('chatPersonAvatar').textContent=(p.name||'♡').slice(0,1);$('chatPersonName').textContent=p.name||'未命名联系人';$('chatPersonRole').textContent=p.role||'AI 联系人';
  const threads=readChatThreads(),items=threads[activeChatContactId]||[];
  let previousAt=null;
- $('chatMessages').innerHTML=items.length?items.map(m=>{const at=Number(m.at)||null;let divider='';if(at&&previousAt&&at-previousAt>=10*60*1000){const d=new Date(at);divider='<div class="lr-chat-time-divider"><span>'+d.toLocaleDateString('zh-CN',{month:'2-digit',day:'2-digit'})+' '+d.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false})+'</span></div>';}if(at)previousAt=at;return divider+renderChatMessageRows(m,p,meta);}).join(''):'<div class="chat-empty-inline">还没有消息，发送第一句话吧 ♡</div>';
+ $('chatMessages').innerHTML=items.length?items.map((m,messageIndex)=>{const at=Number(m.at)||null;let divider='';if(at&&previousAt&&at-previousAt>=10*60*1000){const d=new Date(at);divider='<div class="lr-chat-time-divider"><span>'+d.toLocaleDateString('zh-CN',{month:'2-digit',day:'2-digit'})+' '+d.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false})+'</span></div>';}if(at)previousAt=at;return divider+renderChatMessageRows(m,p,meta,messageIndex);}).join(''):'<div class="chat-empty-inline">还没有消息，发送第一句话吧 ♡</div>';
  $('chatMessages').scrollTop=$('chatMessages').scrollHeight;
  $('chatHint').textContent=state.apiBase&&state.apiKey&&state.apiModel?'已连接 AI · 对话记录仅保存在本设备':'请先在设置中连接 API，连接后即可和联系人聊天。';
 }
@@ -3206,7 +3206,7 @@ if(!window.__loveRecordGlobalActionsBound){window.__loveRecordGlobalActionsBound
  const sa=e.target.closest('[data-self-action]');if(sa){const sid=sa.dataset.id;if(sa.dataset.selfAction==='edit'){openSelfPersonaEditor(sid);return}if(sa.dataset.selfAction==='delete'){if(confirm(currentLang()==='zh'?'删除这个自设？':'Delete this persona?')){ensureSelfPersonas();state.selfPersonas=state.selfPersonas.filter(x=>x.id!==sid);save();try{window.dispatchEvent(new CustomEvent('lr-self-personas-updated'))}catch(e){}renderSettings();toast(currentLang()==='zh'?'自设已删除':'Persona deleted')}return}}
  const act=e.target.closest('[data-action]');if(!act)return;const a=act.dataset.action,id=act.dataset.id;
  if(a==='new-person'){openPersonEditor();return} if(a==='edit-person'){openPersonEditor(id);return} if(a==='open-person-detail'){renderPersonDetail(id);return} if(a==='back-to-people'){renderModule('people');return} if(a==='open-world-detail'){renderWorldDetail(id);return} if(a==='back-to-worlds'){renderModule('world');return}
- if(a==='delete-person'){if(confirm('删除这个人物？')){state.people=state.people.filter(x=>x.id!==id);save();removePersonFromIndexedDB(id).catch(e=>console.warn(e));persistPeopleRecovery();try{window.dispatchEvent(new CustomEvent('lr-contacts-updated'))}catch(e){}renderModule('people');toast('人物已删除')}return}
+ if(a==='delete-person'){if(confirm('删除这个人物？')){(async()=>{const personId=String(id);try{await window.LRBackground?.removeConversation?.('single',personId)}catch(error){console.warn('[LOVE RECORD] cloud single-chat revocation deferred',error)}window.LRMessageUX?.removeConversation?.('single',personId);window.LRForegroundAutonomy?.removeConversation?.('single',personId);state.people=state.people.filter(x=>String(x.id)!==personId);save();removePersonFromIndexedDB(personId).catch(e=>console.warn(e));persistPeopleRecovery();try{window.dispatchEvent(new CustomEvent('lr-contacts-updated'))}catch(e){}renderModule('people');toast('人物已删除；对应云端后台任务已撤销')})()}return}
  if(a==='new-world'){openWorldEditor();return} if(a==='edit-world'){openWorldEditor(id);return}
  if(a==='delete-world'){if(confirm('删除这个世界？')){(async()=>{try{await worldBooksReady;state.worlds=state.worlds.filter(x=>String(x.id)!==String(id));await persistWorldBooks(state.worlds);save();window.dispatchEvent(new CustomEvent('lr-worldbooks-updated'));renderModule('world');toast('世界书已删除')}catch(err){console.error('[LOVE RECORD] worldbook delete failed',err);toast('删除失败：储存写入失败')}})()}return}
  if(a==='new-journal'){openJournalEditor();return}
@@ -3228,7 +3228,7 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPro
 $('installBtn').onclick=async()=>{if(!deferredPrompt){toast('请打开浏览器菜单 → 添加到主屏幕');return}deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;$('installBox').classList.remove('show')};
 window.addEventListener('appinstalled',()=>{$('installBox').classList.remove('show');toast('已经加入主屏幕啦')});
  
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=16',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=17',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
 
 // Explicitly selected background context provider. Only text/profile fields are exported.
 window.__LOVE_RECORD_GET_BACKGROUND_CONTEXT = async (options = {}) => {
@@ -3299,7 +3299,7 @@ if(loveIntro){
   <script src="./chat-settings-upgrade.js?v=26"></script>
   <script src="./chat-save-fix.js?v=100"></script>
   <script src="./chat-bubble-split.js?v=18"></script>
-  <script src="./chat-interaction-v9.js?v=28"></script>
+  <script src="./chat-interaction-v9.js?v=29"></script>
   <script src="./chat-interaction-v11.js?v=47"></script>
   <script src="./chat-ux-v13.js?v=100"></script>
   
@@ -3656,10 +3656,10 @@ body.lr-user-app-open{overflow:hidden}
 </div>
 <script src="./lr-store-runtime.js?v=2"></script>
 <script src="./home-fixed-layout-v1.js?v=8"></script>
-<script src="./lr-group-chat-v1.js?v=23"></script>
+<script src="./lr-group-chat-v1.js?v=24"></script>
 <script src="./firebase-config.js?v=7"></script>
-<script src="./lr-background-v1.js?v=12"></script>
-<script src="./lr-messaging-enhancements-v1.js?v=2"></script>
+<script src="./lr-background-v1.js?v=13"></script>
+<script src="./lr-messaging-enhancements-v1.js?v=3"></script>
 
 <style id="lr-dream-fate-launcher-icon-v1">
 #launcher .launcher-grid .app-icon-dream-fate:not(.has-custom-icon){background:linear-gradient(145deg,#f8f1e5,#e6d8c0)!important;color:#9a7e52!important;border:1px solid rgba(255,255,255,.96)!important;box-shadow:0 9px 22px rgba(154,126,82,.15),inset 0 1px 0 rgba(255,255,255,.95)!important}
@@ -3788,6 +3788,11 @@ body.chat-conversation-open #lrGroupMessages{background:transparent!important;ba
 #chatMessages .lr-narration-row{display:flex;align-items:flex-start;justify-content:flex-start;width:100%;gap:8px;margin:0;padding:0;background:transparent!important;box-shadow:none!important}
 #chatMessages .lr-narration-row .chat-message-avatar{width:22px;height:22px;min-width:22px;border-radius:8px;font-size:10px;opacity:.58;margin-top:2px}
 #chatMessages .lr-chat-narration-text{flex:1;min-width:0;max-width:min(88%,520px);padding:3px 5px 5px;color:#9a899f;font-size:12px;line-height:1.85;font-style:italic;letter-spacing:.02em;white-space:pre-wrap;overflow-wrap:anywhere;background:transparent!important;border:0!important;box-shadow:none!important}
+
+/* V35: narration and active chat title follow the Beauty / Appearance font scale. */
+#chatMessages .lr-chat-narration-text{font-size:clamp(14px,var(--ui-font-size,16px),24px)!important;line-height:1.9!important;text-shadow:var(--lr-narration-text-shadow,0 1px 3px rgba(65,48,78,.28));}
+#systemAppbar #systemAppTitle{font-size:clamp(14px,var(--ui-font-size,16px),24px)!important;font-weight:500;letter-spacing:.04em;}
+#chatMessages .chat-message-row{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
 </style>
 </body>
 </html>

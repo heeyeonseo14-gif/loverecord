@@ -17,6 +17,7 @@
   let pressTimer = null;
   let longPressed = false;
   let suppressClick = false;
+  let pressStartX = 0, pressStartY = 0;
 
   function activeId() {
     return typeof activeChatContactId !== 'undefined' ? activeChatContactId : '';
@@ -78,7 +79,7 @@
       #lrChatMessageTools button{border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--ink);padding:7px 12px;font-size:12px}
       #lrChatMessageTools .lr-delete-selected{color:#9a6575;border-color:#d9bfc8}
       #lrChatMessageTools .lr-selection-count{font-size:11px;color:var(--muted);margin-right:auto}
-      .chat-message-row{touch-action:pan-y}
+      .chat-message-row{touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
       .chat-message-row.lr-selected{background:rgba(185,154,199,.13);outline:2px solid rgba(185,154,199,.72);outline-offset:3px;border-radius:17px}
       .lr-typing-row{display:flex;align-items:center;gap:9px;align-self:flex-start;order:9999;position:relative;z-index:1;margin:2px 0 5px 42px;max-width:calc(100% - 54px);color:var(--muted);font-size:12px;padding:8px 12px;background:rgba(255,255,255,.82);border:1px solid var(--line);border-radius:15px;box-shadow:0 3px 12px rgba(60,45,70,.04)}
       .lr-typing-dots{letter-spacing:2px;animation:lrTypingPulse 1s ease-in-out infinite}
@@ -115,9 +116,11 @@
       tools.innerHTML = `
         <span class="lr-selection-count" id="lrSelectionCount">已选择 0 条</span>
         <button type="button" class="lr-delete-selected" id="lrDeleteSelected">删除所选</button>
+        <button type="button" id="lrQuoteSelected">引用所选</button>
         <button type="button" id="lrCancelSelection">取消</button>`;
       compose.parentNode.insertBefore(tools, compose);
       $('lrDeleteSelected').addEventListener('click', deleteSelected);
+      $('lrQuoteSelected').addEventListener('click', quoteSelected);
       $('lrCancelSelection').addEventListener('click', clearSelection);
     }
     let undo = $('lrUndoToast');
@@ -155,8 +158,9 @@
   function markRows() {
     const host = $('chatMessages');
     if (!host) return;
-    host.querySelectorAll('.chat-message-row').forEach((row, index) => {
-      row.dataset.lrMessageIndex = String(index);
+    host.querySelectorAll('.chat-message-row').forEach((row) => {
+      const index = Number(row.dataset.lrMessageIndex);
+      if (!Number.isInteger(index) || index < 0) { row.classList.remove('lr-selected'); return; }
       row.classList.toggle('lr-selected', selected.has(index));
       row.setAttribute('aria-label', selected.has(index) ? '已选择消息' : '长按选择消息');
     });
@@ -200,6 +204,23 @@
     } catch (error) {
       toast('删除失败：请检查本地储存空间');
     }
+  }
+
+
+  function quoteSelected() {
+    const id = activeId();
+    if (!id || !selected.size) return;
+    const messages = threadFor(id);
+    const quoted = [...selected].sort((a,b)=>a-b).map(index => messages[index]).filter(Boolean).map(message => {
+      const who = message.role === 'user' ? '我' : (message.name || '角色');
+      const body = String(message.text || (message.kind === 'image' ? '[图片]' : '[消息]')).replace(/\s+/g,' ').trim();
+      return `> ${who}：${body.slice(0,500)}`;
+    }).filter(Boolean);
+    if (!quoted.length) return clearSelection();
+    const input = $('chatInput');
+    if (input) { const prefix = quoted.join('\n') + '\n'; input.value = input.value ? prefix + input.value : prefix; input.focus(); }
+    selected.clear(); markRows(); refreshSelectionUI();
+    toast(`已引用 ${quoted.length} 条消息 ♡`);
   }
 
   function undoDelete() {
@@ -700,9 +721,10 @@
     host.dataset.lrV9GestureBound = '1';
     host.addEventListener('pointerdown', event => {
       const row = event.target.closest('.chat-message-row');
-      if (!row || !host.contains(row)) return;
+      if (!row || !host.contains(row) || event.target.closest('a,button,input,textarea,select,[contenteditable="true"]')) return;
       longPressed = false;
       clearTimeout(pressTimer);
+      pressStartX = event.clientX; pressStartY = event.clientY;
       pressTimer = setTimeout(() => {
         const index = Number(row.dataset.lrMessageIndex);
         if (!Number.isInteger(index)) return;
@@ -712,6 +734,9 @@
         markRows();
         refreshSelectionUI();
       }, 430);
+    });
+    host.addEventListener('pointermove', event => {
+      if (pressTimer && Math.hypot(event.clientX - (Number.isFinite(event.clientX) ? pressStartX : 0), event.clientY - (Number.isFinite(event.clientY) ? pressStartY : 0)) > 12) clearTimeout(pressTimer);
     });
     ['pointerup','pointercancel','pointerleave'].forEach(type => host.addEventListener(type, () => clearTimeout(pressTimer)));
     host.addEventListener('contextmenu', event => {

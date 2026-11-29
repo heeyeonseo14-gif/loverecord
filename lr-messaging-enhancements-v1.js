@@ -30,6 +30,15 @@
   }
 
   function readUnread() { return safeJson(UNREAD_KEY, {}); }
+  function removeConversation(type, id) {
+    const key = keyFor(type, id);
+    const unread = readUnread(); delete unread[key]; writeJson(UNREAD_KEY, unread);
+    const foreground = safeJson(FOREGROUND_KEY, {}); delete foreground[key]; writeJson(FOREGROUND_KEY, foreground);
+    const banner = document.getElementById('lrIncomingMessageBanner');
+    if (banner && banner.dataset.conversationKey === key) { banner.remove(); }
+    scheduleBadgeRender();
+  }
+
   function unreadCount(type, id) { const value = readUnread()[keyFor(type, id)]; return Math.max(0, Number(value?.count) || 0); }
   function totalUnread() { return Object.values(readUnread()).reduce((sum, item) => sum + Math.max(0, Number(item?.count) || 0), 0); }
 
@@ -121,6 +130,7 @@
     }
     node.dataset.type = type;
     node.dataset.conversationId = String(conversationId || '');
+    node.dataset.conversationKey = keyFor(type, conversationId);
     node.querySelector('.lr-incoming-copy strong').textContent = String(title || 'LOVE RECORD');
     node.querySelector('.lr-incoming-copy small').textContent = String(preview || '有新的消息。').slice(0, 140);
     const countNode = node.querySelector('.lr-incoming-count');
@@ -349,8 +359,8 @@
     badgeObserver.observe(document.body, { childList: true, subtree: true });
   }
 
-  window.LRMessageUX = { recordIncoming, markRead, unreadCount, totalUnread, render:renderBadges, showToast, notifyIncoming:showIncomingBanner };
-  window.LRForegroundAutonomy = { settingsChanged, scan:foregroundTick };
+  window.LRMessageUX = { recordIncoming, markRead, unreadCount, totalUnread, removeConversation, render:renderBadges, showToast, notifyIncoming:showIncomingBanner };
+  window.LRForegroundAutonomy = { settingsChanged, scan:foregroundTick, removeConversation: (type,id) => { const state=safeJson(FOREGROUND_KEY,{}); delete state[keyFor(type,id)]; writeJson(FOREGROUND_KEY,state); } };
 
   // If a cloud push reaches an already-open page, show an in-app alert and import its messages.
   // The Firebase Messaging onMessage hook in lr-background-v1.js invokes syncIncomingMessages.
