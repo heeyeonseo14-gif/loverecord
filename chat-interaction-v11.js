@@ -106,6 +106,15 @@
     list.push({role:message?.role==='user'?'user':'assistant',text:String(message?.text||''),at:Number(message?.at)||Date.now(),callId,callMode:String(message?.callMode||'voice'),callMessageId});
     all[id]=list;writeChatThreads(all);if(activeId()===id&&typeof renderChat==='function')renderChat();return list[list.length-1];
   }
+  function appendCallSummary(message) {
+    const id=String(message?.contactId||activeId()||''); if(!id) throw new Error('没有指定通话联系人');
+    const all=threads(),list=Array.isArray(all[id])?all[id]:[],callId=String(message?.callId||'');
+    const existing=callId?list.find(m=>String(m.callId||'')===callId&&m.kind==='call-summary'):null;
+    const kept=callId?list.filter(m=>String(m.callId||'')!==callId||m.kind==='call-summary'):list.slice();
+    if(existing){all[id]=kept;writeChatThreads(all);if(activeId()===id&&typeof renderChat==='function')renderChat();return existing;}
+    kept.push({role:'assistant',kind:'call-summary',text:'已结束通话',at:Number(message?.at)||Date.now(),callId,callSummary:message?.callSummary||{}});
+    all[id]=kept;writeChatThreads(all);if(activeId()===id&&typeof renderChat==='function')renderChat();return kept[kept.length-1];
+  }
   function deliverActionMessage(message) {
     const sink = actionMessageSink;
     actionMessageSink = null;
@@ -616,6 +625,7 @@
       openInnerThoughtFor: (contactId, context) => showInnerThought(String(contactId||''), String(context||'')),
       openCallInfo: (mode, scope, displayName) => openCallInfo(String(mode||'voice'), String(scope||'single'), String(displayName||'')),
       appendCallMessage,
+      appendCallSummary,
       getCallThread: contactId => threadFor(String(contactId||activeId()))
     };
     window.dispatchEvent(new CustomEvent('lr-chat-actions-ready'));

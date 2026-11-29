@@ -2293,6 +2293,7 @@ function splitChatNarrationSegments(value){
  return out.length?out:[{kind:'text',text:raw.replace(/【\s*消息(?:真实)?时间\s*[：:][^】]*】/g,'').trim()}].filter(x=>x.text);
 }
 function renderChatMessageRows(m,p,meta,messageIndex){
+ if(m.kind==='call-summary'){const c=m.callSummary||{};const type=c.mode==='video'?'视频通话':'语音通话',duration=(function(ms){const sec=Math.max(0,Math.floor((Number(ms)||0)/1000));return [Math.floor(sec/3600),Math.floor(sec%3600/60),sec%60].map(n=>String(n).padStart(2,'0')).join(':')})(c.durationMs);const title=c.status==='missed'?'未接来电':c.status==='declined'?'已拒绝':'已结束通话';return `<div class="lr-call-summary-row" data-lr-message-index="${Number.isInteger(messageIndex)?messageIndex:-1}"><article class="lr-call-summary-card"><span class="lr-call-summary-icon">${c.mode==='video'?'▣':'☎'}</span><span class="lr-call-summary-copy"><strong>${esc(title)}</strong><small>${esc(type)} · ${esc(duration)}</small></span></article></div>`;}
  const role=m.role==='user'?'user':'ai';const avatar=role==='user'?'我':chatAvatarMarkup(p,true);
  const avatarHtml=`<span class="chat-message-avatar">${avatar}</span>`;
  const narrationEnabled=meta?.narrationEnabled!==false;
@@ -3312,7 +3313,7 @@ if(loveIntro){
   <script src="./chat-save-fix.js?v=100"></script>
   <script src="./chat-bubble-split.js?v=18"></script>
   <script src="./chat-interaction-v9.js?v=30"></script>
-  <script src="./chat-interaction-v11.js?v=50"></script>
+  <script src="./chat-interaction-v11.js?v=51"></script>
   <script src="./chat-ux-v13.js?v=100"></script>
   
   <script src="./chat-css-unify.js?v=19"></script>
@@ -3668,8 +3669,8 @@ body.lr-user-app-open{overflow:hidden}
 </div>
 <script src="./lr-store-runtime.js?v=2"></script>
 <script src="./home-fixed-layout-v1.js?v=8"></script>
-<script src="./lr-group-chat-v1.js?v=28"></script>
-  <script src="./lr-call-system-v1.js?v=2"></script>
+<script src="./lr-group-chat-v1.js?v=29"></script>
+  <script src="./lr-call-system-v1.js?v=3"></script>
 <script src="./lr-sticker-center-v1.js?v=4"></script>
 <script src="./firebase-config.js?v=7"></script>
 <script src="./lr-background-v1.js?v=15"></script>
