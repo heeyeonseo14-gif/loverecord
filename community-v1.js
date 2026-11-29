@@ -40,7 +40,7 @@
       try { const tx=db.transaction(PROFILE_STORE,'readwrite'); tx.objectStore(PROFILE_STORE).put({id:'main',...meta}); }
       catch(e) { console.warn('[Community] profile storage failed',e); }
     }
-    try { const light={...meta}; delete light.avatar; delete light.cover; localStorage.setItem(COMMUNITY_KEY, JSON.stringify(light)); }
+    try { const light={...meta}; delete light.avatar; delete light.cover; delete light.aiUsers; delete light.communityNotifications; localStorage.setItem(COMMUNITY_KEY, JSON.stringify(light)); }
     catch (e) { console.warn('[Community] localStorage full; profile remains in IndexedDB', e); }
   }
   async function loadProfileImages() {
@@ -126,7 +126,7 @@
     return `<article class="lr-cm-post ${compact?'compact':''}">
       <div class="lr-cm-post-meta"><span class="lr-cm-avatar">${esc((p.author||'友').slice(0,1))}</span><span class="lr-cm-author">${esc(p.author||'社区成员')}<small>${dateText(p.createdAt||Date.now())}</small></span><button class="lr-cm-tag" data-c-action="category" data-id="${c.id}">${c.name}</button></div>
       <div class="lr-cm-post-open" role="button" tabindex="0" data-c-action="detail" data-id="${esc(p.id)}"><h3>${esc(p.title||'未命名')}</h3><p>${body}</p>${imageMarkup(p,compact?1:3)}</div>
-      <div class="lr-cm-post-actions"><button data-c-action="like" data-id="${esc(p.id)}" class="${p.liked?'active':''}">♡ <span>${Number(p.likes)||0}</span></button><button data-c-action="detail" data-id="${esc(p.id)}">评论 ${comments}</button><button data-c-action="favorite" data-id="${esc(p.id)}" class="${p.favorite?'active':''}">${p.favorite?'★ 已收藏':'☆ 收藏'}</button></div>
+      <div class="lr-cm-post-actions"><button data-c-action="like" data-id="${esc(p.id)}" class="${p.liked?'active':''}">♡</button><button data-c-action="show-likers" data-id="${esc(p.id)}">${Number(p.likes)||0} 赞</button><button data-c-action="detail" data-id="${esc(p.id)}">评论 ${comments}</button><button data-c-action="favorite" data-id="${esc(p.id)}" class="${p.favorite?'active':''}">${p.favorite?'★ 已收藏':'☆ 收藏'}</button></div>
     </article>`;
   }
   function visiblePosts(list=posts) {
@@ -159,7 +159,7 @@
     const featured=CATS.map(catMarkup).join('');
     return `${header()}<main class="lr-cm-scroll"><section class="lr-cm-welcome"><div class="lr-cm-eyebrow">A PLACE FOR YOUR INTERESTS</div><h1>兴趣，让生活<br><em>有回音。</em></h1><p>记录喜欢的事，也遇见喜欢相同事物的人。</p><button class="lr-cm-write" data-c-action="compose"><span>＋</span><span><b>分享一个新发现</b><small>写下此刻想说的话……</small></span><i>↗</i></button><div class="lr-cm-search-wrap"><span>⌕</span><input id="lrCmSearch" type="search" placeholder="搜索帖子、话题或分区……" value="${esc(searchTerm)}"></div></section>
       <section class="lr-cm-section"><div class="lr-cm-section-head"><div><small>EXPLORE BY INTEREST</small><h2>发现兴趣分区</h2></div><button data-c-action="groups">全部分区 ↗</button></div><div class="lr-cm-cats">${featured}</div></section>
-      <section class="lr-cm-section lr-cm-feed"><div class="lr-cm-section-head"><div><small>COMMUNITY NOTES</small><h2>社区动态</h2></div><span class="lr-cm-local-pill">AI 虚拟社区</span></div><div class="lr-cm-ai-panel"><div><b>让社区生活起来</b><small>固定角色 + 随机网友 · 使用已配置的 API</small></div><button class="lr-cm-primary" data-c-action="ai-generate">✦ 生成社区动态</button><div class="lr-cm-ai-status" id="lrCmAiStatus">${aiBusy?'AI 正在创作…':'等待生成新的社区动态'}</div></div><div class="lr-cm-feed-tabs"><button class="${sortMode==='new'?'on':''}" data-c-action="sort" data-id="new">最新</button><button class="${sortMode==='hot'?'on':''}" data-c-action="sort" data-id="hot">热门</button></div>
+      <section class="lr-cm-section lr-cm-feed"><div class="lr-cm-section-head"><div><small>COMMUNITY NOTES</small><h2>社区动态</h2></div><span class="lr-cm-local-pill">AI 虚拟社区</span></div><div class="lr-cm-ai-panel"><div><b>让社区生活起来</b><small>6 个分区 · 每轮 18 篇新动态 · 正常调用 6 次 API（不够会补生成）· 已加入 ${Array.isArray(profile.aiUsers)?profile.aiUsers.length:0} 位随机网友</small></div><button class="lr-cm-primary" data-c-action="ai-generate">✦ 生成社区动态</button><div class="lr-cm-ai-status" id="lrCmAiStatus">${aiBusy?'AI 正在创作…':'每轮覆盖 6 个分区，每区 3 篇帖子'}</div></div><div class="lr-cm-feed-tabs"><button class="${sortMode==='new'?'on':''}" data-c-action="sort" data-id="new">最新</button><button class="${sortMode==='hot'?'on':''}" data-c-action="sort" data-id="hot">热门</button></div>
       <div class="lr-cm-post-list">${list.length?list.map(p=>postCard(p)).join(''):emptyState()}</div></section><div class="lr-cm-local-note">AI 内容由你配置的模型生成 · 帖子与资料保存在当前设备</div></main>${bottomNav('home')}`;
   }
   function groupsView() {
@@ -175,7 +175,7 @@
   function detailView() {
     const p=posts.find(x=>x.id===activePost); if(!p){page='home';return homeView();}
     const comments=(p.comments||[]).slice().sort((a,b)=>a.createdAt-b.createdAt);
-    return `${header('帖子详情','POST DETAIL')}<main class="lr-cm-scroll"><button class="lr-cm-back" data-c-action="back">‹ 返回</button><article class="lr-cm-detail"><div class="lr-cm-post-meta"><span class="lr-cm-avatar">${esc((p.author||'友').slice(0,1))}</span><span class="lr-cm-author">${esc(p.author||'社区成员')}<small>${dateText(p.createdAt)}</small></span><button class="lr-cm-tag" data-c-action="category" data-id="${esc(p.category)}">${category(p.category).name}</button></div><h1>${esc(p.title)}</h1><div class="lr-cm-detail-body">${esc(p.body||'').replace(/\n/g,'<br>')}</div>${imageMarkup(p,10)}<div class="lr-cm-post-actions"><button data-c-action="like" data-id="${esc(p.id)}" class="${p.liked?'active':''}">♡ ${Number(p.likes)||0} 赞</button><button data-c-action="favorite" data-id="${esc(p.id)}" class="${p.favorite?'active':''}">${p.favorite?'★ 已收藏':'☆ 收藏'}</button><button data-c-action="delete" data-id="${esc(p.id)}">删除</button></div></article><section class="lr-cm-comments"><div class="lr-cm-section-head"><div><small>CONVERSATION</small><h2>评论 · ${comments.length}</h2></div><button class="lr-cm-ai-comment" data-c-action="ai-comments">✦ AI 网友来聊聊</button></div>${comments.length?renderCommentTree(comments):'<div class="lr-cm-no-comment">还没有评论，留下第一句回应吧。</div>'}<form id="lrCmCommentForm" class="lr-cm-comment-form"><div id="lrCmReplyHint" class="lr-cm-reply-hint" hidden></div><input id="lrCmCommentInput" maxlength="800" placeholder="写下你的评论……" required><button type="submit">发送</button></form></section></main>${bottomNav('home')}`;
+    return `${header('帖子详情','POST DETAIL')}<main class="lr-cm-scroll"><button class="lr-cm-back" data-c-action="back">‹ 返回</button><article class="lr-cm-detail"><div class="lr-cm-post-meta"><span class="lr-cm-avatar">${esc((p.author||'友').slice(0,1))}</span><span class="lr-cm-author">${esc(p.author||'社区成员')}<small>${dateText(p.createdAt)}</small></span><button class="lr-cm-tag" data-c-action="category" data-id="${esc(p.category)}">${category(p.category).name}</button></div><h1>${esc(p.title)}</h1><div class="lr-cm-detail-body">${esc(p.body||'').replace(/\n/g,'<br>')}</div>${imageMarkup(p,10)}<div class="lr-cm-post-actions"><button data-c-action="like" data-id="${esc(p.id)}" class="${p.liked?'active':''}">♡ 点赞</button><button data-c-action="show-likers" data-id="${esc(p.id)}">查看 ${Number(p.likes)||0} 位点赞者</button><button data-c-action="favorite" data-id="${esc(p.id)}" class="${p.favorite?'active':''}">${p.favorite?'★ 已收藏':'☆ 收藏'}</button><button data-c-action="delete" data-id="${esc(p.id)}">删除</button></div></article><section class="lr-cm-comments"><div class="lr-cm-section-head"><div><small>CONVERSATION</small><h2>评论 · ${comments.length}</h2></div><button class="lr-cm-ai-comment" data-c-action="ai-comments">✦ AI 网友来聊聊</button></div>${comments.length?renderCommentTree(comments):'<div class="lr-cm-no-comment">还没有评论，留下第一句回应吧。</div>'}<form id="lrCmCommentForm" class="lr-cm-comment-form"><div id="lrCmReplyHint" class="lr-cm-reply-hint" hidden></div><input id="lrCmCommentInput" maxlength="800" placeholder="写下你的评论……" required><button type="submit">发送</button></form></section></main>${bottomNav('home')}`;
   }
   function composeView() {
     const selected=activeCategory||'life';
@@ -186,7 +186,7 @@
     const followers=Array.isArray(profile.aiFollowers)?profile.aiFollowers:[];
     const following=Array.isArray(profile.following)?profile.following:[];
     const cover=profile.cover?`background-image:linear-gradient(0deg,rgba(35,42,34,.42),rgba(35,42,34,.04)),url("${profile.cover}")`:'background:linear-gradient(125deg,#dce7dc,#eee9e2 55%,#e8e2ed)';
-    return `${header('我的个人主页','MY PROFILE')}<main class="lr-cm-scroll"><section class="lr-cm-profile-cover" style='${cover}'><div class="lr-cm-profile-avatar">${profile.avatar?`<img src="${profile.avatar}" alt="头像">`:esc((profile.name||'友').slice(0,1))}</div><div class="lr-cm-profile-cover-name"><div class="lr-cm-eyebrow">LOVE RECORD MEMBER</div><h1>${esc(profile.name)}</h1><p>${esc(profile.bio||'')}</p></div></section><div class="lr-cm-profile-stats"><div><b>${followers.length}</b><small>粉丝</small></div><div><b>${following.length}</b><small>关注</small></div><div><b>${mine.length}</b><small>帖子</small></div><div><b>${mine.reduce((n,p)=>n+(Number(p.likes)||0),0)}</b><small>获赞</small></div></div><div class="lr-cm-followers"><b>最近关注你的网友</b><span>${followers.length?followers.slice(-12).reverse().map(n=>`<i>${esc(n)}</i>`).join(''):'AI 网友开始和你互动后，会有人关注你。'}</span></div>
+    return `${header('我的个人主页','MY PROFILE')}<main class="lr-cm-scroll"><section class="lr-cm-profile-cover" style='${cover}'><div class="lr-cm-profile-avatar">${profile.avatar?`<img src="${profile.avatar}" alt="头像">`:esc((profile.name||'友').slice(0,1))}</div><div class="lr-cm-profile-cover-name"><div class="lr-cm-eyebrow">LOVE RECORD MEMBER</div><h1>${esc(profile.name)}</h1><p>${esc(profile.bio||'')}</p></div></section><div class="lr-cm-profile-stats"><div><b>${followers.length}</b><small>粉丝</small></div><div><b>${following.length}</b><small>关注</small></div><div><b>${mine.length}</b><small>帖子</small></div><div><b>${mine.reduce((n,p)=>n+(Number(p.likes)||0),0)}</b><small>获赞</small></div></div><div class="lr-cm-followers"><b>最近关注你的网友 · 社区已有 ${Array.isArray(profile.aiUsers)?profile.aiUsers.length:0} 位随机网友</b><span>${followers.length?followers.slice(-12).reverse().map(n=>`<i>${esc(n)}</i>`).join(''):'AI 网友开始和你互动后，会有人关注你。'}</span></div>
       <section class="lr-cm-profile-edit"><div class="lr-cm-section-head"><div><small>PERSONAL SPACE</small><h2>编辑个人主页</h2></div></div><label>用户名</label><input id="lrCmProfileName" maxlength="24" value="${esc(profile.name)}"><label>个人简介</label><textarea id="lrCmProfileBio" rows="2" maxlength="180">${esc(profile.bio||'')}</textarea><div class="lr-cm-profile-upload-row"><label>头像<input id="lrCmAvatarFile" type="file" accept="image/*"></label><label>背景封面<input id="lrCmCoverFile" type="file" accept="image/*"></label></div><button class="lr-cm-primary" data-c-action="save-profile">保存个人主页</button></section>
       <section class="lr-cm-profile-edit lr-cm-world-setting"><div class="lr-cm-section-head"><div><small>COMMUNITY LORE</small><h2>社区世界观设定</h2></div><span class="lr-cm-local-pill">AI 创作核心</span></div><p>写下这个社区的背景、时代、氛围、规则、人物关系与日常。AI 会依据这里的设定生成帖子和互动。</p><textarea id="lrCmWorldSetting" rows="7" maxlength="6000" placeholder="例如：这是一个现代都市里的兴趣社区……这里的人有各自的生活、工作、爱好与关系；固定角色会延续过往经历，随机网友会自然加入讨论……">${esc(profile.worldSetting||'')}</textarea><div class="lr-cm-compose-actions"><button class="lr-cm-secondary" data-c-action="save-world">保存设定</button><button class="lr-cm-primary" data-c-action="generate-world">✦ 根据设定生成</button></div><small class="lr-cm-world-hint">世界观会作为 AI 生成内容的长期背景，不会覆盖你已有的帖子。</small></section>
       <section class="lr-cm-profile-edit lr-cm-participants"><div class="lr-cm-section-head"><div><small>COMMUNITY PARTICIPANTS</small><h2>参与联系人</h2></div><span class="lr-cm-local-pill">固定角色</span></div><p>勾选允许进入社区的 LOVE RECORD 联系人。未勾选的联系人不会参与社区发帖、评论或自动互动；随机网友不受此设置影响。</p><div class="lr-cm-participant-list">${participantMarkup()}</div><button class="lr-cm-primary" data-c-action="save-participants">保存参与名单</button></section>
@@ -201,7 +201,9 @@
     const comments=[];
     posts.forEach(p=>(p.comments||[]).forEach(c=>comments.push({post:p,comment:c})));
     comments.sort((a,b)=>b.comment.createdAt-a.comment.createdAt);
-    return `${header('互动记录','ACTIVITY')}<main class="lr-cm-scroll"><section class="lr-cm-page-intro"><div class="lr-cm-eyebrow">YOUR COMMUNITY ACTIVITY</div><h1>互动<br><em>记录。</em></h1><p>你在本机社区留下的评论与回应。</p></section><section class="lr-cm-section"><div class="lr-cm-post-list">${comments.length?comments.map(x=>`<button class="lr-cm-activity-item" data-c-action="detail" data-id="${esc(x.post.id)}"><b>${esc(x.comment.author||profile.name)}</b><p>${esc(x.comment.body)}</p><small>评论于：${esc(x.post.title)}</small></button>`).join(''):emptyState('暂时没有互动','在帖子下留言后，会在这里看到记录。')}</div></section></main>${bottomNav('activity')}`;
+    const notices=(Array.isArray(profile.communityNotifications)?profile.communityNotifications:[]).filter(n=>n.type==='like').sort((a,b)=>b.createdAt-a.createdAt);
+    const noticeMarkup=notices.length?notices.slice(0,40).map(n=>`<button class="lr-cm-activity-item" data-c-action="detail" data-id="${esc(n.postId)}"><b>${esc(n.actorName||'社区网友')}</b><p>赞了你的帖子《${esc(n.postTitle||'未命名帖子')}》 ♡</p><small>${dateText(n.createdAt)}</small></button>`).join(''):'<div class="lr-cm-no-comment">有人喜欢你的分享时，会在这里留下记录。</div>';
+    return `${header('互动记录','ACTIVITY')}<main class="lr-cm-scroll"><section class="lr-cm-page-intro"><div class="lr-cm-eyebrow">YOUR COMMUNITY ACTIVITY</div><h1>互动<br><em>记录。</em></h1><p>看看谁喜欢了你的分享，以及社区里的新回应。</p></section><section class="lr-cm-section"><div class="lr-cm-section-head"><div><small>NEW APPRECIATION</small><h2>收到的赞 · ${notices.length}</h2></div></div><div class="lr-cm-post-list">${noticeMarkup}</div></section><section class="lr-cm-section"><div class="lr-cm-section-head"><div><small>CONVERSATION</small><h2>评论与回复 · ${comments.length}</h2></div></div><div class="lr-cm-post-list">${comments.length?comments.map(x=>`<button class="lr-cm-activity-item" data-c-action="detail" data-id="${esc(x.post.id)}"><b>${esc(x.comment.author||profile.name)}</b><p>${esc(x.comment.body)}</p><small>评论于：${esc(x.post.title)}</small></button>`).join(''):emptyState('暂时没有评论','在帖子下留言后，会在这里看到记录。')}</div></section></main>${bottomNav('activity')}`;
   }
   function render() {
     cleanupUrls();
@@ -234,10 +236,12 @@
     cleanupUrls();
   }
   function go(next) { page=next; render(); const sc=$('lrCommunityApp')?.querySelector('.lr-cm-scroll'); if(sc)sc.scrollTop=0; }
+  let toastTimer=null;
   function toast(msg) {
-    const old=$('toast');
-    if(old){old.textContent=msg;old.classList.add('show');clearTimeout(window.__lrCmToast);window.__lrCmToast=setTimeout(()=>old.classList.remove('show'),2000);}
-    else alert(msg);
+    let node=$('lrCmToast');
+    if(!node){node=document.createElement('div');node.id='lrCmToast';node.className='lr-cm-toast';node.setAttribute('role','status');node.setAttribute('aria-live','polite');document.body.appendChild(node);}
+    node.textContent=String(msg||'');node.classList.add('show');
+    clearTimeout(toastTimer);toastTimer=setTimeout(()=>node.classList.remove('show'),2600);
   }
   async function chooseCategory(id) { activeCategory=id;sortMode='new';go('category'); }
   async function publish() {
@@ -253,9 +257,21 @@
   }
   async function togglePost(id,field) {
     const p=posts.find(x=>x.id===id);if(!p)return;
-    if(field==='liked'){p.liked=!p.liked;p.likes=Math.max(0,(Number(p.likes)||0)+(p.liked?1:-1));}
-    else p.favorite=!p.favorite;
+    if(field==='liked'){
+      p.liked=!p.liked;
+      p.likes=Math.max(0,(Number(p.likes)||0)+(p.liked?1:-1));
+      p.likedBy=Array.isArray(p.likedBy)?p.likedBy:[];
+      const ownName=String(profile.name||'用户');
+      if(p.liked){if(!p.likedBy.includes(ownName))p.likedBy.push(ownName);}
+      else p.likedBy=p.likedBy.filter(n=>n!==ownName);
+    } else p.favorite=!p.favorite;
     await putPost(p);await refreshPosts();render();
+    if(field==='liked')toast(p.liked?'你点了赞 ♡':'已取消点赞');
+  }
+  function showLikers(id){
+    const p=posts.find(x=>x.id===id);if(!p)return;
+    const names=[...new Set([...(Array.isArray(p.likedBy)?p.likedBy:[]),...(Array.isArray(p.aiLikedByNames)?p.aiLikedByNames:[])].filter(Boolean))];
+    toast(names.length?`点赞的人：${names.slice(0,7).join('、')}${names.length>7?` 等 ${names.length} 人`:''}`:'还没有人点赞，来做第一个吧 ♡');
   }
   let replyTarget=null;
   async function addComment() {
@@ -301,30 +317,165 @@
     try{const res=await fetch(cfg.base+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+cfg.key,'Accept':'application/json'},body:JSON.stringify({model:cfg.model,stream:false,messages:[{role:'system',content:system},{role:'user',content}]}),signal:controller.signal});const raw=await res.text();if(!res.ok)throw new Error('HTTP '+res.status+'：'+raw.slice(0,240));const data=JSON.parse(raw);let txt=data.choices?.[0]?.message?.content||'';if(Array.isArray(txt))txt=txt.map(x=>x.text||'').join('');txt=String(txt).replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'').trim();return JSON.parse(txt);}finally{clearTimeout(timer);}
   }
   function imageAsDataURL(image){return new Promise(resolve=>{if(image?.dataUrl){resolve(image.dataUrl);return;}const blob=image?.blob||image;if(!(blob instanceof Blob)){resolve('');return;}const reader=new FileReader();reader.onload=()=>{const im=new Image();im.onload=()=>{const max=1200,scale=Math.min(1,max/Math.max(im.width,im.height)),canvas=document.createElement('canvas');canvas.width=Math.round(im.width*scale);canvas.height=Math.round(im.height*scale);canvas.getContext('2d').drawImage(im,0,0,canvas.width,canvas.height);resolve(canvas.toDataURL('image/jpeg',.78));};im.onerror=()=>resolve('');im.src=reader.result;};reader.onerror=()=>resolve('');reader.readAsDataURL(blob);});}
-  function fixedCharacterPool(cfg){return cfg.people.map(p=>({name:p.name||p.nickname||'社区熟人',role:p.role||p.identity||'',personality:p.personality||'',speech:p.speech||p.speaking||'',background:p.background||'',instructions:p.instructions||''}));}
+  function fixedCharacterPool(cfg){return cfg.people.map(p=>({id:String(p.id||''),name:p.name||p.nickname||'社区熟人',role:p.role||p.identity||'',personality:p.personality||'',speech:p.speech||p.speaking||'',background:p.background||'',instructions:p.instructions||''}));}
+  const AI_NAME_HEADS=['晚风','橘子汽水','云朵','薄荷','白桃','山茶','小岛','月亮','半糖','雾屿','柚子','栗子','青柠','日落','鲸鱼','松饼','星星','南风','椰子','奶芙','小熊','晴天','银河','海盐','小满','焦糖','山间','雨天','铃兰','桃枝','月光','麦芽','乌龙','流萤','莓莓','微醺','森林','窗边','落日','清茶','草莓','葡萄','初雪','春日','夏屿','冬青','白露','星野'];
+  const AI_NAME_TAILS=['收信人','观察员','散步者','收藏家','慢生活','研究所','小行星','日记本','放映厅','贩卖机','漫游者','拾光者','种花人','听歌的人','便利店','旅行手帐','晚睡协会','星球住民','甜品脑袋','路边摄影师','生活记录员','月球来客','汽水爱好者','发呆选手','小小探险家','故事贩售机','云朵管理员','周末玩家','人间体验官','快乐补给站','四季邮差','树洞管理员'];
+  const AI_BIOS=['喜欢散步和拍下路边的光','最近在认真学着照顾植物','总会为一首歌循环很多遍','热爱收集城市里有趣的小店','习惯把生活里的小事写下来','正在寻找新的兴趣和朋友','对电影、甜品和猫都没有抵抗力','喜欢周末慢慢逛书店和市集','偶尔社恐，但很愿意认真聊天','喜欢把普通日子过得有一点仪式感','游戏、音乐和咖啡都想尝试一点','经常被路边的花草吸引'];
+  const AI_INTERESTS=['生活记录','音乐','摄影','植物','阅读','旅行','游戏','电影','手作','咖啡','甜品','穿搭','运动','宠物','数码','美食','绘画','追剧'];
+  function randomItem(arr){return arr[Math.floor(Math.random()*arr.length)];}
+  function ensureAIUserStore(){if(!Array.isArray(profile.aiUsers))profile.aiUsers=[];if(!Number.isFinite(Number(profile.aiUserSeq)))profile.aiUserSeq=0;if(!Array.isArray(profile.communityNotifications))profile.communityNotifications=[];}
+  function makeAIUser(){
+    ensureAIUserStore();
+    const seq=++profile.aiUserSeq;
+    const head=randomItem(AI_NAME_HEADS),tail=randomItem(AI_NAME_TAILS);
+    const short=seq.toString(36).toUpperCase().padStart(3,'0');
+    const name=`${head}${tail}·${short}`;
+    const user={id:`lr-ai-${Date.now().toString(36)}-${seq.toString(36)}-${Math.random().toString(36).slice(2,7)}`,name,bio:randomItem(AI_BIOS),interests:[...new Set([randomItem(AI_INTERESTS),randomItem(AI_INTERESTS),randomItem(AI_INTERESTS)])],createdAt:Date.now(),userType:'random'};
+    profile.aiUsers.push(user);
+    if(profile.aiUsers.length>30000)profile.aiUsers=profile.aiUsers.slice(-30000);
+    return user;
+  }
+  async function persistCommunityProfile(){
+    saveProfile();
+    if(!db)return;
+    await new Promise((resolve,reject)=>{const tx=db.transaction(PROFILE_STORE,'readwrite');tx.objectStore(PROFILE_STORE).put({id:'main',...profile});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});
+  }
+  function addLikeNotification(actor,post){
+    ensureAIUserStore();
+    const notification={id:'n-'+Math.random().toString(36).slice(2)+'-'+Date.now(),type:'like',actorId:actor.id,actorName:actor.name,postId:post.id,postTitle:String(post.title||'未命名帖子').slice(0,100),createdAt:Date.now(),read:false};
+    profile.communityNotifications.unshift(notification);profile.communityNotifications=profile.communityNotifications.slice(0,500);
+    return notification;
+  }
+  function validFixedAuthor(name,fixed){return fixed.find(p=>String(p.name)===String(name||''));}
+  function resolveLiker(spec,fixed){
+    const name=typeof spec==='string'?spec:String(spec?.name||spec?.author||'');
+    const fixedPerson=(spec?.authorType==='fixed'||!spec?.authorType)?validFixedAuthor(name,fixed):null;
+    if(fixedPerson)return {id:`contact:${fixedPerson.id}`,name:fixedPerson.name,userType:'fixed'};
+    return makeAIUser();
+  }
+  function normalizeCommunityComment(c,fixed,usedIds){
+    const text=String(c?.body||'').trim().slice(0,1200);if(!text)return null;
+    const fixedPerson=c.authorType==='fixed'?validFixedAuthor(c.author,fixed):null;
+    if(fixedPerson)return {id:'c-'+Math.random().toString(36).slice(2)+'-'+Date.now(),author:fixedPerson.name,sourceAuthor:String(c.author||''),authorId:`contact:${fixedPerson.id}`,authorType:'fixed',body:text,replyToName:String(c.replyToName||'').slice(0,32),parentId:'',createdAt:Date.now()+Math.floor(Math.random()*1000)};
+    const user=makeAIUser();usedIds?.add(user.id);
+    return {id:'c-'+Math.random().toString(36).slice(2)+'-'+Date.now(),author:user.name,sourceAuthor:String(c.author||''),authorId:user.id,authorType:'random',authorBio:user.bio,body:text,replyToName:String(c.replyToName||'').slice(0,32),parentId:'',createdAt:Date.now()+Math.floor(Math.random()*1000)};
+  }
+  function ensurePostComments(rawComments,post,fixed,usedIds){
+    const comments=(Array.isArray(rawComments)?rawComments:[]).slice(0,4).map(c=>normalizeCommunityComment(c,fixed,usedIds)).filter(Boolean);
+    const fallbacks=['这个分享好有意思，先收藏起来慢慢看 ♡','看完也想试试看，感觉会是很棒的一次体验。','喜欢这种认真记录生活的小细节，读起来很有画面感。','谢谢分享！又发现一个可以加入日常的小灵感。'];
+    while(comments.length<2){const user=makeAIUser();comments.push({id:'c-'+Math.random().toString(36).slice(2),author:user.name,authorId:user.id,authorType:'random',authorBio:user.bio,body:fallbacks[(comments.length+Math.floor(Math.random()*fallbacks.length))%fallbacks.length],replyToName:'',parentId:'',createdAt:Date.now()+comments.length});usedIds?.add(user.id);}
+    comments.forEach((c,index)=>{if(c.replyToName){const parent=comments.slice(0,index).find(x=>x.sourceAuthor===c.replyToName||x.author===c.replyToName);if(parent){c.parentId=parent.id;c.replyToName=parent.author;}}delete c.sourceAuthor;});
+    return comments;
+  }
+  async function callCategoryBatch(cat,fixed,recent,ownPosts,lore,categoryIndex,totalBatches){
+    const count=3;
+    const prompt=`你正在运营一个长期持续的中文兴趣社区。社区世界观：
+${lore}
+
+最近社区动态（请避免重复主题、标题和表达，并自然延续社区生活）：${JSON.stringify(recent)}
+
+长期社区记忆（延续固定联系人经历、已建立关系与重要互动，不要自相矛盾）：${JSON.stringify(aiMemory)}
+
+最近全社区动态（跨分区，仅用于延续整体生活感与避免重复）：${JSON.stringify(posts.slice(0,20).map(p=>({author:p.author,title:p.title,body:String(p.body||'').slice(0,180),category:p.category})))}
+
+已启用固定联系人（只允许使用列表中的角色，必须保持人物设定）：${JSON.stringify(fixed)}
+
+社区主人：${profile.name}。社区已有随机网友数量：${Array.isArray(profile.aiUsers)?profile.aiUsers.length:0}。每轮会有全新的随机网友账号加入，请不要复制现有网友昵称。
+
+本次只生成「${cat.name}」分区的内容。必须恰好生成 ${count} 篇帖子，不得少于或多于 ${count} 篇；每篇 category 固定为 ${cat.id}。三篇帖子要有不同作者、不同主题角度和不同内容，不要同一件事改写三遍。固定角色与随机网友都可以发帖，但固定角色只能从启用列表选。随机网友的昵称字段可以给临时昵称，程序会为每个新用户分配唯一身份。
+
+每篇帖子返回：category、author、authorType（fixed/random）、title、body、comments（必须2-4条，每条有author、authorType、body、replyToName；至少有一条自然回复另一条评论，replyToName填被回复作者名）、likedBy（1-4个点赞者对象，每项包含name和authorType，可选固定角色或random网友）。评论必须贴合帖子具体内容，声音有差异，不要模板化；不要由帖子作者评论自己。
+
+还要返回 likesOnPosts 数组：从下面的近期帖子中挑选 0-2 篇你真正感兴趣、想点赞的帖子；可以是社区主人或其他网友发布的帖子，不得重复已经点过赞的帖子。点赞者可以是已启用固定角色或新随机网友。每项包含 postId、by（点赞者昵称）、byType（fixed/random）。近期可点赞帖子（含社区主人的帖子）：${JSON.stringify([...recent,...ownPosts].filter((p,i,all)=>p.id&&!((p.aiLikedByIds||[]).length>=5)&&all.findIndex(x=>x.id===p.id)===i).slice(0,24))}
+
+请额外返回 memoryUpdates 数组，只记录本轮确实发生、值得后续延续的固定角色记忆；每项包含 name 和 memory，没有则返回空数组。输出严格 JSON 对象，不要 Markdown：{"posts":[...恰好3项...],"likesOnPosts":[{"postId":"...","by":"点赞者昵称","byType":"fixed或random"}],"memoryUpdates":[{"name":"角色名","memory":"..."}]}`;
+    const result=await askCommunityAI(prompt,'你是活生生的中文虚拟社区，不是客服。每个账号有独立生活和兴趣；帖子要自然具体、有日常细节。必须严格按要求返回JSON对象。');
+    let arr=Array.isArray(result)?result:(Array.isArray(result?.posts)?result.posts:[]);
+    if(arr.length<3){
+      const missing=3-arr.length;
+      const supplementPrompt=`你正在补全「${cat.name}」分区本轮的社区内容。上一轮已经生成以下标题，不要重复：${JSON.stringify(arr.map(x=>x.title||''))}。现在必须再生成恰好 ${missing} 篇全新帖子，category 固定为 ${cat.id}。每篇要有不同主题与作者，正文自然具体，并含2-4条贴合内容的评论（author、authorType、body、replyToName）及1-4个点赞者likedBy。固定联系人只能从这里选择：${JSON.stringify(fixed)}。随机网友由程序分配全新昵称和ID。只输出JSON对象：{"posts":[...恰好${missing}项...]}`;
+      const supplement=await askCommunityAI(supplementPrompt,'你是持续运营的真实感中文兴趣社区。只输出合法JSON对象。');
+      const extra=Array.isArray(supplement)?supplement:(Array.isArray(supplement?.posts)?supplement.posts:[]);
+      arr=[...arr,...extra];
+    }
+    if(arr.length<3)throw new Error(`「${cat.name}」补充生成后仍只有 ${arr.length} 篇，未达到每区3篇要求。`);
+    const usedIds=new Set(),created=[];
+    for(const x of arr.slice(0,3)){
+      const fixedPerson=x.authorType==='fixed'?validFixedAuthor(x.author,fixed):null;
+      const account=fixedPerson?null:makeAIUser();
+      const author=fixedPerson?fixedPerson.name:account.name;
+      const likedUsers=[];const requestedLikes=Array.isArray(x.likedBy)?x.likedBy:[];const likeCount=Math.max(1,Math.min(4,requestedLikes.length||2));
+      for(let i=0;i<likeCount;i++){const spec=requestedLikes[i]??'';const u=resolveLiker(spec,fixed);if(likedUsers.some(old=>old.id===u.id))continue;likedUsers.push(u);if(u.userType==='random')usedIds.add(u.id);}
+      while(likedUsers.length<likeCount){const u=makeAIUser();likedUsers.push(u);usedIds.add(u.id);}
+      const post={id:'ai-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,9),category:cat.id,title:String(x.title||'今天的随手记录').slice(0,100),body:String(x.body||'').slice(0,12000),author,authorId:fixedPerson?`contact:${fixedPerson.id}`:account.id,authorBio:account?.bio||'',authorType:fixedPerson?'fixed':'random',createdAt:Date.now()+Math.floor(Math.random()*1000),updatedAt:Date.now(),likes:likedUsers.length,likedBy:likedUsers.map(u=>u.name),likedByIds:likedUsers.map(u=>u.id),aiLikedByNames:likedUsers.map(u=>u.name),aiLikedByIds:likedUsers.map(u=>u.id),liked:false,favorite:false,images:[],comments:[]};
+      post.comments=ensurePostComments(x.comments,post,fixed,usedIds);
+      await putPost(post);created.push(post);
+    }
+    const likeTargets=Array.isArray(result?.likesOnPosts)?result.likesOnPosts:[];
+    const memoryUpdates=Array.isArray(result?.memoryUpdates)?result.memoryUpdates:[];
+    return {created,likeTargets,memoryUpdates};
+  }
   async function generateCommunity(mode='normal'){
-    if(aiBusy)return;aiBusy=true;const status=$('lrCmAiStatus');if(status)status.textContent='AI 正在构思社区动态…';
+    if(aiBusy)return;aiBusy=true;
+    const status=$('lrCmAiStatus');const categories=mode==='category'?[category(activeCategory)]:CATS.slice();
+    const total=categories.length*3;let added=0,failed=[],notifications=[];
+    if(status)status.textContent=mode==='category'?'AI 正在生成本分区 3 篇动态…':`AI 正在为 6 个分区准备 18 篇动态…`;
+    const generateBtn=document.querySelector('[data-c-action="ai-generate"],[data-c-action="ai-generate-category"]');if(generateBtn){generateBtn.disabled=true;generateBtn.textContent='正在生成…';}
     try{
-      const cfg=aiConfig(), enabled=Array.isArray(profile.communityContactsEnabled)?profile.communityContactsEnabled:cfg.people.map(p=>p.id), fixed=fixedCharacterPool(cfg).filter((p,i)=>enabled.includes(cfg.people[i]?.id));const count=mode==='world'?5:(mode==='category'?3:4);
-      const requestedCategory=mode==='category'?category(activeCategory):null;
+      const cfg=aiConfig();if(!cfg.base||!cfg.key||!cfg.model)throw new Error('请先到 LOVE RECORD 设置 → AI / API 连接模型。');
+      const enabled=Array.isArray(profile.communityContactsEnabled)?profile.communityContactsEnabled:cfg.people.map(p=>p.id);
+      const fixed=fixedCharacterPool(cfg).filter(p=>enabled.includes(p.id));
       const lore=profile.worldSetting||'一个现代生活兴趣社区。氛围自然、真实、温暖，有日常感。';
-      const recent=posts.slice(0,24).map(p=>({id:p.id,author:p.author,title:p.title,body:String(p.body||'').slice(0,360),category:p.category,comments:(p.comments||[]).slice(-3).map(c=>({author:c.author,body:c.body}))}));
-      const prompt=`社区世界观：\n${lore}\n\n角色长期记忆（请延续，不要随意推翻）：${JSON.stringify(aiMemory)}\n最近社区动态（避免重复，并自然延续关系）：${JSON.stringify(recent)}\n\n固定角色（优先使用这些人物，保持人设一致）：${JSON.stringify(fixed)}\n\n请生成${count}条新帖子。固定角色与随机网友都要出现：固定角色从人物列表中选择；随机网友则新建自然的昵称、身份与简短性格，不要使用现实名人；若近期动态中已有随机网友，允许他们以相同昵称再次出现，逐渐形成熟人感。帖子要像真实网友分享生活，不要像AI说明文；${requestedCategory?`本轮所有帖子必须属于「${requestedCategory.name}」，category字段固定为${requestedCategory.id}，内容严格围绕该分区主题。`:'不同帖子主题分布在生活日记、音乐分享、兴趣交流、情感树洞、影视讨论、游戏专区。'}不要替社区主人${profile.name}发言、行动或编造其经历。每条帖子包含 category（life/music/interest/heart/film/game）、author、authorType（fixed/random）、title、body、comments（2-4条，含 author/body/authorType/replyToName；至少安排1条对另一条评论的自然回复）。评论者可为固定角色或随机网友，互动自然，避免每个人都同意。每篇帖子另给出likedBy数组，表示实际点赞这篇帖子的AI网友昵称（每篇至少1个、最多5个，不能重复；必须根据兴趣选择，不要只给likes数字）。另给出followsYou数组，表示这轮有1-3个AI网友主动关注社区主人，每项是简短昵称。另外返回likesOnPosts数组，针对最近动态里社区主人${profile.name}发布的帖子，挑选1-4篇真正感兴趣的帖子点赞，每项包含postId和by（AI昵称）；不要重复点赞。与此同时返回followsYou数组，保证每轮至少1位网友关注社区主人。最后返回memoryUpdates数组，每项包含name和memory，记录这轮互动后值得长期保留的经历、兴趣变化或关系进展。输出JSON对象：{posts:[...],likesOnPosts:[{postId,by}],followsYou:[...],memoryUpdates:[...]}。`;
-      const result=await askCommunityAI(prompt,'你负责运营一个持续生活的虚拟兴趣社区。固定角色必须尊重人物设定，随机网友需要有差异化声音。所有输出严格为JSON对象。');
-      const arr=Array.isArray(result)?result:(Array.isArray(result.posts)?result.posts:[]);if(!arr.length)throw new Error('模型没有返回可用帖子，请重试。');
-      for(const x of arr.slice(0,7)){
-        const author=String(x.author||'新来的网友').slice(0,32),cat=requestedCategory?requestedCategory.id:(CATS.some(c=>c.id===x.category)?x.category:'interest');
-        const rawComments=(Array.isArray(x.comments)?x.comments:[]).slice(0,5);
-        const comments=rawComments.map(c=>({id:'c-'+Date.now()+'-'+Math.random().toString(36).slice(2,6),author:String(c.author||'路过的网友').slice(0,32),authorType:c.authorType==='fixed'?'fixed':'random',body:String(c.body||'').slice(0,1200),replyToName:String(c.replyToName||'').slice(0,32),parentId:'',createdAt:Date.now()+Math.floor(Math.random()*1000)})).filter(c=>c.body);
-        comments.forEach(c=>{if(c.replyToName){const parent=comments.find(x=>x.author===c.replyToName&&x.id!==c.id);if(parent)c.parentId=parent.id;}});
-        const likedBy=[...new Set((Array.isArray(x.likedBy)?x.likedBy:[]).map(v=>String(v).slice(0,32)).filter(Boolean))].slice(0,8);
-        await putPost({id:'ai-'+Date.now()+'-'+Math.random().toString(36).slice(2,8),category:cat,title:String(x.title||'今天的随手记录').slice(0,100),body:String(x.body||'').slice(0,12000),author,authorType:x.authorType==='fixed'?'fixed':'random',createdAt:Date.now()+Math.floor(Math.random()*1000),updatedAt:Date.now(),likes:likedBy.length,likedBy,liked:false,favorite:false,images:[],comments});
+      await refreshPosts();
+      for(let i=0;i<categories.length;i++){
+        const cat=categories[i];if(status)status.textContent=`正在生成 ${i+1}/${categories.length}：${cat.name}（3 篇）…`;
+        const recent=posts.filter(p=>p.category===cat.id).slice(0,18).map(p=>({id:p.id,author:p.author,title:p.title,body:String(p.body||'').slice(0,260),category:p.category,aiLikedByIds:p.aiLikedByIds||[],comments:(p.comments||[]).slice(-2).map(c=>({author:c.author,body:c.body}))}));
+        const ownPosts=posts.filter(p=>p.author===profile.name).map(p=>({id:p.id,title:p.title,body:String(p.body||'').slice(0,180),category:p.category,aiLikedByIds:p.aiLikedByIds||[]})).slice(0,24);
+        try{
+          const batch=await callCategoryBatch(cat,fixed,recent,ownPosts,lore,i,categories.length);added+=batch.created.length;posts.push(...batch.created);posts.sort((a,b)=>b.createdAt-a.createdAt);
+          batch.memoryUpdates.forEach(m=>{if(m?.name&&m?.memory)aiMemory[String(m.name).slice(0,40)]=String(m.memory).slice(0,900);});
+          // Every category batch lets distinct community members interact with older posts.
+          for(const item of batch.likeTargets.slice(0,2)){
+            const target=posts.find(p=>p.id===String(item.postId));if(!target)continue;
+            const actor=resolveLiker({name:item.by,authorType:item.byType},fixed);target.aiLikedByIds=Array.isArray(target.aiLikedByIds)?target.aiLikedByIds:[];target.aiLikedByNames=Array.isArray(target.aiLikedByNames)?target.aiLikedByNames:[];
+            if(target.aiLikedByIds.includes(actor.id))continue;
+            target.aiLikedByIds.push(actor.id);target.aiLikedByNames.push(actor.name);target.likes=Math.max(0,Number(target.likes)||0)+1;target.likedBy=Array.isArray(target.likedBy)?target.likedBy:[];target.likedBy.push(actor.name);await putPost(target);
+            if(target.author===profile.name)notifications.push(addLikeNotification(actor,target));
+          }
+        }catch(e){
+          console.error('[Community category batch]',cat.id,e);
+          if(status)status.textContent=`${cat.name} 首次生成未完成，正在自动重试…`;
+          try{
+            const retry=await callCategoryBatch(cat,fixed,recent,ownPosts,lore,i,categories.length);added+=retry.created.length;posts.push(...retry.created);posts.sort((a,b)=>b.createdAt-a.createdAt);
+            retry.memoryUpdates.forEach(m=>{if(m?.name&&m?.memory)aiMemory[String(m.name).slice(0,40)]=String(m.memory).slice(0,900);});
+            for(const item of retry.likeTargets.slice(0,2)){
+              const target=posts.find(p=>p.id===String(item.postId));if(!target)continue;
+              const actor=resolveLiker({name:item.by,authorType:item.byType},fixed);target.aiLikedByIds=Array.isArray(target.aiLikedByIds)?target.aiLikedByIds:[];target.aiLikedByNames=Array.isArray(target.aiLikedByNames)?target.aiLikedByNames:[];
+              if(target.aiLikedByIds.includes(actor.id)||(Array.isArray(target.likedBy)&&target.likedBy.includes(actor.name)))continue;
+              target.aiLikedByIds.push(actor.id);target.aiLikedByNames.push(actor.name);target.likes=Math.max(0,Number(target.likes)||0)+1;target.likedBy=Array.isArray(target.likedBy)?target.likedBy:[];target.likedBy.push(actor.name);await putPost(target);
+              if(target.author===profile.name)notifications.push(addLikeNotification(actor,target));
+            }
+          }catch(retryError){console.error('[Community category retry]',cat.id,retryError);failed.push(`${cat.name}：${retryError.message}`);}
+        }
+        try{await persistCommunityProfile();}catch(profileError){console.warn('[Community] account directory checkpoint failed',profileError);}
       }
-      const aiLikes=Array.isArray(result.likesOnPosts)?result.likesOnPosts:[];
-      for(const item of aiLikes){const target=posts.find(p=>p.id===item.postId&&p.author===profile.name);if(!target)continue;const by=String(item.by||'').slice(0,32);if(!by)continue;target.aiLikedBy=Array.isArray(target.aiLikedBy)?target.aiLikedBy:[];if(!target.aiLikedBy.includes(by)){target.aiLikedBy.push(by);target.likes=Math.max(0,Number(target.likes)||0)+1;await putPost(target);}}
-      const updates=Array.isArray(result.memoryUpdates)?result.memoryUpdates:[];updates.forEach(m=>{if(m.name&&m.memory)aiMemory[String(m.name).slice(0,40)]=String(m.memory).slice(0,900);});try{localStorage.setItem('love-record-community-ai-memory-v1',JSON.stringify(aiMemory));}catch(e){console.warn('AI memory storage full',e);}
-      const followers=Array.isArray(result.followsYou)?result.followsYou:[];profile.aiFollowers=[...new Set([...(profile.aiFollowers||[]),...followers.map(x=>String(x).slice(0,32)).filter(Boolean)])];saveProfile();await refreshPosts();page=mode==='category'?'category':'home';render();toast(`社区更新啦！新增 ${Math.min(arr.length,7)} 条动态 ♡`);
-    }catch(e){console.error('[Community AI]',e);if(status)status.textContent='生成失败：'+e.message;toast('AI 生成失败：'+e.message);}finally{aiBusy=false;}
+      // If the owner has shared posts but the model returned no likes this round, let one fresh community member naturally notice a recent post so the like/notification loop remains testable and alive.
+      if(!notifications.length){
+        const ownPost=posts.filter(p=>p.author===profile.name).sort((a,b)=>b.createdAt-a.createdAt)[0];
+        if(ownPost){const actor=makeAIUser();ownPost.aiLikedByIds=Array.isArray(ownPost.aiLikedByIds)?ownPost.aiLikedByIds:[];ownPost.aiLikedByNames=Array.isArray(ownPost.aiLikedByNames)?ownPost.aiLikedByNames:[];ownPost.likedBy=Array.isArray(ownPost.likedBy)?ownPost.likedBy:[];ownPost.aiLikedByIds.push(actor.id);ownPost.aiLikedByNames.push(actor.name);ownPost.likedBy.push(actor.name);ownPost.likes=Math.max(0,Number(ownPost.likes)||0)+1;await putPost(ownPost);notifications.push(addLikeNotification(actor,ownPost));}
+      }
+      try{localStorage.setItem('love-record-community-ai-memory-v1',JSON.stringify(aiMemory));}catch(e){console.warn('[Community] memory cache unavailable; primary profile remains saved',e);}
+      // Fresh AI members follow the owner in each community generation cycle.
+      const newFollowers=Array.from({length:2},()=>makeAIUser());profile.aiFollowers=[...new Set([...(profile.aiFollowers||[]),...newFollowers.map(u=>u.name)])];
+      await refreshPosts();await persistCommunityProfile();
+      page=mode==='category'?'category':'home';render();
+      const likes=notifications.slice(0,6).map(n=>`${n.actorName} 赞了《${n.postTitle}》`);
+      if(likes.length)toast(likes.length===1?likes[0]+' ♡':`${likes.join('；')}${notifications.length>6?`；另有 ${notifications.length-6} 位网友`:''} ♡`);
+      else if(failed.length)toast(`本轮新增 ${added} 篇；有 ${failed.length} 个分区未生成成功，可重试。`);
+      else toast(mode==='category'?`「${categories[0].name}」新增 3 篇动态，网友们也来互动啦 ♡`:`社区更新啦！6 个分区共新增 ${added} 篇动态 ♡`);
+      if(failed.length){console.warn('[Community partial generation]',failed);const status2=$('lrCmAiStatus');if(status2)status2.textContent=`已新增 ${added}/${total} 篇。未完成：${failed.join('；')}`;}
+    }catch(e){console.error('[Community AI]',e);if(status)status.textContent='生成失败：'+e.message;toast('AI 生成失败：'+e.message);}
+    finally{aiBusy=false;if(generateBtn){generateBtn.disabled=false;generateBtn.textContent=mode==='category'?'✦ 生成分区动态':'✦ 生成社区动态';}}
   }
   async function generateAIComments(){
     const p=posts.find(x=>x.id===activePost);if(!p||aiBusy)return;p.comments=Array.isArray(p.comments)?p.comments:[];aiBusy=true;
@@ -341,12 +492,19 @@
 固定联系人（仅允许使用这些角色）：${JSON.stringify(fixed)}
 请先认真观察随消息附带的帖子图片，识别画面中可见的主体、场景、动作、氛围及明显物品；评论必须准确结合图片和正文，不得臆测图片中无法确认的身份或关系。生成2-4条自然、有差异的评论，可由已启用固定角色或随机网友发表。若已有评论，允许针对某条评论进行回复，使用replyToName字段；否则留空。不要使用未启用联系人。不要替社区主人发言。返回JSON数组，每项包含author、authorType、body、replyToName。若帖子已有评论，至少生成1条针对已有评论的回复；replyToName必须填写被回复评论的作者昵称，不能只生成平行主评论。`;
       const arr=await askCommunityAIMultimodal(prompt,p.images||[],'你是能理解图片的虚拟社区网友。先观察图片再评论，必须具体、贴合图片；只输出JSON数组。');
-      (Array.isArray(arr)?arr:[]).slice(0,4).forEach(c=>{if(c.body)p.comments.push({id:'c-'+Date.now()+'-'+Math.random(),author:String(c.author||'社区网友').slice(0,32),authorType:c.authorType==='fixed'?'fixed':'random',body:String(c.body).slice(0,1200),replyToName:String(c.replyToName||'').slice(0,32),parentId:(p.comments.find(x=>x.author===String(c.replyToName||''))?.id||''),createdAt:Date.now()});});
-      await putPost(p);await refreshPosts();render();toast('网友们来回复啦 ♡');
+      const used=new Set(),newComments=[];
+      (Array.isArray(arr)?arr:[]).slice(0,4).forEach(c=>{const item=normalizeCommunityComment(c,fixed,used);if(item)newComments.push(item);});
+      const newBySource=new Map(newComments.filter(x=>x.sourceAuthor).map(x=>[x.sourceAuthor,x]));
+      newComments.forEach((item,index)=>{const parent=newBySource.get(item.replyToName);const earlier=[...p.comments,...newComments.slice(0,index)];const safeParent=earlier.find(x=>x.id===parent?.id||x.author===item.replyToName);item.parentId=safeParent?.id||'';item.replyToName=safeParent?.author||item.replyToName;delete item.sourceAuthor;p.comments.push(item);});
+      await putPost(p);await persistCommunityProfile();await refreshPosts();render();toast('新的社区网友来回复啦 ♡');
     }catch(e){console.error('[Community comments]',e);toast('评论生成失败：'+e.message);if(hint)hint.textContent='生成失败，可检查 API 或模型是否支持图片理解后重试';}
     finally{aiBusy=false;}
   }
-  async function saveParticipants(){const people=readAppSettings().people||[];const valid=new Set(people.map(p=>String(p.id)));profile.communityContactsEnabled=Array.from(document.querySelectorAll('.lr-cm-participant input:checked')).map(x=>String(x.value)).filter(id=>valid.has(id));saveProfile();if(db){await new Promise((resolve,reject)=>{const tx=db.transaction(PROFILE_STORE,'readwrite');tx.objectStore(PROFILE_STORE).put({id:'main',...profile});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});}toast('参与联系人名单已保存 ♡');}
+  async function saveParticipants(){
+    const people=readAppSettings().people||[];const valid=new Set(people.map(p=>String(p.id)));
+    profile.communityContactsEnabled=Array.from(document.querySelectorAll('.lr-cm-participant input:checked')).map(x=>String(x.value)).filter(id=>valid.has(id));
+    await persistCommunityProfile();toast('已保存参与联系人名单 ♡');
+  }
   function saveWorld(){profile.worldSetting=$('lrCmWorldSetting')?.value.trim()||'';saveProfile();toast('社区世界观已保存 ♡');}
   async function saveProfileForm(){const name=$('lrCmProfileName')?.value.trim();if(!name){toast('用户名不能为空');return;}const oldName=profile.name;profile.name=name;profile.bio=$('lrCmProfileBio')?.value.trim()||'';saveProfile();for(const p of posts){if(p.author===oldName){p.author=name;await putPost(p);}}await refreshPosts();render();toast('个人主页已更新 ♡');}
   function loadProfileImage(file,key){if(!file)return;if(!file.type.startsWith('image/')){toast('请选择图片文件');return;}if(file.size>10*1024*1024){toast('图片请控制在 10MB 以内');return;}const reader=new FileReader();reader.onload=()=>{const img=new Image();img.onload=()=>{const max=key==='avatar'?240:900,scale=Math.min(1,max/Math.max(img.width,img.height)),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);profile[key]=canvas.toDataURL('image/jpeg',.55);saveProfile();render();toast(key==='avatar'?'头像已更新':'背景封面已更新');};img.onerror=()=>toast('图片读取失败，请换一张试试');img.src=reader.result;};reader.readAsDataURL(file);}
@@ -363,6 +521,7 @@
     if(a==='back'){if(activePost){activePost='';go(activeCategory?'category':'home')}else go('home');return;}
     if(a==='detail'){activePost=id;go('detail');return;}
     if(a==='like'){await togglePost(id,'liked');return;}
+    if(a==='show-likers'){showLikers(id);return;}
     if(a==='favorite'){await togglePost(id,'favorite');return;}
     if(a==='delete'){await deleteCurrentPost(id);return;}
     if(a==='choose-images'){$('lrCmFiles')?.click();return;}
@@ -413,6 +572,7 @@
     const style=document.createElement('style');style.id='lrCommunityStyle';style.textContent=CSS;document.head.appendChild(style);
   }
   const CSS = `
+.lr-cm-toast{position:fixed;z-index:11050;left:50%;bottom:calc(105px + env(safe-area-inset-bottom));transform:translate(-50%,12px);max-width:min(88vw,520px);padding:11px 17px;border-radius:999px;background:rgba(48,54,47,.94);color:#fff;font-size:12px;line-height:1.55;text-align:center;box-shadow:0 8px 28px rgba(40,45,38,.18);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}.lr-cm-toast.show{opacity:1;transform:translate(-50%,0)}
 #lrCommunityApp{position:fixed;inset:0;z-index:10020;background:#f7f6f2;color:#292b28;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC",sans-serif;overflow:hidden}
 #lrCommunityApp[hidden]{display:none!important}#lrCommunityApp:not([hidden]){display:block}body.lr-community-open{overflow:hidden!important}
 #lrCommunityApp *{box-sizing:border-box}#lrCommunityApp button,#lrCommunityApp input,#lrCommunityApp textarea,#lrCommunityApp select{font:inherit}
