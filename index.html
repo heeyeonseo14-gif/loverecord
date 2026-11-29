@@ -1905,7 +1905,7 @@ body.lr-theme-dark :is(#space,.community-root){
       <button class="btn primary" id="lrBackgroundEnable" type="button">启用本机后台通知</button>
       <div class="lr-background-preferences">
         <div class="settings-section-kicker">CHAR BACKGROUND ACTIVITY</div>
-        <label class="lr-background-toggle"><span><strong>后台活动总开关</strong><small>关闭后暂停所有单聊与群聊的后台活动；开启后，再由每个聊天自己的「允许后台保活」开关决定哪些对话参与。角色/记忆云端同步完成前，不会生成后台消息。</small></span><input id="lrBackgroundActivityEnabled" type="checkbox"></label>
+        <label class="lr-background-toggle"><span><strong>后台活动总开关</strong><small>关闭后暂停所有单聊与群聊的云端后台保活；开启后，再由每个聊天自己的「允许后台保活」开关决定哪些对话参与。此开关与单聊/群聊里的「自主发消息」（前台计时）完全独立，关闭自主发消息不会关闭云端后台保活。角色/记忆云端同步完成前，不会生成后台消息。</small></span><input id="lrBackgroundActivityEnabled" type="checkbox"></label>
         <label for="lrBackgroundMode">活动模式</label>
         <select id="lrBackgroundMode"><option value="interval" selected>定时互动</option></select>
         <label for="lrBackgroundInterval">默认主动联系间隔</label>
@@ -3236,7 +3236,7 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPro
 $('installBtn').onclick=async()=>{if(!deferredPrompt){toast('请打开浏览器菜单 → 添加到主屏幕');return}deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;$('installBox').classList.remove('show')};
 window.addEventListener('appinstalled',()=>{$('installBox').classList.remove('show');toast('已经加入主屏幕啦')});
  
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=17',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=18',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
 
 // Explicitly selected background context provider. Only text/profile fields are exported.
 window.__LOVE_RECORD_GET_BACKGROUND_CONTEXT = async (options = {}) => {
@@ -3668,7 +3668,7 @@ body.lr-user-app-open{overflow:hidden}
 <script src="./home-fixed-layout-v1.js?v=8"></script>
 <script src="./lr-group-chat-v1.js?v=25"></script>
 <script src="./firebase-config.js?v=7"></script>
-<script src="./lr-background-v1.js?v=14"></script>
+<script src="./lr-background-v1.js?v=15"></script>
 <script src="./lr-messaging-enhancements-v1.js?v=4"></script>
 
 <style id="lr-dream-fate-launcher-icon-v1">

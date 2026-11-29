@@ -24,7 +24,16 @@
     return !!(c.apiKey && c.authDomain && c.projectId && c.messagingSenderId && c.appId);
   };
   const pushConfigured = () => appConfigured() && !!window.LR_FIREBASE_VAPID_KEY;
-  const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } };
+  const read = () => {
+    try {
+      const value = JSON.parse(localStorage.getItem(KEY) || '{}') || {};
+      // Keep cloud background activity distinct from per-chat foreground autonomy.
+      const enabled = typeof value.backgroundEnabled === 'boolean'
+        ? value.backgroundEnabled
+        : value.activityEnabled === true;
+      return { ...value, backgroundEnabled: enabled, activityEnabled: enabled };
+    } catch { return { backgroundEnabled: false, activityEnabled: false }; }
+  };
   const write = (v) => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) { console.warn('[LOVE RECORD] background local settings write failed', e); } };
   function status(message) {
     visibleStatus = String(message || '');
@@ -64,7 +73,7 @@
     }
     const statusNode = $('lrBackgroundStatus');
     if (statusNode) statusNode.textContent = visibleStatus;
-    const activity = $('lrBackgroundActivityEnabled'); if (activity) activity.checked = !!settings.activityEnabled;
+    const activity = $('lrBackgroundActivityEnabled'); if (activity) activity.checked = settings.backgroundEnabled === true;
     const mode = $('lrBackgroundMode'); if (mode) mode.value = 'interval';
     const interval = $('lrBackgroundInterval'); if (interval) interval.value = String(settings.intervalMinutes || 120);
     const timezone = $('lrBackgroundTimezone'); if (timezone) { const zone=settings.timezone||'Asia/Shanghai'; timezone.value=[...timezone.options].some(o=>o.value===zone)?zone:'Asia/Shanghai'; }
@@ -75,7 +84,7 @@
     const save = $('lrBackgroundSavePrefs'); if (save) save.disabled = !appConfigured();
     const test = $('lrBackgroundTestPush'); if (test) test.disabled = !settings.pushEnabled || !appConfigured();
     const sync = $('lrBackgroundSyncContext'); if (sync) sync.disabled = !appConfigured();
-    aiStatus(settings.cloudContextSyncedAt ? '角色/记忆已同步 · 等待云端定时任务' : (settings.activityEnabled ? '后台开关已保存 · 尚未同步角色/记忆' : '尚未启用'));
+    aiStatus(settings.cloudContextSyncedAt ? '角色/记忆已同步 · 等待云端定时任务' : (settings.backgroundEnabled ? '后台开关已保存 · 尚未同步角色/记忆' : '尚未启用'));
   }
   function loadCompat(src) {
     if (compatPromises.has(src)) return compatPromises.get(src);
@@ -255,21 +264,40 @@
     };
   }
   async function savePreferences() {
-    const button = $('lrBackgroundSavePrefs'); if (button) button.disabled = true;
+    const button = $('lrBackgroundSavePrefs');
+    const originalText = button?.textContent || '保存后台活动设置';
+    if (button) { button.disabled = true; button.textContent = '保存中…'; }
     const prefs = collectPreferences();
-    const old = read(); write({ ...old, activityEnabled: prefs.enabled, mode: prefs.mode, timezone: prefs.timezone, intervalMinutes: prefs.intervalMinutes, messagesPerRun: prefs.messagesPerRun, quietHours: prefs.quietHours, preferencesSavedAt: Date.now() });
+    const old = read();
+    const savedAt = Date.now();
+    // `backgroundEnabled` is the authoritative cloud-background flag. It is
+    // deliberately separate from each chat's `foregroundAutonomousEnabled`.
+    write({ ...old, backgroundEnabled: prefs.enabled, activityEnabled: prefs.enabled, mode: prefs.mode, timezone: prefs.timezone, intervalMinutes: prefs.intervalMinutes, messagesPerRun: prefs.messagesPerRun, quietHours: prefs.quietHours, preferencesSavedAt: savedAt });
     try {
       const { user, db } = await initFirebase();
       await ensureUserDocument(user, db);
-      await db.collection('users').doc(user.uid).collection('background').doc('settings').set({ ...prefs, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
-      aiStatus(prefs.enabled ? '后台总开关已同步 · 等待角色/记忆同步' : '后台自主活动已关闭');
+      await db.collection('users').doc(user.uid).collection('background').doc('settings').set({
+        ...prefs,
+        enabled: prefs.enabled,
+        backgroundEnabled: prefs.enabled,
+        settingsScope: 'cloud-background',
+        syncingContext: false,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      }, { merge: true });
+      aiStatus(prefs.enabled ? '后台保活总开关已同步 · 与前台自主发消息独立' : '云端后台保活已关闭 · 前台自主发消息不受影响');
       status('后台活动设置已保存到 Firebase。');
+      if (typeof window.toast === 'function') window.toast('已保存 ♡');
       return { local: true, cloud: true };
     } catch (error) {
       console.error('[LOVE RECORD] save background preferences failed', error);
-      status('设置已保存在本机；云端同步失败：' + (error?.message || String(error)));
-      return { local: true, cloud: false, reason: error?.message || String(error) };
-    } finally { if (button) button.disabled = false; render(); }
+      const reason = error?.message || String(error);
+      status('设置已保存在本机；云端同步失败：' + reason);
+      if (typeof window.toast === 'function') window.toast('本机已保存，云端同步失败');
+      return { local: true, cloud: false, reason };
+    } finally {
+      if (button) { button.disabled = false; button.textContent = originalText; }
+      render();
+    }
   }
   async function setConversationControl(type, conversationId, enabled, intervalMinutes = null) {
     const kind = type === 'group' ? 'group' : type === 'single' ? 'single' : '';
@@ -279,7 +307,7 @@
     try { controls = JSON.parse(localStorage.getItem(CONTROL_KEY) || '{}') || {}; } catch { controls = {}; }
     const key = kind + ':' + id;
     const interval = intervalMinutes == null || intervalMinutes === '' ? null : Math.max(15, Math.min(720, Number(intervalMinutes) || 120));
-    controls[key] = { type: kind, conversationId: id, enabled: !!enabled, intervalMinutes: interval, updatedAt: Date.now() };
+    controls[key] = { type: kind, conversationId: id, enabled: !!enabled, backgroundEnabled: !!enabled, intervalMinutes: interval, updatedAt: Date.now() };
     localStorage.setItem(CONTROL_KEY, JSON.stringify(controls));
     try {
       const { user, db } = await initFirebase();
@@ -287,7 +315,7 @@
       const controlId = await sha256Hex(kind + ':' + id);
       const stamp = firebase.firestore.FieldValue.serverTimestamp();
       await db.collection('users').doc(user.uid).collection('background').doc('settings').collection('conversations').doc(controlId).set({
-        type: kind, conversationId: id, enabled: !!enabled, intervalMinutes: interval, updatedAt: stamp
+        type: kind, conversationId: id, enabled: !!enabled, backgroundEnabled: !!enabled, intervalMinutes: interval, updatedAt: stamp
       }, { merge: true });
       // Disabling a chat also disables its already-synced context immediately;
       // otherwise the cloud scheduler could continue generating after opt-out.
@@ -336,7 +364,7 @@
   function getEnabledControls() {
     try {
       const controls = JSON.parse(localStorage.getItem(CONTROL_KEY) || '{}') || {};
-      return Object.values(controls).filter((x) => x && x.enabled === true && ['single', 'group'].includes(x.type) && x.conversationId);
+      return Object.values(controls).filter((x) => x && x.enabled === true && x.backgroundEnabled !== false && ['single', 'group'].includes(x.type) && x.conversationId);
     } catch { return []; }
   }
   function isConversationEnabled(type, conversationId) {
@@ -345,7 +373,7 @@
     return getEnabledControls().some((x) => x.type === (type === 'group' ? 'group' : 'single') && String(x.conversationId) === String(conversationId));
   }
   async function setGlobalActivityEnabled(enabled) {
-    const old = read(); write({ ...old, activityEnabled: !!enabled });
+    const old = read(); write({ ...old, activityEnabled: !!enabled, backgroundEnabled: !!enabled });
     const input = $('lrBackgroundActivityEnabled'); if (input) input.checked = !!enabled;
     return savePreferences();
   }
@@ -453,10 +481,20 @@
         if (localChanged) localStorage.setItem(CONTROL_KEY, JSON.stringify(localControls));
       }
       if (!Array.isArray(snapshot.conversations) || !snapshot.conversations.length) {
-        if (priorConsent) await root.collection('background').doc('settings').set({ enabled:false, syncingContext:false, updatedAt:firebase.firestore.FieldValue.serverTimestamp() }, { merge:true });
+        // No eligible chats must not switch off the user's global preference.
+        // The global cloud switch remains exactly as selected; only per-chat
+        // controls are disabled until the user enables a conversation again.
+        if (priorConsent) await root.collection('background').doc('settings').set({
+          ...collectPreferences(),
+          enabled: !!collectPreferences().enabled,
+          backgroundEnabled: !!collectPreferences().enabled,
+          settingsScope: 'cloud-background',
+          syncingContext: false,
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge:true });
         const old = read(); write({ ...old, cloudContextSyncedAt:Date.now(), cloudConversationCount:0 });
-        aiStatus('没有已启用的后台聊天；已撤销云端旧聊天任务 ' + disabledRemoteCount + ' 个');
-        if (!silent) status('当前没有启用后台保活的单聊或群聊；已清理不再存在的云端聊天任务。');
+        aiStatus('没有已启用的后台聊天；全局后台开关保持当前设置，已撤销云端旧聊天任务 ' + disabledRemoteCount + ' 个');
+        if (!silent) status('当前没有启用后台保活的单聊或群聊；已清理旧任务，全局后台开关保持不变。');
         return { ok:true, conversationCount:0, disabledRemoteCount };
       }
       if (!snapshot?.apiConfig?.apiBase || !snapshot?.apiConfig?.apiKey || !snapshot?.apiConfig?.apiModel) {
@@ -475,9 +513,8 @@
       const now = Date.now();
       const api = snapshot.apiConfig;
       const prefs = collectPreferences();
-      const localSettings = read();
       // Pause the cloud runner while replacing a previously synced snapshot.
-      await root.collection('background').doc('settings').set({ ...prefs, enabled: false, syncingContext: true, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
+      await root.collection('background').doc('settings').set({ ...prefs, enabled: false, backgroundEnabled: false, settingsScope: 'cloud-background', syncingContext: true, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
       await root.collection('background').doc('private').collection('secrets').doc('apiConfig').set({
         apiBase: String(api.apiBase).replace(/\/+$/, '').slice(0, 500),
         apiKey: String(api.apiKey).slice(0, 4000),
@@ -510,10 +547,10 @@
         };
         await root.collection('background').doc('conversations').collection('items').doc(refId).set(clean, { merge: true });
         await root.collection('background').doc('settings').collection('conversations').doc(refId).set({
-          type: kind, conversationId: id, enabled: true, intervalMinutes: clean.intervalMinutes, timeZone: clean.timeZone, strongTimeAwarenessEnabled: clean.strongTimeAwarenessEnabled, updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+          type: kind, conversationId: id, enabled: true, backgroundEnabled: true, intervalMinutes: clean.intervalMinutes, timeZone: clean.timeZone, strongTimeAwarenessEnabled: clean.strongTimeAwarenessEnabled, updatedAt: firebase.firestore.FieldValue.serverTimestamp()
         }, { merge: true });
       }
-      await root.collection('background').doc('settings').set({ ...prefs, enabled: !!localSettings.activityEnabled, syncingContext: false, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
+      await root.collection('background').doc('settings').set({ ...prefs, enabled: !!prefs.enabled, backgroundEnabled: !!prefs.enabled, settingsScope: 'cloud-background', syncingContext: false, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
       // Publish the consent flag only after settings, API config and all conversation snapshots are saved.
       await root.collection('background').doc('cloudProfile').set({
         consentToBackgroundAI: true, userName: String(snapshot.userName || '用户').slice(0, 80),
@@ -637,7 +674,7 @@
         } catch (error) { add('Firestore 设备登记', '读取失败：' + (error?.message || error), 'warn'); }
       }
       add('本机推送登记', registered ? '已在 Firestore 找到本机活动 Token' : '尚未在 Firestore 确认登记', registered ? 'ok' : 'warn');
-      add('后台活动总开关', settings.activityEnabled ? '已开启（本机设置）' : '未开启（本机设置）', settings.activityEnabled ? 'ok' : 'info');
+      add('后台保活总开关', settings.backgroundEnabled ? '已开启（本机设置；独立于前台自主发消息）' : '未开启（本机设置）', settings.backgroundEnabled ? 'ok' : 'info');
       add('CHAR 云端同步', settings.cloudContextSyncedAt ? '本机记录已完成同步；仍需云端工作流运行' : '尚未同步角色/记忆/API 配置', settings.cloudContextSyncedAt ? 'ok' : 'warn');
       add('云端定时任务', 'GitHub Actions 约每 5 分钟巡检一次；实际可能延迟，角色生成仍遵循聊天间隔', 'info');
       const passed = checks.filter((x) => x.level === 'ok').length;
