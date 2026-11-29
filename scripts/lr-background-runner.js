@@ -187,6 +187,7 @@ async function processTestRequests(uid) {
 }
 async function claimConversation(ref, intervalMinutes) {
   const now = Date.now();
+  const intervalMs = intervalMinutes * 60000;
   return db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     if (!snap.exists) return { claimed: false, reason: 'missing-context' };
@@ -194,9 +195,17 @@ async function claimConversation(ref, intervalMinutes) {
     const last = Number(data.lastGeneratedAt) || 0;
     const lock = Number(data.lockUntil) || 0;
     if (lock > now) return { claimed: false, reason: 'locked' };
-    if (last && now - last < intervalMinutes * 60000) return { claimed: false, reason: 'interval-not-due' };
-    tx.set(ref, { lockUntil: now + 7 * 60000, lastAttemptAt: now }, { merge: true });
-    return { claimed: true, reason: 'claimed' };
+    // Preserve the original due-time cadence. If a GitHub scheduled run is late,
+    // keep the missed slot due so a later run catches it up instead of resetting
+    // the clock from the delayed execution time.
+    const previousInterval = Number(data.scheduledIntervalMinutes) || 0;
+    const storedNextDue = Number(data.nextDueAt) || 0;
+    const dueAt = storedNextDue && previousInterval === intervalMinutes
+      ? storedNextDue
+      : (last ? last + intervalMs : 0);
+    if (dueAt && dueAt > now) return { claimed: false, reason: 'interval-not-due', dueAt };
+    tx.set(ref, { lockUntil: now + 4 * 60000, lastAttemptAt: now, claimedDueAt: dueAt || now }, { merge: true });
+    return { claimed: true, reason: 'claimed', dueAt: dueAt || now };
   });
 }
 async function runConversation(uid, userName, settings, controlDoc, api) {
@@ -214,7 +223,7 @@ async function runConversation(uid, userName, settings, controlDoc, api) {
   const selectedInterval = Number.isFinite(perConversationInterval) && perConversationInterval > 0 ? perConversationInterval : globalDefaultInterval;
   const interval = Math.max(15, Math.min(720, Math.round(selectedInterval)));
   const claim = await claimConversation(contextRef, interval);
-  if (!claim.claimed) { console.log(`Skip ${kind} ${id.slice(0, 24)}: ${claim.reason}; interval=${interval}m.`); return; }
+  if (!claim.claimed) { console.log(`Skip ${kind} ${id.slice(0, 24)}: ${claim.reason}; interval=${interval}m; lastGeneratedAt=${Number(context.lastGeneratedAt)||0}; nextDueAt=${Number(context.nextDueAt)||0}; checkedAt=${Date.now()}.`); return; }
   try {
     const oneOnly = String(settings.messagesPerRun || '2-3') === '1';
     const maxMessages = oneOnly ? 1 : 3;
@@ -223,6 +232,14 @@ async function runConversation(uid, userName, settings, controlDoc, api) {
     const batch = kind === 'group'
       ? parseGroupBatch(raw, Array.isArray(context.members) ? context.members : [], maxMessages)
       : parseSingleBatch(raw, maxMessages);
+    // A contact/group may be deleted while the AI request is in flight. Re-check
+    // both authoritative Firestore records before persisting or pushing anything.
+    const [freshControl, freshContext] = await Promise.all([controlDoc.ref.get(), contextRef.get()]);
+    if (!freshControl.exists || freshControl.data()?.enabled !== true || !freshContext.exists || freshContext.data()?.enabled !== true || freshContext.data()?.deletedLocally === true) {
+      await contextRef.set({ lockUntil:0, lastRunStatus:'cancelled-disabled-before-send', lastCancelledAt:Date.now() }, { merge:true });
+      console.log(`Discard ${kind} ${id.slice(0,24)}: conversation was disabled/deleted during AI generation; no message or push sent.`);
+      return;
+    }
     const createdAt = Date.now();
     const messageRefs = [];
     for (let i = 0; i < batch.length; i++) {
@@ -249,7 +266,7 @@ async function runConversation(uid, userName, settings, controlDoc, api) {
       previous.push({ role: 'assistant', name: kind === 'group' ? batch[i].senderName : text(context.person?.name || '角色', 80), text: batch[i].text.slice(0, 1800), at: createdAt + i });
     }
     await contextRef.set({
-      recentMessages: previous.slice(-20), lastGeneratedAt: createdAt, lastMessageId: messageRefs.at(-1).id,
+      recentMessages: previous.slice(-20), lastGeneratedAt: createdAt, nextDueAt: Number(claim.dueAt || createdAt) + interval * 60000, scheduledIntervalMinutes: interval, lastMessageId: messageRefs.at(-1).id,
       lockUntil: 0, lastRunStatus: deviceCount ? 'sent' : 'generated-no-device',
       lastDeviceCount: deviceCount, lastBatchCount: batch.length, lastError: FieldValue.delete()
     }, { merge: true });
