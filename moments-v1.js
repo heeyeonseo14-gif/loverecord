@@ -148,7 +148,46 @@ async function generateComment(postId,button){
  }catch(e){const msg=e?.name==='AbortError'?'生成评论超时，请检查主页 API 或中转站。':'生成评论失败：'+(e?.message||String(e));console.error('[LOVE RECORD Moments] generate comment failed',e);toast(msg)}finally{if(button&&button.isConnected){button.disabled=false;button.textContent='生成评论'}}
 }
 async function generateImage(extraPrompt='',characterId=''){const base=String(profile.imageApiBase||'').replace(/\/+$/,'');if(!base||!profile.imageApiKey)throw Error('请先配置生图 API');const resolvedId=characterId===null?'':(characterId||window.activeChatContactId||'');const assets=await getCharacterAssets(resolvedId);const userPrompt=extraPrompt||$('lrmComposePrompt')?.value.trim()||'自然生活感的朋友圈照片，真实摄影风格';const prompt=[assets.prompt,userPrompt].filter(Boolean).join('\n\n');const url=base+(assets.reference?'/images/edits':'/images/generations');let response;if(assets.reference){const blob=await (await fetch(assets.reference)).blob();const form=new FormData();form.append('model',profile.imageModel||'');form.append('prompt',prompt);form.append('image',new File([blob],'reference.png',{type:blob.type||'image/png'}));response=await fetch(url,{method:'POST',headers:{'Authorization':'Bearer '+profile.imageApiKey},body:form})}else{response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+profile.imageApiKey},body:JSON.stringify({model:profile.imageModel||undefined,prompt,n:1,size:'1024x1024'})})}const raw=await response.text();if(!response.ok)throw Error('HTTP '+response.status+' '+raw.slice(0,200));const data=JSON.parse(raw).data?.[0];if(data?.b64_json)return 'data:image/png;base64,'+data.b64_json;if(data?.url)return data.url;throw Error('API 返回中没有图片 data[0].url 或 b64_json')}
-window.LRMomentsGenerateCallImage=async function({characterId,prompt}={}){await readSettings();const id=String(characterId||'');if(!id)throw Error('没有指定联系人');const assets=await getCharacterAssets(id);if(!profile.imageApiBase||!profile.imageApiKey)throw Error('请先在朋友圈「我的设置」中配置生图 API 地址和密钥');const image=await generateImage(String(prompt||'真实摄影风格的自然生活场景，不要文字。'),id);return {image,hasReference:!!assets.reference,promptUsed:assets.prompt||''}};
+window.LRMomentsGenerateCallImage=async function({characterId,characterIds,characterNames,prompt}={}){
+ await readSettings();
+ const ids=[...new Set((Array.isArray(characterIds)?characterIds:[characterId]).map(x=>String(x||'').trim()).filter(Boolean))];
+ if(!ids.length)throw Error('没有指定需要出镜的联系人');
+ if(ids.length>16)throw Error('一次共同出镜最多选择 16 位角色');
+ if(!profile.imageApiBase||!profile.imageApiKey)throw Error('请先在朋友圈「我的设置」中配置生图 API 地址和密钥');
+ const names=Array.isArray(characterNames)?characterNames.map(x=>String(x||'角色')):[];
+ const entries=await Promise.all(ids.map(async(id,index)=>({id,name:names[index]||('角色'+(index+1)),assets:await getCharacterAssets(id)})));
+ const references=entries.filter(x=>x.assets.reference);
+ const characterBrief=entries.map((entry,index)=>{const refIndex=references.indexOf(entry);return `【共同出镜角色 ${index+1}：${entry.name}】${refIndex>=0?`（对应第 ${refIndex+1} 张参考图）`:''}\n必须保持该角色本人的外貌身份。该角色专属生图提示词：\n${entry.assets.prompt||'没有单独外貌提示词，请遵循该角色对应的参考图。'}`}).join('\n\n');
+ const finalPrompt=[String(prompt||'真实摄影风格的自然生活场景，不要文字。'),characterBrief,'身份一致性要求：每位角色分别对应自己的参考图，不得将不同角色的五官、发型、服装特征混合；多人需要同时出现在同一张照片、同一真实空间中，人物数量准确，不能拼贴、分屏或重复人物。'].filter(Boolean).join('\n\n');
+ const base=String(profile.imageApiBase||'').replace(/\/+$/,'');
+ let response;
+ if(references.length){
+  const form=new FormData();
+  if(profile.imageModel)form.append('model',profile.imageModel);
+  form.append('prompt',finalPrompt);
+  for(let i=0;i<references.length;i++){
+   const ref=references[i].assets.reference;
+   const refResponse=await fetch(ref);
+   if(!refResponse.ok)throw Error(`无法读取「${references[i].name}」的生图参考图（HTTP ${refResponse.status}）`);
+   const blob=await refResponse.blob();
+   if(!blob.size)throw Error(`「${references[i].name}」的生图参考图为空`);
+   const mime=blob.type||'image/png';
+   const ext=mime.includes('webp')?'webp':mime.includes('jpeg')?'jpg':mime.includes('png')?'png':'png';
+   const file=new File([blob],`character-${i+1}-${entries.indexOf(references[i])+1}.${ext}`,{type:mime});
+   form.append(references.length>1?'image[]':'image',file);
+  }
+  response=await fetch(base+'/images/edits',{method:'POST',headers:{'Authorization':'Bearer '+profile.imageApiKey},body:form});
+ }else{
+  response=await fetch(base+'/images/generations',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+profile.imageApiKey},body:JSON.stringify({model:profile.imageModel||undefined,prompt:finalPrompt,n:1,size:'1024x1536'})});
+ }
+ const raw=await response.text();
+ if(!response.ok)throw Error('HTTP '+response.status+' '+raw.slice(0,260));
+ let json;try{json=JSON.parse(raw)}catch{throw Error('生图 API 返回格式不是有效 JSON：'+raw.slice(0,180))}
+ const data=json.data?.[0];
+ const image=data?.b64_json?'data:image/png;base64,'+data.b64_json:(data?.url||'');
+ if(!image)throw Error('API 返回中没有图片 data[0].url 或 data[0].b64_json');
+ return {image,hasReference:references.length>0,referenceCount:references.length,characterIds:ids,characterNames:entries.map(x=>x.name),promptUsed:finalPrompt};
+};
 window.LRMomentsTestCharacterPrompt=async function(characterId){const id=String(characterId||'');if(!id)throw Error('没有选择要测试的聊天角色');if(!profile.imageApiBase||!profile.imageApiKey)throw Error('请先在朋友圈「我的设置」中配置并保存生图 API 地址和密钥');const assets=await getCharacterAssets(id);if(!String(assets.prompt||'').trim())throw Error('没有读取到该角色的生图提示词，请先填写并保存聊天设置');const image=await generateImage('请生成此角色的外貌测试图：单人半身肖像，清晰展示发型、五官和整体气质，真实人像摄影风格，纯净背景，不要文字。',id);return {image,hasReference:!!assets.reference,promptUsed:assets.prompt}};
 async function saveSettings(){profile.name=$('lrmName')?.value.trim()||'用户';profile.bio=$('lrmBio')?.value.trim()||'';profile.imageApiBase=$('lrmImageBase')?.value.trim()||'';profile.imageApiKey=$('lrmImageKey')?.value.trim()||'';profile.imageModel=$('lrmImageModel')?.value.trim()||'';profile.auto=!!$('lrmAuto')?.checked;profile.autoHours=Math.max(1,Number($('lrmAutoHours')?.value)||1);if(pickedCover)profile.cover=pickedCover;if(pendingRef==='avatar'&&pickedImage)profile.avatar=pickedImage;if(!(await persistProfile()))return;settingsSnapshot=JSON.parse(JSON.stringify(profile));pickedCover='';pendingRef='';syncAuto();render();toast('保存成功')}
 function syncAuto(){if(intervalId)clearInterval(intervalId);intervalId=null;if(!profile.auto)return;intervalId=setInterval(()=>{if(!document.hidden)generateAI()},Math.max(1,Number(profile.autoHours)||1)*3600000)}

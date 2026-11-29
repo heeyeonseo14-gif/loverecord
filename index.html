@@ -3239,7 +3239,7 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPro
 $('installBtn').onclick=async()=>{if(!deferredPrompt){toast('请打开浏览器菜单 → 添加到主屏幕');return}deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;$('installBox').classList.remove('show')};
 window.addEventListener('appinstalled',()=>{$('installBox').classList.remove('show');toast('已经加入主屏幕啦')});
  
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=20',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=21',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
 
 // Explicitly selected background context provider. Only text/profile fields are exported.
 window.__LOVE_RECORD_GET_BACKGROUND_CONTEXT = async (options = {}) => {
@@ -3423,7 +3423,7 @@ window.addEventListener('message',e=>{if(e.origin===location.origin&&e.source===
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&shell.classList.contains('show'))close()});
 })();
 </script>
-<script src="./moments-v1.js?v=103"></script>
+<script src="./moments-v1.js?v=104"></script>
 
 <script>
 /* 拾忆：独立管理界面入口 */
@@ -3670,7 +3670,7 @@ body.lr-user-app-open{overflow:hidden}
 <script src="./lr-store-runtime.js?v=2"></script>
 <script src="./home-fixed-layout-v1.js?v=8"></script>
 <script src="./lr-group-chat-v1.js?v=29"></script>
-  <script src="./lr-call-system-v1.js?v=5"></script>
+  <script src="./lr-call-system-v1.js?v=6"></script>
 <script src="./lr-sticker-center-v1.js?v=4"></script>
 <script src="./firebase-config.js?v=7"></script>
 <script src="./lr-background-v1.js?v=15"></script>
