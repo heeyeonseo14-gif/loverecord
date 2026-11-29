@@ -678,6 +678,7 @@ window.LRGroupChatActions={
  appendMessage:appendExternalGroupMessage,
  getActiveGroupId:()=>activeGroupId,
  getGroup:groupId=>getOne(STORE_GROUPS,String(groupId||activeGroupId)),
+ getRecentMessages:async(groupId,limit=24)=>(await listMessages(String(groupId||activeGroupId))).slice(-Math.max(1,Math.min(100,Number(limit)||24))),
  getBackgroundSnapshots:async(options={})=>{
   const groups=await listGroups(),out=[];
   for(const group of groups){

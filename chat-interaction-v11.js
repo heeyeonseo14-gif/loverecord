@@ -99,6 +99,12 @@
     writeChatThreads(all);
     if (typeof renderChat === 'function') renderChat();
   }
+  function appendCallMessage(message) {
+    const id=String(message?.contactId||activeId()||''); if(!id) throw new Error('没有指定通话联系人');
+    const all=threads(),list=Array.isArray(all[id])?all[id]:[];
+    list.push({role:message?.role==='user'?'user':'assistant',text:String(message?.text||''),at:Number(message?.at)||Date.now(),callId:String(message?.callId||''),callMode:String(message?.callMode||'voice')});
+    all[id]=list;writeChatThreads(all);if(activeId()===id&&typeof renderChat==='function')renderChat();return list[list.length-1];
+  }
   function deliverActionMessage(message) {
     const sink = actionMessageSink;
     actionMessageSink = null;
@@ -233,7 +239,7 @@
     if(existing){const oldMenu=$('lrChatPlusMenu');if(oldMenu&&oldMenu.parentElement!==compose)oldMenu.remove();return;}
     const plus = document.createElement('button'); plus.type='button'; plus.id='lrChatPlus'; plus.textContent='＋'; plus.setAttribute('aria-label','更多聊天功能');
     const menu = document.createElement('div'); menu.id='lrChatPlusMenu'; menu.hidden=true;
-    menu.innerHTML = `<button type="button" data-lr-action="image">▧　发送图片</button><button type="button" data-lr-action="sticker">♡　发送表情包</button><button type="button" data-lr-action="transfer">↗　转账</button><button type="button" data-lr-action="location">⌖　发送位置</button><button type="button" data-lr-action="voice-call">♬　语音通话</button><button type="button" data-lr-action="video-call">▣　视频通话</button><button type="button" data-lr-action="schedule">◷　角色行程</button><button type="button" data-lr-action="thought">♡　角色心声</button><button type="button" data-lr-action="shiyi">✧　拾忆</button><button type="button" data-lr-action="journal">▤　日记</button><button type="button" data-lr-action="market">🛍　生活集市 · 外卖 / 购物</button>`;
+    menu.innerHTML = `<button type="button" data-lr-action="image">▧　发送图片</button><button type="button" data-lr-action="sticker">♡　发送表情包</button><button type="button" data-lr-action="transfer">↗　转账</button><button type="button" data-lr-action="location">⌖　发送位置</button><button type="button" data-lr-action="voice-call">♬　语音通话</button><button type="button" data-lr-action="video-call">▣　视频通话</button><button type="button" data-lr-action="call-permission">♧　角色主动来电权限</button><button type="button" data-lr-action="call-history">◷　通话记录</button><button type="button" data-lr-action="schedule">◷　角色行程</button><button type="button" data-lr-action="thought">♡　角色心声</button><button type="button" data-lr-action="shiyi">✧　拾忆</button><button type="button" data-lr-action="journal">▤　日记</button><button type="button" data-lr-action="market">🛍　生活集市 · 外卖 / 购物</button>`;
     const input = $('chatInput');
     compose.insertBefore(plus, input);
     compose.insertBefore(menu, plus);
@@ -592,6 +598,7 @@
     finally{thoughtBusy=false;}
   }
   function openCallInfo(mode='voice',scope='single',displayName='') {
+    if(window.LRCallSystem?.open){window.LRCallSystem.open(String(mode||'voice'),String(scope||'single'),String(displayName||''));return;}
     let modal=$('lrChatCallInfoModal');
     if(!modal){modal=document.createElement('div');modal.id='lrChatCallInfoModal';modal.className='lr-action-overlay';modal.hidden=true;modal.innerHTML='<section class="lr-action-sheet lr-call-info-sheet"><div class="lr-action-kicker">LOVE RECORD · CALL</div><div class="lr-call-info-icon" id="lrCallInfoIcon">♬</div><div class="lr-action-title" id="lrCallInfoTitle">语音通话</div><div class="lr-action-desc" id="lrCallInfoDesc"></div><div class="lr-call-info-note">通话入口已加入单聊与群聊菜单；当前版本尚未接入实时音视频连接服务，因此现在无法实际拨出或接通。</div><div class="lr-action-buttons"><button type="button" id="lrCallInfoClose" class="primary">知道了</button></div></section>';document.body.appendChild(modal);$('lrCallInfoClose').onclick=()=>{modal.hidden=true};modal.addEventListener('click',e=>{if(e.target===modal)modal.hidden=true});}
     const video=mode==='video';$('lrCallInfoIcon').textContent=video?'▣':'♬';$('lrCallInfoTitle').textContent=video?'视频通话':'语音通话';$('lrCallInfoDesc').textContent=(scope==='group'?'群聊「'+(displayName||'当前群聊')+'」':'与「'+(displayName||'当前联系人')+'」')+'的'+(video?'视频':'语音')+'通话入口。';modal.hidden=false;
@@ -606,7 +613,9 @@
       openLocationForGroup: onSend => sendLocation(onSend),
       openScheduleFor: contactId => openSchedule(String(contactId||'')),
       openInnerThoughtFor: (contactId, context) => showInnerThought(String(contactId||''), String(context||'')),
-      openCallInfo: (mode, scope, displayName) => openCallInfo(String(mode||'voice'), String(scope||'single'), String(displayName||''))
+      openCallInfo: (mode, scope, displayName) => openCallInfo(String(mode||'voice'), String(scope||'single'), String(displayName||'')),
+      appendCallMessage,
+      getCallThread: contactId => threadFor(String(contactId||activeId()))
     };
     window.dispatchEvent(new CustomEvent('lr-chat-actions-ready'));
   }
