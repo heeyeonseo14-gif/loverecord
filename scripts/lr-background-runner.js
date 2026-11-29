@@ -252,7 +252,7 @@ async function runConversation(uid, userName, settings, controlDoc, api) {
   const control = controlDoc.data() || {};
   const kind = control.type === 'group' ? 'group' : 'single';
   const id = text(control.conversationId, 180);
-  if (!id || control.enabled !== true) return true;
+  if (!id || control.enabled !== true || control.backgroundEnabled === false) return true;
   const contextRef = db.doc(`users/${uid}/background/conversations/items/${controlDoc.id}`);
   const contextSnap = await contextRef.get();
   if (!contextSnap.exists) { console.log(`Skip ${kind} ${id.slice(0, 24)}: cloud context missing.`); return true; }
@@ -275,7 +275,7 @@ async function runConversation(uid, userName, settings, controlDoc, api) {
     // A contact/group may be deleted while the AI request is in flight. Re-check
     // both authoritative Firestore records before persisting or pushing anything.
     const [freshControl, freshContext] = await Promise.all([controlDoc.ref.get(), contextRef.get()]);
-    if (!freshControl.exists || freshControl.data()?.enabled !== true || !freshContext.exists || freshContext.data()?.enabled !== true || freshContext.data()?.deletedLocally === true) {
+    if (!freshControl.exists || freshControl.data()?.enabled !== true || freshControl.data()?.backgroundEnabled === false || !freshContext.exists || freshContext.data()?.enabled !== true || freshContext.data()?.deletedLocally === true) {
       await contextRef.set({ lockUntil:0, lastRunStatus:'cancelled-disabled-before-send', lastCancelledAt:Date.now() }, { merge:true });
       console.log(`Discard ${kind} ${id.slice(0,24)}: conversation was disabled/deleted during AI generation; no message or push sent.`);
       return true;
@@ -330,17 +330,36 @@ async function run() {
       const [settingsSnap, profileSnap, apiSnap] = await Promise.all([
         root.doc('settings').get(), root.doc('cloudProfile').get(), root.doc('private').collection('secrets').doc('apiConfig').get()
       ]);
-      if (!settingsSnap.exists || settingsSnap.data()?.enabled !== true) { console.log(`Skip UID ${uid.slice(0, 8)}: global background switch is off or settings are missing.`); continue; }
+      if (!settingsSnap.exists) {
+        console.log(`Skip UID ${uid.slice(0, 8)}: cloud background settings document is missing at users/${uid}/background/settings.`);
+        continue;
+      }
+      const settings = settingsSnap.data() || {};
+      // Prefer the explicit flag written by newer clients. Fall back to `enabled`
+      // for older V28–V36 installs. This is the cloud-background switch only;
+      // foregroundAutonomousEnabled is intentionally never consulted by this runner.
+      const backgroundEnabled = typeof settings.backgroundEnabled === 'boolean'
+        ? settings.backgroundEnabled
+        : settings.enabled === true;
+      console.log(`UID ${uid.slice(0, 8)}: cloudBackgroundEnabled=${backgroundEnabled}; legacyEnabled=${settings.enabled === true}; foregroundAutonomySettingsAreIgnored=true; syncingContext=${settings.syncingContext === true}.`);
+      if (!backgroundEnabled) {
+        console.log(`Skip UID ${uid.slice(0, 8)}: cloud background switch is disabled. Foreground autonomous messaging is independent.`);
+        continue;
+      }
+      if (settings.syncingContext === true) {
+        console.log(`Skip UID ${uid.slice(0, 8)}: character context is currently syncing; it will be checked on the next poll.`);
+        continue;
+      }
       const profile = profileSnap.data() || {};
       if (profile.consentToBackgroundAI !== true) { console.log(`Skip UID ${uid.slice(0, 8)}: cloud AI consent/profile is missing.`); continue; }
       if (!apiSnap.exists) { console.log(`Skip UID ${uid.slice(0, 8)}: private AI API configuration is missing.`); continue; }
-      const settings = settingsSnap.data() || {};
       if (inQuietHours(settings)) { console.log(`Skip UID ${uid.slice(0, 8)}: quiet hours are active.`); continue; }
       const api = apiSnap.data() || {};
-      const controls = await root.doc('settings').collection('conversations').where('enabled', '==', true).limit(30).get();
-      console.log(`UID ${uid.slice(0, 8)}: enabled conversations=${controls.size}; global interval=${Number(settings.intervalMinutes) || 120}m; batch=${settings.messagesPerRun || '2-3'}.`);
-      for (const controlDoc of controls.docs) { const ok = await runConversation(uid, text(profile.userName || '用户', 80), settings, controlDoc, api); if (ok === false) failures++; }
-      if (!controls.size) console.log(`Skip UID ${uid.slice(0, 8)}: no enabled single/group conversations.`);
+      const controlSnap = await root.doc('settings').collection('conversations').where('enabled', '==', true).limit(30).get();
+      const controls = controlSnap.docs.filter(doc => doc.data()?.backgroundEnabled !== false);
+      console.log(`UID ${uid.slice(0, 8)}: enabled background conversations=${controls.length}; global interval=${Number(settings.intervalMinutes) || 120}m; batch=${settings.messagesPerRun || '2-3'}.`);
+      for (const controlDoc of controls) { const ok = await runConversation(uid, text(profile.userName || '用户', 80), settings, controlDoc, api); if (ok === false) failures++; }
+      if (!controls.length) console.log(`Skip UID ${uid.slice(0, 8)}: no enabled cloud-background single/group conversations (foreground autonomy is separate).`);
     } catch (error) {
       failures++;
       console.warn(`Background processing failed for UID ${uid.slice(0, 8)}:`, text(error?.message || error, 200));
