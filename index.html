@@ -1673,7 +1673,7 @@ body.lr-theme-dark :is(#space,.community-root){
    <h3>后台活动</h3>
    <label class="lr-group-background-toggle"><span><strong>允许后台保活</strong><small>开启后，此群聊可在后台活动总开关开启时参与 CHAR 自主互动并接收新消息通知。</small></span><input id="lrGroupBackgroundActivityEnabled" type="checkbox"></label>
    <label for="lrGroupBackgroundInterval" style="display:block;margin-top:13px">这个群聊的主动互动间隔</label>
-   <select id="lrGroupBackgroundInterval"><option value="">跟随全局默认</option><option value="15">每 15 分钟</option><option value="30">每 30 分钟</option><option value="60">每 1 小时</option><option value="90">每 1.5 小时</option><option value="120">每 2 小时</option><option value="180">每 3 小时</option><option value="240">每 4 小时</option><option value="360">每 6 小时</option><option value="720">每 12 小时</option></select>
+   <select id="lrGroupBackgroundInterval"><option value="">跟随全局默认</option><option value="15">每 15 分钟</option><option value="30">每 30 分钟</option><option value="45">每 45 分钟</option><option value="60">每 1 小时</option><option value="90">每 1.5 小时</option><option value="120">每 2 小时</option><option value="180">每 3 小时</option><option value="240">每 4 小时</option><option value="360">每 6 小时</option><option value="720">每 12 小时</option></select>
    <div class="sub" style="margin-top:6px">选择「跟随全局默认」时，使用设置中心的默认间隔。</div>
   </section>
   <section class="lr-group-setting-card lr-group-foreground-auto-card">
@@ -1683,6 +1683,12 @@ body.lr-theme-dark :is(#space,.community-root){
    <select id="lrGroupForegroundInterval"><option value="1">每 1 分钟</option><option value="2" selected>每 2 分钟</option><option value="3">每 3 分钟</option><option value="5">每 5 分钟</option><option value="10">每 10 分钟</option><option value="15">每 15 分钟</option><option value="20">每 20 分钟</option><option value="30">每 30 分钟</option></select>
    <label for="lrGroupForegroundCount" style="display:block;margin-top:13px">每轮消息数</label>
    <select id="lrGroupForegroundCount"><option value="2-3" selected>自然发送 2–3 条</option><option value="1">每轮 1 条</option></select>
+  </section>
+  <section class="lr-group-setting-card lr-group-time-awareness-card">
+   <h3>时间感知</h3>
+   <label class="lr-group-background-toggle"><span><strong>强烈时间感知</strong><small>AI 必须依据当前所选时区和每条消息的真实时间戳判断日期，不得把旧事说成今天。</small></span><input id="lrGroupStrongTimeAwareness" type="checkbox" checked></label>
+   <label for="lrGroupTimeZone" style="display:block;margin-top:13px">这个群聊使用的时区</label>
+   <select id="lrGroupTimeZone"><option value="Asia/Shanghai" selected>中国 · 上海（UTC+8）</option><option value="Asia/Kuala_Lumpur">马来西亚 · 吉隆坡（UTC+8）</option><option value="Asia/Singapore">新加坡（UTC+8）</option><option value="Asia/Hong_Kong">中国香港（UTC+8）</option><option value="Asia/Taipei">中国台湾 · 台北（UTC+8）</option><option value="Asia/Tokyo">日本 · 东京（UTC+9）</option><option value="Asia/Seoul">韩国 · 首尔（UTC+9）</option><option value="Asia/Bangkok">泰国 · 曼谷（UTC+7）</option><option value="Asia/Dubai">阿联酋 · 迪拜（UTC+4）</option><option value="Europe/London">英国 · 伦敦</option><option value="Europe/Paris">法国 · 巴黎</option><option value="America/New_York">美国 · 纽约</option><option value="America/Los_Angeles">美国 · 洛杉矶</option><option value="Australia/Sydney">澳大利亚 · 悉尼</option><option value="UTC">UTC</option></select>
   </section>
   <label for="lrGroupReplyLimit">每轮 AI 消息上限</label><select id="lrGroupReplyLimit"><option value="1">1 条</option><option value="2">2 条</option><option value="3">3 条</option><option value="4">4 条</option><option value="5">5 条</option><option value="6">6 条</option><option value="8">8 条</option><option value="10">10 条</option></select>
   <label for="lrGroupBackground">群聊背景底色</label><select id="lrGroupBackground"><option value="#f7f3f9">雾白</option><option value="#f0e9f4">浅薰衣草</option><option value="#f4eee8">奶油米白</option><option value="#e9e3ed">灰紫</option></select>
@@ -1904,14 +1910,16 @@ body.lr-theme-dark :is(#space,.community-root){
         <select id="lrBackgroundMode"><option value="interval" selected>定时互动</option></select>
         <label for="lrBackgroundInterval">默认主动联系间隔</label>
         <select id="lrBackgroundInterval">
-          <option value="15">每 15 分钟</option><option value="30">每 30 分钟</option><option value="60">每 1 小时</option>
+          <option value="15">每 15 分钟</option><option value="30">每 30 分钟</option><option value="45">每 45 分钟</option><option value="60">每 1 小时</option>
           <option value="90">每 1.5 小时</option><option value="120" selected>每 2 小时</option><option value="180">每 3 小时</option>
           <option value="240">每 4 小时</option><option value="360">每 6 小时</option><option value="720">每 12 小时</option>
         </select>
+        <label for="lrBackgroundTimezone">默认时区</label>
+        <select id="lrBackgroundTimezone"><option value="Asia/Shanghai" selected>中国 · 上海（UTC+8）</option><option value="Asia/Kuala_Lumpur">马来西亚 · 吉隆坡（UTC+8）</option><option value="Asia/Singapore">新加坡（UTC+8）</option><option value="Asia/Hong_Kong">中国香港（UTC+8）</option><option value="Asia/Taipei">中国台湾 · 台北（UTC+8）</option><option value="Asia/Tokyo">日本 · 东京（UTC+9）</option><option value="Asia/Seoul">韩国 · 首尔（UTC+9）</option><option value="Asia/Bangkok">泰国 · 曼谷（UTC+7）</option><option value="Asia/Dubai">阿联酋 · 迪拜（UTC+4）</option><option value="Europe/London">英国 · 伦敦</option><option value="Europe/Paris">法国 · 巴黎</option><option value="America/New_York">美国 · 纽约</option><option value="America/Los_Angeles">美国 · 洛杉矶</option><option value="Australia/Sydney">澳大利亚 · 悉尼</option><option value="UTC">UTC</option></select>
         <label for="lrBackgroundMessagesPerRun">后台每轮主动消息数</label>
         <select id="lrBackgroundMessagesPerRun"><option value="2-3" selected>自然发送 2–3 条</option><option value="1">每轮 1 条</option></select>
-        <div class="settings-help">这是所有聊天的默认间隔和每轮消息数。云端约每 5 分钟巡检一次；若某次巡检延迟，后续运行会继续检查并补执行到期任务。但 GitHub 不保证准点或每次触发，不能承诺严格精确到分钟。</div>
-        <label class="lr-background-toggle"><span><strong>夜间免打扰</strong><small>免打扰时段内不发送推送通知。</small></span><input id="lrBackgroundQuietEnabled" type="checkbox" checked></label>
+        <div class="settings-help">免费方案使用 GitHub Actions 约每 5 分钟巡检一次，到期后尽快执行并保留失败重试。GitHub 定时任务可能延迟或漏触发，不能保证严格在第 15 分钟整送达；不需要绑定银行卡或升级 Firebase Blaze。</div>
+        <label class="lr-background-toggle"><span><strong>夜间免打扰</strong><small>只有主动开启时才暂停消息；默认关闭，避免无意中阻断定时联系。</small></span><input id="lrBackgroundQuietEnabled" type="checkbox"></label>
         <div class="lr-background-time-row"><label>开始 <input id="lrBackgroundQuietStart" type="time" value="23:00"></label><label>结束 <input id="lrBackgroundQuietEnd" type="time" value="08:00"></label></div>
         <button class="btn" id="lrBackgroundSavePrefs" type="button">保存后台活动设置</button>
         <button class="btn primary" id="lrBackgroundSyncContext" type="button">同步角色资料与近期记忆到云端</button>
@@ -3258,10 +3266,12 @@ window.__LOVE_RECORD_GET_BACKGROUND_CONTEXT = async (options = {}) => {
     const world = worlds.find(x => String(x.id) === String(meta.worldId || '')) || null;
     const recentMessages = (Array.isArray(threads[id]) ? threads[id] : []).slice(-20).map(m => ({
       role: m.role === 'user' ? 'user' : 'assistant', name: m.role === 'user' ? (persona?.nickname || persona?.name || state.name || '用户') : (person.name || '角色'),
-      text: cleanText(m.text), at: Number(m.at) || Date.now()
+      text: cleanText(m.text), at: Number(m.at) || 0
     })).filter(m => m.text && !/^\[(?:图片|语音|表情包)/.test(m.text));
     conversations.push({
       type: 'single', conversationId: id, name: String(person.name || '角色'),
+      timeZone: String(meta.timeZone || (JSON.parse(localStorage.getItem('lr-background-settings-v1')||'{}').timezone) || 'Asia/Shanghai'),
+      strongTimeAwarenessEnabled: meta.strongTimeAwarenessEnabled !== false,
       intervalMinutes: meta.backgroundIntervalMinutes || null,
       backgroundActivityEnabled: meta.backgroundActivityEnabled === true,
       foregroundAutonomousEnabled: meta.foregroundAutonomousEnabled === true,
@@ -3296,7 +3306,7 @@ if(loveIntro){
 
 
   <script src="./chat-storage-v6.js?v=99"></script>
-  <script src="./chat-settings-upgrade.js?v=26"></script>
+  <script src="./chat-settings-upgrade.js?v=27"></script>
   <script src="./chat-save-fix.js?v=100"></script>
   <script src="./chat-bubble-split.js?v=18"></script>
   <script src="./chat-interaction-v9.js?v=29"></script>
@@ -3656,10 +3666,10 @@ body.lr-user-app-open{overflow:hidden}
 </div>
 <script src="./lr-store-runtime.js?v=2"></script>
 <script src="./home-fixed-layout-v1.js?v=8"></script>
-<script src="./lr-group-chat-v1.js?v=24"></script>
+<script src="./lr-group-chat-v1.js?v=25"></script>
 <script src="./firebase-config.js?v=7"></script>
-<script src="./lr-background-v1.js?v=13"></script>
-<script src="./lr-messaging-enhancements-v1.js?v=3"></script>
+<script src="./lr-background-v1.js?v=14"></script>
+<script src="./lr-messaging-enhancements-v1.js?v=4"></script>
 
 <style id="lr-dream-fate-launcher-icon-v1">
 #launcher .launcher-grid .app-icon-dream-fate:not(.has-custom-icon){background:linear-gradient(145deg,#f8f1e5,#e6d8c0)!important;color:#9a7e52!important;border:1px solid rgba(255,255,255,.96)!important;box-shadow:0 9px 22px rgba(154,126,82,.15),inset 0 1px 0 rgba(255,255,255,.95)!important}

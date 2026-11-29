@@ -22,8 +22,10 @@
   }
   const currentMeta = () => (typeof activeChatContactId !== 'undefined' && activeChatContactId) ? chatMeta(activeChatContactId) : {};
   const safeText = value => String(value == null ? '' : value);
-  function localChatTime(value){const n=Number(value);if(!Number.isFinite(n)||n<=0)return '时间未知';return new Date(n).toLocaleString('zh-CN',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})}
-  function localChatClock(){let zone='设备本地时区';try{zone=Intl.DateTimeFormat().resolvedOptions().timeZone||zone}catch(_){}return `当前真实设备本地时间：${localChatTime(Date.now())}；时区：${zone}。`}
+  const DEFAULT_TIME_ZONE = 'Asia/Shanghai';
+  function validTimeZone(zone){try{new Intl.DateTimeFormat('zh-CN',{timeZone:zone}).format(new Date());return zone}catch(_){return DEFAULT_TIME_ZONE}}
+  function localChatTime(value,zone=DEFAULT_TIME_ZONE){const n=Number(value);if(!Number.isFinite(n)||n<=0)return '时间未知';return new Intl.DateTimeFormat('zh-CN',{timeZone:validTimeZone(zone),year:'numeric',month:'2-digit',day:'2-digit',weekday:'short',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date(n))}
+  function localChatClock(meta={}){const zone=validTimeZone(meta.timeZone||DEFAULT_TIME_ZONE),strong=meta.strongTimeAwarenessEnabled!==false;const now=localChatTime(Date.now(),zone);return `当前真实时间（必须采用）：${now}；指定时区：${zone}。${strong?'强烈时间感知已开启：当前时间只代表现在；每条历史消息必须按它自己的时间戳判断事件发生日期；“今天/昨天/明天/前天/上周”等词必须基于对应消息时间戳和指定时区计算。不得把旧事说成今天刚发生，不得凭空推断过了几小时/几天，不得把消息写入时间当成事件发生时间；时间证据不足就自然询问，不可编造。':'强烈时间感知已关闭，但仍须以指定时区当前时间为准，不得伪造时间或篡改历史日期。'}`}
   function stripInternalMessageTime(value){return String(value||'').replace(/【\s*消息(?:真实)?时间\s*[：:][^】]*】/g,'').replace(/\[\s*消息(?:真实)?时间\s*[：:][^\]]*\]/g,'').replace(/^\s*消息(?:真实)?时间\s*[：:][^\r\n]*$/gm,'').replace(/\n{3,}/g,'\n\n').trim()}
   function splitNarrationParts(value){
     const text=String(value||'').replace(/\r\n?/g,'\n');const out=[];const re=/\[\[NARRATION\]\]([\s\S]*?)\[\[\/NARRATION\]\]/gi;let last=0,m;
@@ -110,7 +112,7 @@
         <div class="lr-background-interval-setting">
           <label for="lrChatBackgroundInterval">这位角色的主动联系间隔</label>
           <select id="lrChatBackgroundInterval">
-            <option value="">跟随全局默认</option><option value="15">每 15 分钟</option><option value="30">每 30 分钟</option>
+            <option value="">跟随全局默认</option><option value="15">每 15 分钟</option><option value="30">每 30 分钟</option><option value="45">每 45 分钟</option>
             <option value="60">每 1 小时</option><option value="90">每 1.5 小时</option><option value="120">每 2 小时</option>
             <option value="180">每 3 小时</option><option value="240">每 4 小时</option><option value="360">每 6 小时</option><option value="720">每 12 小时</option>
           </select>
@@ -133,6 +135,15 @@
           <label for="lrChatForegroundCount">每轮消息数</label>
           <select id="lrChatForegroundCount"><option value="2-3" selected>自然发送 2–3 条</option><option value="1">每轮 1 条</option></select>
         </div>
+      </section>
+      <section class="lr-setting-card" id="lrChatTimeAwarenessCard">
+        <h3>时间感知</h3>
+        <label class="lr-switch" for="lrChatStrongTimeAwareness"><span class="lr-switch-state">强烈时间感知开启</span><input id="lrChatStrongTimeAwareness" type="checkbox" checked><span class="lr-switch-track"></span></label>
+        <label for="lrChatTimeZone">这段单聊使用的时区</label>
+        <select id="lrChatTimeZone">
+          <option value="Asia/Shanghai" selected>中国 · 上海（UTC+8）</option><option value="Asia/Kuala_Lumpur">马来西亚 · 吉隆坡（UTC+8）</option><option value="Asia/Singapore">新加坡（UTC+8）</option><option value="Asia/Hong_Kong">中国香港（UTC+8）</option><option value="Asia/Taipei">中国台湾 · 台北（UTC+8）</option><option value="Asia/Tokyo">日本 · 东京（UTC+9）</option><option value="Asia/Seoul">韩国 · 首尔（UTC+9）</option><option value="Asia/Bangkok">泰国 · 曼谷（UTC+7）</option><option value="Asia/Dubai">阿联酋 · 迪拜（UTC+4）</option><option value="Europe/London">英国 · 伦敦</option><option value="Europe/Paris">法国 · 巴黎</option><option value="America/New_York">美国 · 纽约</option><option value="America/Los_Angeles">美国 · 洛杉矶</option><option value="Australia/Sydney">澳大利亚 · 悉尼</option><option value="UTC">UTC</option>
+        </select>
+        <p class="sub">开启后，AI 必须以所选时区的当前日期和时刻为准，并逐条核对历史消息时间戳；不得把旧事说成今天刚发生，也不得擅自跳过时间。</p>
       </section>
       <section class="lr-setting-card lr-narration-card" id="lrChatNarrationCard">
         <div class="lr-narration-copy">
@@ -198,6 +209,10 @@
   function fillExtraUI() {
     ensureExtraUI();
     const meta = currentMeta();
+    const timeAwareness = document.getElementById('lrChatStrongTimeAwareness');
+    const timeZone = document.getElementById('lrChatTimeZone');
+    if (timeAwareness) { timeAwareness.checked = meta.strongTimeAwarenessEnabled !== false; const label=timeAwareness.closest('label')?.querySelector('.lr-switch-state'); if(label)label.textContent=timeAwareness.checked?'强烈时间感知开启':'强烈时间感知关闭'; }
+    if (timeZone) { const zone=validTimeZone(meta.timeZone||DEFAULT_TIME_ZONE); timeZone.value=[...timeZone.options].some(o=>o.value===zone)?zone:DEFAULT_TIME_ZONE; }
     const narration = document.getElementById('lrChatNarration');
     const narrationCard = document.getElementById('lrChatNarrationCard');
     if (narration) { narration.checked = meta.narrationEnabled !== false; if (narrationCard) { narrationCard.classList.toggle('is-off', !narration.checked); const label=narrationCard.querySelector('.lr-switch-state'); if(label) label.textContent=narration.checked?'旁白开启':'旁白关闭'; } }
@@ -322,7 +337,8 @@
     const send = $('chatSend'); send.disabled = true; send.textContent = '…'; aiBusy = true;
     try {
       const memoryCount = clampMemory(meta.memoryCount || 16);
-      const recent = items.slice(-memoryCount).map(m => ({role:m.role === 'assistant' ? 'assistant' : 'user', content:`【消息时间：${localChatTime(m.at)}】\n${m.text}`}));
+      const timeZone = validTimeZone(meta.timeZone || DEFAULT_TIME_ZONE);
+      const recent = items.slice(-memoryCount).map(m => ({role:m.role === 'assistant' ? 'assistant' : 'user', content:`【消息时间：${localChatTime(m.at, timeZone)}】\n${m.text}`}));
       const persona = (state.selfPersonas || []).find(x => x.id === meta.personaId) || null;
       const world = (state.worlds || []).find(x => x.id === meta.worldId) || null;
       const userNickname = String(persona?.nickname || persona?.name || state.name || '用户').trim() || '用户';
@@ -330,7 +346,7 @@
       const worldText = world ? `当前启用世界书「${world.name || ''}」：${world.description || ''}；地点：${world.locations || ''}；规则：${world.rules || ''}。请将这些设定作为背景资料，保持一致。` : '';
       const narrationRule = narrationOn ? '旁白模式【开启】：可以比普通模式更充分地写动作、神态、语气、环境变化和细微反应。每轮在确实适合时通常写 1 段有画面感的旁白，约 25–90 个汉字；重要场景可有 2 段，但不要为了凑数强加。每段旁白必须单独用 [[NARRATION]]...[[/NARRATION]] 包裹，旁白会在聊天界面以独立无气泡的文字行显示；角色直接说出口的话放在标记外。旁白不得替用户决定动作、台词或感受。' : '旁白模式【关闭，最高优先级】：只输出角色直接说出口的台词；禁止动作、神态、心理、环境、舞台指示、括号内容、第三人称叙述，禁止输出任何 [[NARRATION]] 标记；不要模仿历史消息中的旁白。';
       const replyLimit = clampReplyCount(meta.replyCount || 4);
-      const system = `你正在 LOVE RECORD 中扮演联系人「${p.name}」。身份：${p.role || ''}。性格：${p.personality || ''}。外貌：${p.appearance || ''}。说话方式：${p.speech || ''}。背景：${p.background || ''}。角色规则：${p.instructions || '保持人物一致，自然聊天，不要替用户决定行动或情绪。'}。${localChatClock()}历史消息里的【消息时间】只用于理解上下文，不是回复内容；绝对不要输出、复述或伪造任何“消息时间”标签。严格按当前真实设备本地时间判断现在的时段；历史事件按各自消息时间理解，禁止把旧事说成今天刚发生。${narrationRule}${personaText}${worldText}像熟悉的人一样自然聊天，优先回应重点，不复述、不客服式总结、不强迫反问；允许短句、停顿、玩笑和自然转移话题。不要输出 JSON。回复最多 ${replyLimit} 条独立消息；如需分段，用 ||| 分隔，绝不可超过上限，也不要为了凑数拆句。`;
+      const system = `你正在 LOVE RECORD 中扮演联系人「${p.name}」。身份：${p.role || ''}。性格：${p.personality || ''}。外貌：${p.appearance || ''}。说话方式：${p.speech || ''}。背景：${p.background || ''}。角色规则：${p.instructions || '保持人物一致，自然聊天，不要替用户决定行动或情绪。'}。${localChatClock(meta)}历史消息里的【消息时间】只用于理解上下文，不是回复内容；绝对不要输出、复述或伪造任何“消息时间”标签。${narrationRule}${personaText}${worldText}像熟悉的人一样自然聊天，优先回应重点，不复述、不客服式总结、不强迫反问；允许短句、停顿、玩笑和自然转移话题。不要输出 JSON。回复最多 ${replyLimit} 条独立消息；如需分段，用 ||| 分隔，绝不可超过上限，也不要为了凑数拆句。`;
       const response = await fetchTimeout(state.apiBase.replace(/\/+$/,'') + '/chat/completions', {
         method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+state.apiKey,'Accept':'application/json'},
         body:JSON.stringify({model:state.apiModel,messages:[{role:'system',content:system},...recent],stream:false})
@@ -377,6 +393,8 @@
     editingChatMeta.memoryCount = clampMemory($('lrMemoryCount').value);
     editingChatMeta.replyCount = clampReplyCount($('lrReplyCount')?.value || editingChatMeta.replyCount || 4);
     editingChatMeta.narrationEnabled = $('lrChatNarration').checked;
+    editingChatMeta.strongTimeAwarenessEnabled = document.getElementById('lrChatStrongTimeAwareness')?.checked !== false;
+    editingChatMeta.timeZone = validTimeZone(document.getElementById('lrChatTimeZone')?.value || DEFAULT_TIME_ZONE);
     editingChatMeta.backgroundActivityEnabled = !!document.getElementById('lrChatBackgroundActivity')?.checked;
     const intervalValue = document.getElementById('lrChatBackgroundInterval')?.value || '';
     editingChatMeta.backgroundIntervalMinutes = intervalValue ? Math.max(15, Math.min(720, Number(intervalValue))) : null;
@@ -401,6 +419,8 @@
     const originalOpenSettings = openChatSettings;
     openChatSettings = function () { originalOpenSettings(); fillExtraUI(); };
     $('chatSaveSettings').onclick = saveExtendedSettings;
+    const timeToggle = document.getElementById('lrChatStrongTimeAwareness');
+    if (timeToggle && !timeToggle.dataset.lrBound) { timeToggle.dataset.lrBound='1'; timeToggle.addEventListener('change',()=>{const label=timeToggle.closest('label')?.querySelector('.lr-switch-state');if(label)label.textContent=timeToggle.checked?'强烈时间感知开启':'强烈时间感知关闭';}); }
     sendChatMessage = upgradedSendChatMessage;
     $('chatSend').onclick = sendChatMessage;
     // Keep blocked state visible and prevent opening a new message flow from accidental send.

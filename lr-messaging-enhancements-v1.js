@@ -7,7 +7,9 @@
   if (window.__LR_MESSAGING_ENHANCEMENTS_V1__) return;
   window.__LR_MESSAGING_ENHANCEMENTS_V1__ = true;
 
-  const UNREAD_KEY = 'lr-chat-unread-v1';
+  const UNREAD_KEY = 'lr-chat-unread-v2';
+  // One-time reset of legacy unread counts so removed conversations cannot leave stale badges.
+  try { localStorage.removeItem('lr-chat-unread-v1'); } catch (_) {}
   const FOREGROUND_KEY = 'lr-foreground-autonomy-state-v1';
   const AUTO_TICK_MS = 15000;
   const activeRequests = new Set();
@@ -175,11 +177,15 @@
   }
 
   function foregroundPrompt(conversation, userName, desired) {
+    const timeZone = (() => { try { const z=String(conversation.timeZone||'Asia/Shanghai'); new Intl.DateTimeFormat('zh-CN',{timeZone:z}).format(new Date()); return z; } catch (_) { return 'Asia/Shanghai'; } })();
+    const timeText = (value) => { const n=Number(value); if(!Number.isFinite(n)||n<=0)return '时间未知'; return new Intl.DateTimeFormat('zh-CN',{timeZone,year:'numeric',month:'2-digit',day:'2-digit',weekday:'short',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date(n)); };
+    const strictTime = conversation.strongTimeAwarenessEnabled !== false;
     const history = (Array.isArray(conversation.recentMessages) ? conversation.recentMessages : []).slice(-20)
-      .map((m) => `[${m.role === 'user' ? '用户' : (m.name || '角色')}] ${String(m.text || '').slice(0, 1200)}`).join('\n') || '目前还没有近期聊天内容，请自然地开启一段简短对话。';
+      .map((m) => `【消息时间：${timeText(m.at)}】[${m.role === 'user' ? '用户' : (m.name || '角色')}] ${String(m.text || '').slice(0, 1200)}`).join('\n') || '目前还没有近期聊天内容，请自然地开启一段简短对话。';
     const base = [
       '你是 LOVE RECORD 中持续存在的角色，正在一段真实的私人聊天里主动联系用户。',
       '遵守人物设定、世界书和长期记忆；不要替用户编造行为、台词、想法或情绪。',
+      `当前真实时间：${timeText(Date.now())}；指定时区：${timeZone}。${strictTime?'强烈时间感知已开启：每条历史都按自己的时间戳解释相对日期，不能把旧事说成今天，不能编造时间经过。':'强烈时间感知已关闭，但仍要尊重当前时间和历史时间戳，不得编造日期。'}`,
       `用户称呼：${String(userName || '用户').slice(0, 80)}。`,
       `共同世界/世界书：${String(conversation.worldContext || '无').slice(0, 10000)}`,
       `长期记忆：${String(conversation.longMemory || '无').slice(0, 8000)}`,

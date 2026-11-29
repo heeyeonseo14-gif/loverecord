@@ -67,8 +67,9 @@
     const activity = $('lrBackgroundActivityEnabled'); if (activity) activity.checked = !!settings.activityEnabled;
     const mode = $('lrBackgroundMode'); if (mode) mode.value = 'interval';
     const interval = $('lrBackgroundInterval'); if (interval) interval.value = String(settings.intervalMinutes || 120);
+    const timezone = $('lrBackgroundTimezone'); if (timezone) { const zone=settings.timezone||'Asia/Shanghai'; timezone.value=[...timezone.options].some(o=>o.value===zone)?zone:'Asia/Shanghai'; }
     const batch = $('lrBackgroundMessagesPerRun'); if (batch) batch.value = String(settings.messagesPerRun || '2-3');
-    const quiet = $('lrBackgroundQuietEnabled'); if (quiet) quiet.checked = settings.quietHours?.enabled !== false;
+    const quiet = $('lrBackgroundQuietEnabled'); if (quiet) quiet.checked = settings.quietHours?.enabled === true;
     const start = $('lrBackgroundQuietStart'); if (start) start.value = settings.quietHours?.start || '23:00';
     const end = $('lrBackgroundQuietEnd'); if (end) end.value = settings.quietHours?.end || '08:00';
     const save = $('lrBackgroundSavePrefs'); if (save) save.disabled = !appConfigured();
@@ -247,7 +248,7 @@
     return {
       enabled: !!$('lrBackgroundActivityEnabled')?.checked,
       mode: $('lrBackgroundMode')?.value || 'interval',
-      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kuala_Lumpur',
+      timezone: $('lrBackgroundTimezone')?.value || 'Asia/Shanghai',
       intervalMinutes: Math.max(15, Math.min(720, Number($('lrBackgroundInterval')?.value) || 120)),
       messagesPerRun: String($('lrBackgroundMessagesPerRun')?.value || '2-3') === '1' ? '1' : '2-3',
       quietHours: { enabled: !!$('lrBackgroundQuietEnabled')?.checked, start: $('lrBackgroundQuietStart')?.value || '23:00', end: $('lrBackgroundQuietEnd')?.value || '08:00' }
@@ -256,7 +257,7 @@
   async function savePreferences() {
     const button = $('lrBackgroundSavePrefs'); if (button) button.disabled = true;
     const prefs = collectPreferences();
-    const old = read(); write({ ...old, activityEnabled: prefs.enabled, mode: prefs.mode, intervalMinutes: prefs.intervalMinutes, messagesPerRun: prefs.messagesPerRun, quietHours: prefs.quietHours, preferencesSavedAt: Date.now() });
+    const old = read(); write({ ...old, activityEnabled: prefs.enabled, mode: prefs.mode, timezone: prefs.timezone, intervalMinutes: prefs.intervalMinutes, messagesPerRun: prefs.messagesPerRun, quietHours: prefs.quietHours, preferencesSavedAt: Date.now() });
     try {
       const { user, db } = await initFirebase();
       await ensureUserDocument(user, db);
@@ -490,6 +491,8 @@
         const refId = await sha256Hex(kind + ':' + id);
         const clean = {
           type: kind, conversationId: id, enabled: conversation.backgroundActivityEnabled !== false,
+          timeZone: String(conversation.timeZone || prefs.timezone || 'Asia/Shanghai').slice(0, 80),
+          strongTimeAwarenessEnabled: conversation.strongTimeAwarenessEnabled !== false,
           intervalMinutes: conversation.intervalMinutes == null ? null : Math.max(15, Math.min(720, Number(conversation.intervalMinutes) || 120)),
           name: String(conversation.name || '').slice(0, 120),
           person: conversation.person || null,
@@ -507,7 +510,7 @@
         };
         await root.collection('background').doc('conversations').collection('items').doc(refId).set(clean, { merge: true });
         await root.collection('background').doc('settings').collection('conversations').doc(refId).set({
-          type: kind, conversationId: id, enabled: true, intervalMinutes: clean.intervalMinutes, updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+          type: kind, conversationId: id, enabled: true, intervalMinutes: clean.intervalMinutes, timeZone: clean.timeZone, strongTimeAwarenessEnabled: clean.strongTimeAwarenessEnabled, updatedAt: firebase.firestore.FieldValue.serverTimestamp()
         }, { merge: true });
       }
       await root.collection('background').doc('settings').set({ ...prefs, enabled: !!localSettings.activityEnabled, syncingContext: false, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
