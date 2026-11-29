@@ -138,8 +138,16 @@
       .chat-message-row.ai .chat-message-avatar{order:1}
       .chat-message-row.ai .chat-bubble{order:2}
       .chat-message-row.ai .lr-message-time{left:43px;right:auto;text-align:left}
-      .lr-chat-image{display:block;max-width:min(62vw,260px);max-height:360px;border-radius:13px;object-fit:cover}
-      .lr-sticker-image{display:block;width:auto;max-width:min(48vw,190px);max-height:190px;object-fit:contain;border-radius:12px}
+      /* Media messages are image-first: remove the decorative chat bubble frame. */
+      #chatConversation .chat-message-row .chat-bubble.lrsc-image-message,
+      #chatConversation .chat-message-row .chat-bubble.lrsc-sticker-message{
+        box-sizing:border-box!important;padding:0!important;border:0!important;border-radius:0!important;
+        background:transparent!important;box-shadow:none!important;backdrop-filter:none!important;
+        -webkit-backdrop-filter:none!important;overflow:visible!important;
+      }
+      .lr-chat-image{display:block;width:auto;max-width:min(58vw,220px);max-height:260px;border:0!important;border-radius:10px;box-shadow:none!important;object-fit:contain;background:transparent}
+      .lr-sticker-image{display:block;width:auto;max-width:min(42vw,150px);max-height:150px;border:0!important;object-fit:contain;border-radius:8px;box-shadow:none!important;background:transparent}
+      .chat-bubble.lrsc-sticker-bubble .lr-sticker-image{max-width:min(52vw,190px);max-height:205px}
       #lrStickerModal{position:fixed;inset:0;z-index:10050;background:rgba(40,30,46,.36);display:grid;place-items:center;padding:18px;backdrop-filter:blur(8px)}
       #lrStickerModal[hidden]{display:none!important}
       #lrStickerModal .lr-sticker-sheet{width:100%;max-width:440px;max-height:82vh;overflow:auto;padding:22px;border:1px solid rgba(255,255,255,.85);border-radius:28px;background:linear-gradient(145deg,rgba(255,255,255,.94),rgba(239,225,246,.9));box-shadow:0 22px 70px rgba(66,44,76,.2);color:#51445a}
@@ -438,17 +446,19 @@
       }
       const bubble=row.querySelector('.chat-bubble');if(!bubble)return;
       if(msg.kind==='sticker'&&msg.attachmentId){
+        bubble.classList.add('lrsc-sticker-message');
         bubble.textContent='表情包加载中…';
         attachmentUrl(msg.attachmentId).then(url=>{
           if(!url||!bubble.isConnected){if(bubble.isConnected)bubble.textContent='表情包无法读取';return;}
           const image=document.createElement('img');image.className='lr-sticker-image';image.alt='表情包';
           image.onload=()=>{
-            const compact=msg.stickerDisplayMode ? msg.stickerDisplayMode==='compact' : (image.naturalWidth>0&&image.naturalHeight>0&&Math.max(image.naturalWidth,image.naturalHeight)<=420&&image.naturalWidth*image.naturalHeight<=176400);
+            const compact=msg.stickerDisplayMode ? msg.stickerDisplayMode==='compact' : (image.naturalWidth>0&&image.naturalHeight>0&&Math.max(image.naturalWidth,image.naturalHeight)<=640&&image.naturalWidth*image.naturalHeight<=409600);
             bubble.classList.toggle('lrsc-sticker-compact',compact);bubble.classList.toggle('lrsc-sticker-bubble',!compact);
           };
           image.src=url;bubble.replaceChildren(image);
         }).catch(()=>{bubble.textContent='表情包无法读取';});
       } else if(msg.kind==='image'&&msg.attachmentId){
+        bubble.classList.add('lrsc-image-message');
         bubble.textContent='图片加载中…';
         attachmentUrl(msg.attachmentId).then(url=>{if(url&&bubble.isConnected)bubble.innerHTML='<img class="lr-chat-image" src="'+url+'" alt="聊天图片">';else if(bubble.isConnected)bubble.textContent='图片无法读取';}).catch(()=>{bubble.textContent='图片无法读取';});
       } else if(msg.kind==='transfer'){
