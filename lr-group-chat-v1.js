@@ -463,7 +463,7 @@ async function generateGroupTurn(group,userMessage,turn){
   turn.status='completed';turn.completedAt=Date.now();turn.generatedCount=count;await saveTurn(turn);
   if(!count)notify('本轮没有角色需要接话，可以继续说点什么。');
  }catch(err){console.error('[LOVE RECORD] group turn failed',err);turn.status='failed';turn.error=String(err?.message||err);turn.failedAt=Date.now();await saveTurn(turn).catch(()=>{});notify('群聊回复失败：'+(err?.message||'请检查 API'))}
- finally{busy=false;$('lrGroupSend').disabled=false;$('lrGroupSend').textContent='发送';const aiButton=$('lrGroupAiCall');if(aiButton){aiButton.disabled=false;aiButton.removeAttribute('aria-busy')}await renderGroupConversation().catch(()=>{});}
+ finally{busy=false;$('lrGroupSend').disabled=false;$('lrGroupSend').textContent='发送';const aiButton=$('lrGroupAiCall');if(aiButton){aiButton.disabled=false;aiButton.removeAttribute('aria-busy')}await renderGroupConversation().catch(()=>{});try{window.dispatchEvent(new CustomEvent('lr-group-chat-turn-complete',{detail:{groupId:String(group.id||activeGroupId||'')}}))}catch(_){}}
 }
 async function sendGroupMessage(){
  if(!activeGroupId||busy||sending)return;
@@ -678,6 +678,7 @@ $('lrGroupChooseUserAvatar')?.addEventListener('click',()=>$('lrGroupUserAvatarF
 // Keep the existing private-chat render and message engine intact. Group mode only intercepts the active view.
 function patchRender(){if(typeof window.renderChat!=='function'||window.renderChat.__lrGroupWrapped)return;const base=window.renderChat;const wrapped=function(){if(activeGroupId){const list=$('lrGroupList');if(list){list.hidden=true;list.setAttribute('aria-hidden','true')}renderGroupConversation().catch(e=>console.error('[LOVE RECORD] group render failed',e));return}const out=base.apply(this,arguments);const list=$('lrGroupList'),privateConversation=$('chatConversation'),chatRoot=$('chat'),groupConv=$('lrGroupConversation');const oneToOneOpen=!!(privateConversation&&!privateConversation.hidden)||!!chatRoot?.classList.contains('is-conversation');if(list&&oneToOneOpen){list.hidden=true;list.setAttribute('aria-hidden','true')}else if(list)renderGroupList();if(groupConv)groupConv.hidden=true;return out};wrapped.__lrGroupWrapped=true;window.renderChat=wrapped;}
 window.LRGroupChatActions={
+ isBusy:()=>!!(busy||sending),
  appendMessage:appendExternalGroupMessage,
  appendCallSummary,
  getActiveGroupId:()=>activeGroupId,

@@ -1,13 +1,13 @@
-/* LOVE RECORD · Simulated voice/video call system v1
+/* LOVE RECORD · Simulated voice/video call system v1 · V43 proactive incoming fix
  * Text-driven calls powered by the configured chat-completions API.
  * No WebRTC, real microphone, or real camera access is used.
  */
 (function(){
 'use strict';
 if(window.__LR_CALL_SYSTEM_V1__)return;window.__LR_CALL_SYSTEM_V1__=true;
-const DB='love-record-call-v1',STORE='calls',PERM_KEY='lr-call-permissions-v1',CHECK_KEY='lr-call-checks-v2';
+const DB='love-record-call-v1',STORE='calls',PERM_KEY='lr-call-permissions-v1',CHECK_KEY='lr-call-checks-v2',PROMISE_KEY='lr-call-promise-handled-v1';
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let dbPromise=null,current=null,callBusy=false,aborter=null,decisionAborter=null,streamTimer=null,ringTimer=null,pollTimer=null,rolePollDebounce=null,uiInstalled=false,previousBodyOverflow='';
+let dbPromise=null,current=null,callBusy=false,roleCheckFlight=false,aborter=null,decisionAborter=null,streamTimer=null,ringTimer=null,pollTimer=null,rolePollDebounce=null,uiInstalled=false,previousBodyOverflow='';
 const now=()=>Date.now();
 function openDB(){if(dbPromise)return dbPromise;dbPromise=new Promise((resolve,reject)=>{const req=indexedDB.open(DB,2);req.onupgradeneeded=()=>{const d=req.result;if(!d.objectStoreNames.contains(STORE)){const st=d.createObjectStore(STORE,{keyPath:'id'});st.createIndex('startedAt','startedAt',{unique:false});}if(!d.objectStoreNames.contains('call-assets'))d.createObjectStore('call-assets',{keyPath:'id'});};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||new Error('通话记录储存初始化失败'));});return dbPromise;}
 function recordSnapshot(record){return {id:String(record.id||''),scope:record.scope==='group'?'group':'single',conversationId:String(record.conversationId||''),conversationName:String(record.conversationName||''),mode:record.mode==='video'?'video':'voice',direction:record.direction==='incoming'?'incoming':'outgoing',status:String(record.status||''),callerName:String(record.callerName||''),participants:(Array.isArray(record.participants)?record.participants:(record.members||[]).map(p=>({id:p.id,name:p.name}))).map(p=>({id:String(p.id||''),name:String(p.name||'角色')})),userName:String(record.userName||'我'),createdAt:Number(record.createdAt)||now(),startedAt:Number(record.startedAt)||0,acceptedAt:Number(record.acceptedAt)||0,endedAt:Number(record.endedAt)||0,durationMs:Number(record.durationMs)||0,declineReason:String(record.declineReason||''),error:String(record.error||''),chatSynced:record.chatSynced===true,videoBackgroundAssetId:String(record.videoBackgroundAssetId||''),videoBackgroundSource:String(record.videoBackgroundSource||''),memorySummaryStatus:String(record.memorySummaryStatus||''),memorySummaryAt:Number(record.memorySummaryAt)||0,messages:(Array.isArray(record.messages)?record.messages:[]).map(m=>({id:String(m.id||''),type:String(m.type||'character'),speakerId:String(m.speakerId||''),name:String(m.name||'角色'),text:String(m.text||''),at:Number(m.at)||now(),incomplete:m.incomplete===true}))};}
@@ -215,9 +215,104 @@ async function acceptIncoming(){if(!current||current.status!=='ringing')return;c
 async function summarizeCallMemory(record){if(!record||record.status!=='completed'||!Array.isArray(record.messages))return;const relevant=record.messages.filter(m=>(m.type==='user'||m.type==='character')&&String(m.text||'').trim());if(relevant.length<2){record.memorySummaryStatus='skipped';await saveCall(record);return;}const api=getApi(),host=window.LRGroupChatHost;if(!api.base||!api.key||!api.model||!host?.getChatMeta||!host?.saveChatMeta){record.memorySummaryStatus='unavailable';await saveCall(record);return;}const transcript=relevant.map(m=>`[${new Date(m.at||record.endedAt||now()).toLocaleString('zh-CN',{hour12:false})}] ${m.name||'角色'}：${m.text}`).join('\n');const profiles=(record.participants||[]).map(x=>{const p=currentPerson(x.id)||{};return {id:String(x.id),name:String(x.name||p.name||'角色'),role:String(p.role||''),personality:String(p.personality||p.persona||''),existingMemory:String(host.getChatMeta(x.id)?.longTermMemory||'').slice(-2800)}});const promptSystem=record.scope==='group'?'你负责整理多人群聊通话的角色长期记忆。只记录某个角色本人确实参与、听到并理解的信息。不要把其他角色的秘密、未表达的想法归给该角色。只保留未来对话有价值的稳定偏好、重要约定、重要事件、关系进展；忽略闲聊、客套、临时状态和无关细节。没有值得长期记住的内容就返回空 summary。只输出 JSON：{"updates":[{"contactId":"原样角色ID","summary":"简洁记忆"}]}。':'你负责整理角色与用户的一次通话长期记忆。只记录角色本人确实参与、听到并理解的信息。只保留未来对话有价值的稳定偏好、重要约定、重要事件、关系进展；忽略闲聊、客套、临时状态和无关细节。没有值得长期记住的内容就返回空 summary。不要捏造事实。只输出 JSON：{"summary":"简洁记忆"}。';const payload={scope:record.scope,mode:record.mode,conversationName:record.conversationName,participants:profiles,transcript,endedAt:new Date(record.endedAt||now()).toLocaleString('zh-CN',{hour12:false})};record.memorySummaryStatus='processing';await saveCall(record);try{const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),65000);let response,raw;try{response=await fetch(api.base+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+api.key,'Accept':'application/json'},body:JSON.stringify({model:api.model,messages:[{role:'system',content:promptSystem},{role:'user',content:`本次通话信息：\n${JSON.stringify(payload)}\n\n请结合各角色已有长期记忆，生成增量补充，不要复述已有内容。事件日期以每条消息时间戳为准。`}],stream:false}),signal:ctl.signal});raw=await response.text();}finally{clearTimeout(timer);}if(!response.ok)throw new Error('HTTP '+response.status+' · '+raw.slice(0,180));const data=JSON.parse(raw),parsed=parseJsonFromText(extractResponseText(data));if(record.scope==='group'){const updates=Array.isArray(parsed?.updates)?parsed.updates:[];let saved=0;for(const item of updates){const id=String(item?.contactId||''),summary=String(item?.summary||'').trim();if(!id||!summary||!profiles.some(p=>p.id===id))continue;const meta=host.getChatMeta(id)||{},old=String(meta.longTermMemory||'').trim(),stamp=new Date(record.endedAt||now()).toLocaleDateString('zh-CN'),label=`【群聊${record.mode==='video'?'视频':'语音'}通话记忆·${stamp}】`;if(!old.includes(summary)){meta.longTermMemory=((old?old+'\n':'')+label+' '+summary).slice(-9000);await host.saveChatMeta(id,meta);saved++;}}record.memorySummaryStatus=saved?'completed':'no-important-memory';}else{const summary=String(parsed?.summary||'').trim();if(summary){const id=String(record.conversationId||profiles[0]?.id||''),meta=host.getChatMeta(id)||{},old=String(meta.longTermMemory||'').trim(),stamp=new Date(record.endedAt||now()).toLocaleDateString('zh-CN'),label=`【${record.mode==='video'?'视频':'语音'}通话记忆·${stamp}】`;if(!old.includes(summary)){meta.longTermMemory=((old?old+'\n':'')+label+' '+summary).slice(-9000);await host.saveChatMeta(id,meta);}record.memorySummaryStatus='completed';}else record.memorySummaryStatus='no-important-memory';}record.memorySummaryAt=now();await saveCall(record);}catch(e){console.warn('[LR CALL] long-term memory summary failed',e);record.memorySummaryStatus='failed';record.memorySummaryError=String(e.message||e).slice(0,240);await saveCall(record).catch(()=>{});window.toast?.('通话记录已保存，但长期记忆整理失败；可以稍后重试');}}
 async function finishCall(status='completed'){if(!current)return;const endingId=current.id;if(current.status==='connected'){const draft=$('lrCallDraft')?.querySelector('span')?.textContent||'';if(draft.trim()&&!/^正在(?:连接 API|接收多条回复)/.test(draft.trim())){const item=speakerForLine(draft);const partial=item.text||draft.trim();if(partial){await appendLine(partial,{person:item.person});const last=current.messages[current.messages.length-1];if(last)last.incomplete=true;}}}clearTimeout(ringTimer);clearTimeout(streamTimer);streamTimer=null;if(aborter){try{aborter.abort()}catch(_){}}if(decisionAborter){try{decisionAborter.abort()}catch(_){}}if(current.tick)clearInterval(current.tick);current.status=status;current.endedAt=now();current.durationMs=current.startedAt?current.endedAt-current.startedAt:0;await saveCall(current);let syncError=null;try{await syncCallToChat()}catch(e){syncError=e;console.warn('[LR CALL] final summary sync failed',e)}const memoryRecord=recordSnapshot(current);if(status==='completed'&&memoryRecord.messages.some(m=>m.type==='user'||m.type==='character'))summarizeCallMemory(memoryRecord).catch(e=>console.warn('[LR CALL] memory summary background task failed',e));setStatus(status==='declined'?'已拒绝':status==='missed'?'未接来电':'通话已结束');$('lrCallSubtitle').textContent=`${status==='missed'?'未接来电':status==='declined'?'已拒绝':'通话结束'} · ${fmtDuration(current.durationMs)}`;callScreenState('ended');$('lrCallInputbar').hidden=true;$('lrCallControls').hidden=true;$('lrCallIncomingActions').hidden=true;$('lrCallNote').textContent=syncError?'通话记录已保存，但摘要同步聊天失败：'+(syncError.message||'请重试'):'完整通话内容已保存至「通话记录」；聊天只显示结束卡片';if(syncError)window.toast?.('通话已保存，但摘要同步聊天失败：'+(syncError.message||'请重试'));if($('lrCallImagePreview'))$('lrCallImagePreview').hidden=true;if(current._videoBackgroundObjectUrl){try{URL.revokeObjectURL(current._videoBackgroundObjectUrl)}catch(_){}}setTimeout(()=>{if(current?.id===endingId){closeRoot();current=null}},1800);}
 function hangup(){if(!current)return;if(current.status==='ringing')finishCall('declined');else finishCall('completed')}
-function togglePermission(){activeContext().then(ctx=>{if(!ctx){window.toast?.('请先打开联系人或群聊');return}const key=contextKey(ctx.scope,ctx.id),list=permissions();list[key]=!list[key];localStorage.setItem(PERM_KEY,JSON.stringify(list));const c=checks();c[key]=list[key]?0:now()+24*60*60*1000;localStorage.setItem(CHECK_KEY,JSON.stringify(c));window.toast?.(list[key]?'已允许角色在前台主动来电 · 正在检查是否有来电':'已关闭角色主动来电');if(list[key])setTimeout(()=>pollRoleCalls().catch(e=>console.warn('[LR CALL] immediate role-call check failed',e)),180);});}
-async function evaluateIncomingCall(ctx){if(callBusy||current)return;callBusy=true;const key=contextKey(ctx.scope,ctx.id),c=checks();c[key]=now()+5*60*1000;localStorage.setItem(CHECK_KEY,JSON.stringify(c));try{const context=ctx.scope==='single'?recentSingle(ctx.id):await recentGroup(ctx.id);const roles=(ctx.members||[]).map(p=>`${p.name}：${p.role||''}；性格：${p.personality||''}；说话方式：${p.speech||''}`).join('\n');const system=ctx.scope==='group'?'你正在扮演群聊中的角色。判断现在是否有成员会自然地主动给用户打电话。不要为了功能而强行来电，只有确实符合人物性格和当下情境才打。若近期聊天中用户明确邀请来电，且角色已经答应或表示安排，请优先完成这次来电。只输出 WAIT、VOICE:角色姓名 或 VIDEO:角色姓名。':'你正在扮演角色。判断现在是否会自然地想给用户打电话。只有符合你的人设、关系和当前聊天情境时才打，不要为了功能而强行来电。若用户明确邀请你来电且你已经答应或表示安排，请优先完成这次来电。只输出 WAIT、VOICE 或 VIDEO。';const answer=await requestDecision(system,`角色资料：\n${roles}\n近期普通聊天（不包含其他通话）：\n${context||'暂无'}\n现在是否主动拨打模拟电话？如果拨打，请选择语音或视频。`,35000,'正在询问角色是否想主动来电…');const value=String(answer||'').trim().replace(/^```.*?\n|```$/g,'').trim();const decisionData=parseJsonFromText(value)||{};const directive=String(decisionData.decision||decisionData.call||decisionData.callType||decisionData.type||decisionData.mode||value).trim();if(/^WAIT\b/i.test(directive))return;let match=directive.match(/^(VOICE|VIDEO|CALL(?:_VIDEO|_VOICE)?)\s*[:：]?\s*([^\n]*)/i);if(!match){const video=/(?:视频|video).{0,8}(?:电话|来电|拨打|呼叫)|(?:电话|来电|拨打|呼叫).{0,8}(?:视频|video)/i.test(directive);const voice=/(?:语音|voice).{0,8}(?:电话|来电|拨打|呼叫)|(?:电话|来电|拨打|呼叫).{0,8}(?:语音|voice)/i.test(directive);if(video||voice)match=[directive,video?'VIDEO':'VOICE',''];}if(!match)return;const mode=/VIDEO/i.test(match[1])?'video':'voice';const requestedName=String(decisionData.character||decisionData.caller||decisionData.name||match[2]||'').trim();const namedCaller=ctx.scope==='group'?(ctx.members.find(p=>p.name===requestedName||p.id===requestedName)||ctx.members.find(p=>value.includes(p.name))):ctx.person;let caller=ctx.scope==='single'?ctx.person:(namedCaller||ctx.members[0]);if(!caller)return;const next=checks();next[key]=now()+8*60*60*1000;localStorage.setItem(CHECK_KEY,JSON.stringify(next));await prepareCallContext(ctx,mode);await showIncoming(ctx,mode,caller);}catch(e){console.warn('[LR CALL] role-call decision failed',e);if(!current)window.toast?.('角色主动来电检查失败：'+(e.message||'请检查聊天 API 设置'));const next=checks();next[key]=now()+5*60*1000;localStorage.setItem(CHECK_KEY,JSON.stringify(next));}finally{callBusy=false}}
-async function pollRoleCalls(){if(document.visibilityState!=='visible'||current||callBusy||document.body.classList.contains('lr-call-open'))return;if(!document.body.classList.contains('chat-conversation-open')&&!document.getElementById('chat')?.classList.contains('is-conversation'))return;try{const ctx=await activeContext();if(!ctx)return;const key=contextKey(ctx.scope,ctx.id);if(!permissions()[key])return;if(now()<(Number(checks()[key])||0))return;await evaluateIncomingCall(ctx);}catch(e){console.warn('[LR CALL] role-call check failed',e);}}
+function togglePermission(){activeContext().then(async ctx=>{if(!ctx){window.toast?.('请先打开联系人或群聊');return}const key=contextKey(ctx.scope,ctx.id),list=permissions();list[key]=!list[key];localStorage.setItem(PERM_KEY,JSON.stringify(list));const c=checks();c[key]=list[key]?0:now()+24*60*60*1000;localStorage.setItem(CHECK_KEY,JSON.stringify(c));window.toast?.(list[key]?'已允许角色在前台主动来电 · 正在检查是否有来电':'已关闭角色主动来电');if(list[key])setTimeout(()=>pollRoleCalls().catch(e=>console.warn('[LR CALL] immediate role-call check failed',e)),180);}).catch(e=>{console.warn('[LR CALL] permission toggle failed',e);window.toast?.('权限设置失败，请重试')});}
+
+const ROLE_CALL_PROMISE_RE=/(?:这回换我|换我.{0,8}(?:拨|打)|我.{0,10}(?:拨过来|打过来|拨给你|打给你|给你打|来打电话|拨个电话)|(?:拨过来|打过来|打给你|拨给你).{0,6}(?:啦|吧|哦|呀|呢)?|等会儿?.{0,8}给你打|晚点.{0,8}给你打|我来.{0,6}(?:电话|拨|打))/i;
+function handledPromiseMap(){try{const x=JSON.parse(localStorage.getItem(PROMISE_KEY)||'{}');return x&&typeof x==='object'?x:{}}catch(_){return {};}}
+function promiseFingerprint(ctx,message,text){return `${contextKey(ctx.scope,ctx.id)}|${String(message?.id||message?.at||message?.createdAt||'')}|${String(text||'').trim().slice(0,180)}`;}
+function promiseAlreadyHandled(fingerprint){return !!handledPromiseMap()[fingerprint];}
+function markPromiseHandled(intent){if(!intent?.fingerprint)return;const map=handledPromiseMap();map[intent.fingerprint]=now();const entries=Object.entries(map).sort((a,b)=>Number(b[1]||0)-Number(a[1]||0)).slice(0,160);try{localStorage.setItem(PROMISE_KEY,JSON.stringify(Object.fromEntries(entries)));}catch(_){}}
+function explicitPromiseIntent(ctx){
+ try{
+  if(ctx.scope==='single'){
+   const rows=window.LRChatInteractionV11?.getCallThread?.(ctx.id)||[];
+   const last=[...rows].reverse().find(m=>m&&m.role!=='user'&&String(m.text||'').trim());
+   const text=String(last?.text||'');
+   if(!last||!ROLE_CALL_PROMISE_RE.test(text))return null;
+   const fingerprint=promiseFingerprint(ctx,last,text);
+   if(promiseAlreadyHandled(fingerprint))return null;
+   return {caller:ctx.person||ctx.members?.[0],mode:/视频/.test(text)?'video':'voice',text,fingerprint};
+  }
+  const rows=window.LRGroupChatActions?.getRecentMessages?.(ctx.id,12);
+  return Promise.resolve(rows).then(list=>{
+   const last=[...(list||[])].reverse().find(m=>m&&m.senderType==='character'&&String(m.text||'').trim());
+   const text=String(last?.text||'');
+   if(!last||!ROLE_CALL_PROMISE_RE.test(text))return null;
+   const fingerprint=promiseFingerprint(ctx,last,text);
+   if(promiseAlreadyHandled(fingerprint))return null;
+   const caller=(ctx.members||[]).find(p=>String(p.id)===String(last.senderId)||p.name===String(last.senderNameSnapshot||''));
+   return {caller:caller||null,mode:/视频/.test(text)?'video':'voice',text,fingerprint};
+  });
+ }catch(e){console.warn('[LR CALL] explicit call promise detection failed',e);return null;}
+}
+function randomGroupCaller(ctx){const pool=(ctx.members||[]).filter(p=>p&&p.id);if(!pool.length)return null;return pool[Math.floor(Math.random()*pool.length)];}
+function parseRoleCallPlan(answer,ctx,candidate){
+ const raw=String(answer||'').trim().replace(/^```(?:json)?\s*/i,'').replace(/```$/,'').trim();
+ const j=parseJsonFromText(raw)||{};
+ const decision=String(j.decision||j.action||j.call||j.status||'').trim().toLowerCase();
+ const modeRaw=String(j.mode||j.callType||j.type||'').toLowerCase();
+ const saysWait=/^(?:wait|no|none|skip|false|暂不|不打|不拨|暂时不|等待)$/i.test(decision)||/\bWAIT\b/i.test(raw);
+ if(saysWait)return {call:false};
+ const saysCall=/^(?:call|yes|true|initiate|start|拨打|来电|主动来电)$/i.test(decision)||/\b(?:CALL|VOICE|VIDEO)\b/i.test(raw)||/(?:主动来电|打电话|拨电话|发起通话)/i.test(raw);
+ if(!saysCall)return {call:false};
+ let caller=candidate;
+ const named=String(j.callerId||j.characterId||j.caller||j.character||j.name||'').trim();
+ if(ctx.scope==='group'&&named){const found=(ctx.members||[]).find(p=>String(p.id)===named||String(p.name)===named);if(found)caller=found;}
+ const mode=/video|视频/i.test(modeRaw+' '+raw)?'video':'voice';
+ return {call:true,mode,caller,reply:String(j.reply||'').trim()};
+}
+
+async function evaluateIncomingCall(ctx,forcedIntent=null){
+ if(callBusy||current||!ctx)return;callBusy=true;
+ const key=contextKey(ctx.scope,ctx.id),c=checks();c[key]=now()+3*60*1000;localStorage.setItem(CHECK_KEY,JSON.stringify(c));
+ try{
+  let intent=forcedIntent;
+  if(!intent)intent=await explicitPromiseIntent(ctx);
+  let caller=intent?.caller||null,mode=intent?.mode||'';
+  if(!caller&&ctx.scope==='group')caller=randomGroupCaller(ctx);
+  if(!caller&&ctx.scope==='single')caller=ctx.person||ctx.members?.[0]||null;
+  if(!caller)return;
+  // Load the current conversation before asking the model; without this, the decision prompt
+  // would only contain character profiles and could miss an explicit promise in recent chat.
+  await prepareCallContext(ctx,mode||'voice');
+  if(!intent){
+   const roles=ctx.scope==='single'?`${caller.name}（身份：${caller.role||''}；性格：${caller.personality||''}；说话方式：${caller.speech||''}；背景：${caller.background||''}）`:`本次随机抽中的来电角色：${caller.name}（身份：${caller.role||''}；性格：${caller.personality||''}；说话方式：${caller.speech||''}；背景：${caller.background||''}）。群聊全部成员：${(ctx.members||[]).map(p=>p.name).join('、')}`;
+   const system='你正在扮演 LOVE RECORD 中的角色。判断你现在是否自然地想主动给用户打电话。仅当符合人物性格、关系、当前情境，或近期聊天中你已答应主动打电话时才发起。不要为了功能而强行来电。只输出一个 JSON 对象，不要 Markdown：{"decision":"CALL"或"WAIT","mode":"voice"或"video","reply":"来电时的简短自然开场"}。若不想打电话，decision 必须是 WAIT。';
+   const user=`${roles}\n通话范围：${ctx.scope==='group'?'群聊（本轮仅由上面随机选中的一位成员作为来电者）':'单聊'}。\n近期聊天：\n${ctx.scope==='single'?ctx.history:ctx.groupContext}\n请代表这位角色判断是否现在主动拨打语音或视频电话。`;
+   const answer=await requestDecision(system,user,35000,'正在询问角色是否想主动来电…');
+   const plan=parseRoleCallPlan(answer,ctx,caller);
+   if(!plan.call)return;
+   caller=plan.caller||caller;mode=plan.mode||'voice';
+   if(mode==='video')await prepareCallContext(ctx,'video');
+  }
+  if(!caller)return;
+  if(intent?.fingerprint)markPromiseHandled(intent);
+  const next=checks();next[key]=now()+8*60*60*1000;localStorage.setItem(CHECK_KEY,JSON.stringify(next));
+  ctx.caller=caller;
+  await prepareCallContext(ctx,mode||'voice');
+  await showIncoming(ctx,mode||'voice',caller);
+ }catch(e){
+  console.warn('[LR CALL] role-call decision failed',e);
+  if(!current)window.toast?.('角色主动来电检查失败：'+(e.message||'请检查聊天 API 设置'));
+  const next=checks();next[key]=now()+3*60*1000;localStorage.setItem(CHECK_KEY,JSON.stringify(next));
+ }finally{callBusy=false}
+}
+async function pollRoleCalls(){
+ if(document.visibilityState!=='visible'||current||callBusy||roleCheckFlight||document.body.classList.contains('lr-call-open'))return;
+ const chat=document.getElementById('chat'),visible=document.body.classList.contains('chat-conversation-open')||!!chat?.classList.contains('is-conversation');
+ if(!visible)return;
+ roleCheckFlight=true;
+ try{
+  const ctx=await activeContext();if(!ctx)return;
+  if(ctx.scope==='group'&&window.LRGroupChatActions?.isBusy?.())return;
+  try{if(ctx.scope==='single'&&typeof aiBusy!=='undefined'&&aiBusy)return}catch(_){}
+  const key=contextKey(ctx.scope,ctx.id);if(!permissions()[key])return;
+  const forced=await explicitPromiseIntent(ctx);
+  if(!forced&&now()<(Number(checks()[key])||0))return;
+  await evaluateIncomingCall(ctx,forced);
+ }catch(e){console.warn('[LR CALL] role-call check failed',e);}
+ finally{roleCheckFlight=false;}
+}
 async function openHistory(){ensureUI();$('lrCallHistory').hidden=false;const list=$('lrCallHistoryList');list.innerHTML='<div class="sub">正在读取…</div>';try{const calls=await listCalls();if(!calls.length){list.innerHTML='<div class="sub">还没有通话记录。</div>';return}list.innerHTML='';calls.slice(0,100).forEach(c=>{const item=document.createElement('article');item.className='item';const names=(c.participants||[]).map(p=>p.name).join('、')||c.conversationName||'角色';const duration=fmtDuration(c.durationMs||0),type=c.mode==='video'?'视频通话':'语音通话',date=new Date(c.createdAt||0).toLocaleString('zh-CN',{hour12:false});const preview=(c.messages||[]).slice(0,4).map(m=>`${m.name}：${m.text}`).join('\n');item.innerHTML=`<b>${esc(type)} · ${esc(c.scope==='group'?'群聊':'单聊')} · ${esc(c.conversationName||names)}</b><small>${esc(date)} · ${esc(c.status||'')} · ${esc(duration)} · 点击展开完整记录</small><p>${esc(preview||c.declineReason||c.error||'暂无通话内容')}</p>`;item.addEventListener('click',()=>{const p=item.querySelector('p');const expanded=item.dataset.expanded==='1';item.dataset.expanded=expanded?'0':'1';p.textContent=expanded?(preview||c.declineReason||c.error||'暂无通话内容'):(c.messages||[]).map(m=>`${m.name}：${m.text}`).join('\n')||c.declineReason||c.error||'暂无通话内容';});list.appendChild(item);});}catch(e){list.innerHTML=`<div class="sub">读取失败：${esc(e.message||'未知错误')}</div>`;}}
 function summaryCardMarkup(summary={}){const mode=summary.mode==='video'?'视频通话':'语音通话',status=summary.status==='missed'?'未接来电':summary.status==='declined'?'已拒绝':'已结束通话',duration=fmtDuration(Number(summary.durationMs)||0);return `<div class="lr-call-summary-row"><article class="lr-call-summary-card"><span class="lr-call-summary-icon">${summary.mode==='video'?'▣':'☎'}</span><span class="lr-call-summary-copy"><strong>${status}</strong><small>${mode} · ${duration}</small></span></article></div>`;}
 window.LRCallSystem={open:openCallSystem,togglePermission,openHistory,showIncoming,finish:finishCall,listCalls,generateVideoImage:generateVideoCallImage,formatSummary:summaryCardMarkup,getStatus:()=>current?{id:current.id,status:current.status,mode:current.mode,scope:current.scope}:null};
@@ -225,6 +320,18 @@ let legacyCallMigrationPromise=null;
 async function migrateLegacyCallChatRows(){if(legacyCallMigrationPromise)return legacyCallMigrationPromise;legacyCallMigrationPromise=(async()=>{try{if(localStorage.getItem('lr-call-summary-migration-v39')==='1')return;const calls=(await listCalls()).slice(0,120).filter(c=>c.chatSynced&&c.endedAt&&c.id&&Array.isArray(c.messages)&&c.messages.some(m=>m.type==='user'||m.type==='character'));for(const c of calls){try{const summary={mode:c.mode==='video'?'video':'voice',durationMs:Number(c.durationMs)||0,status:String(c.status||'completed'),direction:c.direction==='incoming'?'incoming':'outgoing',endedAt:Number(c.endedAt)||now(),startedAt:Number(c.startedAt)||0,participants:c.participants||[],conversationName:c.conversationName||''};if(c.scope==='single'&&window.LRChatInteractionV11?.appendCallSummary)await window.LRChatInteractionV11.appendCallSummary({contactId:c.conversationId,callId:c.id,callSummary:summary,at:summary.endedAt});else if(c.scope==='group'&&window.LRGroupChatActions?.appendCallSummary)await window.LRGroupChatActions.appendCallSummary({callId:c.id,callSummary:summary,at:summary.endedAt},c.conversationId);}catch(eachError){console.warn('[LR CALL] one legacy call could not be collapsed',c.id,eachError)}}localStorage.setItem('lr-call-summary-migration-v39','1');}catch(e){console.warn('[LR CALL] legacy transcript-to-summary migration skipped',e)}})();return legacyCallMigrationPromise;}
 function bindMenuActions(){document.addEventListener('click',e=>{const b=e.target.closest('[data-lr-action]');if(b){if(b.dataset.lrAction==='call-permission'){e.preventDefault();e.stopPropagation();togglePermission()}if(b.dataset.lrAction==='call-history'){e.preventDefault();e.stopPropagation();openHistory()}}const g=e.target.closest('[data-lr-group-action]');if(g){if(g.dataset.lrGroupAction==='call-permission'){e.preventDefault();e.stopPropagation();togglePermission()}if(g.dataset.lrGroupAction==='call-history'){e.preventDefault();e.stopPropagation();openHistory()}}});}
 function scheduleRoleCallCheck(delay=1200){clearTimeout(rolePollDebounce);rolePollDebounce=setTimeout(()=>{rolePollDebounce=null;pollRoleCalls().catch(e=>console.warn('[LR CALL] event-driven role-call check failed',e))},delay)}
-function boot(){ensureUI();bindMenuActions();setTimeout(()=>migrateLegacyCallChatRows().catch(e=>console.warn('[LR CALL] legacy summary migration failed',e)),1200);if(!pollTimer)pollTimer=setInterval(pollRoleCalls,60000);window.addEventListener('lr-chat-response-complete',e=>{const id=String(e.detail?.contactId||'');if(id&&id===currentSingleId())scheduleRoleCallCheck(900)});window.addEventListener('lr-group-chat-updated',e=>{const id=String(e.detail?.groupId||''),active=String(window.LRGroupChatActions?.getActiveGroupId?.()||'');if(id&&active&&id===active)scheduleRoleCallCheck(1400)});document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollRoleCalls()});setTimeout(()=>pollRoleCalls().catch(e=>console.warn('[LR CALL] startup role-call check failed',e)),900);}
+function resetRoleCallScheduleOnce(){try{if(localStorage.getItem('lr-call-v43-schedule-reset')==='1')return;const list=permissions(),c=checks();for(const [key,on] of Object.entries(list))if(on)c[key]=0;localStorage.setItem(CHECK_KEY,JSON.stringify(c));localStorage.setItem('lr-call-v43-schedule-reset','1');}catch(e){console.warn('[LR CALL] schedule migration skipped',e);}}
+function boot(){
+ resetRoleCallScheduleOnce();ensureUI();bindMenuActions();
+ setTimeout(()=>migrateLegacyCallChatRows().catch(e=>console.warn('[LR CALL] legacy summary migration failed',e)),1200);
+ if(!pollTimer)pollTimer=setInterval(()=>pollRoleCalls().catch(e=>console.warn('[LR CALL] periodic check failed',e)),20000);
+ window.addEventListener('lr-chat-response-complete',e=>{const id=String(e.detail?.contactId||'');if(id&&id===currentSingleId())scheduleRoleCallCheck(450)});
+ window.addEventListener('lr-group-chat-turn-complete',e=>{const id=String(e.detail?.groupId||''),active=String(window.LRGroupChatActions?.getActiveGroupId?.()||'');if(id&&active&&id===active)scheduleRoleCallCheck(450)});
+ window.addEventListener('lr-group-chat-updated',e=>{const id=String(e.detail?.groupId||''),active=String(window.LRGroupChatActions?.getActiveGroupId?.()||'');if(id&&active&&id===active)scheduleRoleCallCheck(1000)});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollRoleCalls()});
+ const observeChat=()=>{const box=document.getElementById('chatMessages')||document.getElementById('lrGroupMessages');if(!box||box.dataset.lrCallObserve==='1')return;box.dataset.lrCallObserve='1';new MutationObserver(()=>scheduleRoleCallCheck(1500)).observe(box,{childList:true,subtree:true});};
+ observeChat();setInterval(observeChat,2500);
+ setTimeout(()=>pollRoleCalls().catch(e=>console.warn('[LR CALL] startup role-call check failed',e)),900);
+}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
 })();
