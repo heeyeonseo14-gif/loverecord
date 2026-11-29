@@ -101,8 +101,9 @@
   }
   function appendCallMessage(message) {
     const id=String(message?.contactId||activeId()||''); if(!id) throw new Error('没有指定通话联系人');
-    const all=threads(),list=Array.isArray(all[id])?all[id]:[];
-    list.push({role:message?.role==='user'?'user':'assistant',text:String(message?.text||''),at:Number(message?.at)||Date.now(),callId:String(message?.callId||''),callMode:String(message?.callMode||'voice')});
+    const all=threads(),list=Array.isArray(all[id])?all[id]:[],callId=String(message?.callId||''),callMessageId=String(message?.callMessageId||'');
+    if(callId&&callMessageId){const exists=list.find(m=>String(m.callId||'')===callId&&String(m.callMessageId||'')===callMessageId);if(exists)return exists;}
+    list.push({role:message?.role==='user'?'user':'assistant',text:String(message?.text||''),at:Number(message?.at)||Date.now(),callId,callMode:String(message?.callMode||'voice'),callMessageId});
     all[id]=list;writeChatThreads(all);if(activeId()===id&&typeof renderChat==='function')renderChat();return list[list.length-1];
   }
   function deliverActionMessage(message) {
