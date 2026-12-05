@@ -283,16 +283,22 @@ async function compactGroupImageForAI(dataUrl){
  }catch(err){console.warn('[LOVE RECORD] group image optimization skipped',err);return dataUrl}
 }
 async function buildGroupImageContext(historyMessages){
- const imageMessages=(historyMessages||[]).filter(m=>m.kind==='image'&&m.attachmentId!=null).slice(-6);
+ const imageMessages=(historyMessages||[]).filter(m=>(m.kind==='image'||m.kind==='sticker')&&(m.attachmentId!=null||/^https:\/\//i.test(String(m.remoteUrl||'')))).slice(-6);
  if(!imageMessages.length)return [];
  const parts=[];
  for(const message of imageMessages){
   const sender=message.senderType==='user'?'用户':(message.senderNameSnapshot||getName(message.senderId));
-  parts.push({type:'text',text:`群聊图片｜发送者：${sender}｜时间：${timeLabel(message.createdAt)||'近期'}｜消息文字：${String(message.text||'[图片]').slice(0,180)}。请直接观察图片中可见内容，不确定的细节不要猜测。`});
+  const tags=Array.isArray(message.stickerCategories)?message.stickerCategories:(message.stickerCategory?[message.stickerCategory]:[]);
+  const descriptor=message.kind==='sticker'?'表情包':'图片';
+  parts.push({type:'text',text:`群聊${descriptor}｜发送者：${sender}｜时间：${timeLabel(message.createdAt)||'近期'}｜消息文字：${String(message.text|| (message.kind==='sticker'?'[表情包]':'[图片]')).slice(0,180)}${tags.length?'｜表情标签：'+tags.join('、'):''}。请直接观察图片中可见内容，不确定的细节不要猜测。`});
   let dataUrl='';
-  try{const loader=window.lrLoadChatAttachmentDataUrl||window.LRChatInteractionV11?.loadAttachmentDataUrl;if(typeof loader==='function')dataUrl=await loader(message.attachmentId)}catch(err){console.warn('[LOVE RECORD] group image context load failed',err)}
+  try{
+   if(/^https:\/\//i.test(String(message.remoteUrl||'')))dataUrl=String(message.remoteUrl);
+   else {const loader=window.lrLoadChatAttachmentDataUrl||window.LRChatInteractionV11?.loadAttachmentDataUrl;if(typeof loader==='function')dataUrl=await loader(message.attachmentId)}
+  }catch(err){console.warn('[LOVE RECORD] group image context load failed',err)}
   if(dataUrl&&/^data:image\//i.test(dataUrl))parts.push({type:'image_url',image_url:{url:await compactGroupImageForAI(dataUrl),detail:'auto'}});
-  else parts.push({type:'text',text:'（这张图片的本地附件暂时无法读取，请勿臆测图片内容。）'});
+  else if(/^https:\/\//i.test(String(dataUrl)))parts.push({type:'image_url',image_url:{url:dataUrl,detail:'auto'}});
+  else parts.push({type:'text',text:'（这张图片的本地附件暂时无法读取或没有可访问链接，请勿臆测图片内容。）'});
  }
  return parts;
 }
@@ -381,8 +387,15 @@ async function generateGroupTurn(group,userMessage,turn){
   const apiMessages=[{role:'system',content:system}];
   const userContent=imageContext.length?[{type:'text',text:'以下是近期群聊中实际发送的图片。请将图片与上方聊天记录对应起来理解：'},...imageContext,{type:'text',text:userPrompt}]:userPrompt;
   apiMessages.push({role:'user',content:userContent});
-  const response=await fetchWithTimeout(api.apiBase.replace(/\/+$/,'')+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+api.apiKey,'Accept':'application/json'},body:JSON.stringify({model:api.apiModel,messages:apiMessages,stream:false})},90000);
-  const raw=await response.text();if(!response.ok){const detail='HTTP '+response.status+' · '+raw.slice(0,220);if(imageContext.some(part=>part.type==='image_url')&&/image|vision|multimodal|unsupported|content.?type/i.test(raw))throw new Error('当前 API 模型或服务商可能不支持图片输入，请确认使用支持视觉识别的模型。'+detail);throw new Error(detail)}let payload;try{payload=JSON.parse(raw)}catch(_){throw new Error('API 返回的不是有效 JSON')};const content=extractAIText(payload);if(!content)throw new Error('AI 没有返回群聊内容');let parsed=parseModelJson(content);
+  let response=await fetchWithTimeout(api.apiBase.replace(/\/+$/,'')+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+api.apiKey,'Accept':'application/json'},body:JSON.stringify({model:api.apiModel,messages:apiMessages,stream:false})},90000);
+  let raw=await response.text();
+  if(!response.ok&&imageContext.some(part=>part.type==='image_url')&&[400,413,415,422].includes(Number(response.status))&&/(image_url|image input|image content|vision|multimodal|unsupported.*image|does not support.*image|not support.*image|invalid.*image)/i.test(raw)){
+   console.warn('[LOVE RECORD] group API does not accept image input; retrying with text-only context');
+   const textOnlyContent=imageContext.filter(part=>part.type==='text').concat([{type:'text',text:userPrompt+'\n当前模型不支持查看图片。请只依据上面的消息文字、表情包标签和群聊上下文回应；不要假装看到了图片细节。'}]);
+   response=await fetchWithTimeout(api.apiBase.replace(/\/+$/,'')+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+api.apiKey,'Accept':'application/json'},body:JSON.stringify({model:api.apiModel,messages:[{role:'system',content:system},{role:'user',content:textOnlyContent}],stream:false})},90000);
+   raw=await response.text();
+  }
+  if(!response.ok)throw new Error('HTTP '+response.status+' · '+raw.slice(0,220));let payload;try{payload=JSON.parse(raw)}catch(_){throw new Error('API 返回的不是有效 JSON')};const content=extractAIText(payload);if(!content)throw new Error('AI 没有返回群聊内容');let parsed=parseModelJson(content);
   if(!parsed){const fallback=content.replace(/```[\s\S]*?```/g,'').trim();if(fallback){const target=members.find(m=>mentionNames.includes(m.name))||members[0];parsed={messages:[{senderId:target.contactId,text:fallback}],memoryUpdates:[]}}else parsed={messages:[],memoryUpdates:[]}}
   const limit=groupReplyLimit(group);const rawMessages=Array.isArray(parsed.messages)?parsed.messages:[];let count=0;
   const mentionedMember=members.find(m=>mentionNames.some(n=>String(n).toLocaleLowerCase()===String(m.name||getName(m.contactId)).toLocaleLowerCase()));

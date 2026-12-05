@@ -2361,7 +2361,7 @@ async function hydrateSingleChatStickers(messages,contactId){
    item=library.find(x=>labels.every(label=>tagList(x).includes(label)))||library.find(x=>labels.some(label=>tagList(x).includes(label)));
    // Older placeholder-only chat records had no stickerId. Recover one real library item
    // rather than leaving the fake text marker on screen.
-   if(!item)item=library.find(x=>x.attachmentId!=null||x.builtIn||/^https:\/\/\//i.test(String(x.remoteUrl||'')));
+   if(!item)item=library.find(x=>x.attachmentId!=null||x.builtIn||/^https:\/\//i.test(String(x.remoteUrl||'')));
   }
   if(!message.kind||message.kind!=='sticker'){
    message.kind='sticker';changed=true;
@@ -2380,7 +2380,7 @@ async function hydrateSingleChatStickers(messages,contactId){
    }
   }
   let source='';
-  if(/^https:\/\/\//i.test(String(message.remoteUrl||'')))source=String(message.remoteUrl);
+  if(/^https:\/\//i.test(String(message.remoteUrl||'')))source=String(message.remoteUrl);
   else if(message.attachmentId!=null&&bridge?.loadAttachmentDataUrl){
    try{source=await bridge.loadAttachmentDataUrl(message.attachmentId)}catch(error){console.warn('[LOVE RECORD] sticker attachment read failed',error)}
   }
@@ -2411,12 +2411,11 @@ async function hydrateSingleChatStickers(messages,contactId){
    bubble.classList.toggle('lrsc-sticker-compact',compact);
    bubble.classList.toggle('lrsc-sticker-bubble',!compact);
    bubble.classList.add('is-sticker-image');
-   const labelNode=bubble.querySelector('.lr-chat-sticker-label');if(labelNode)labelNode.hidden=true;
+   bubble.querySelectorAll('.lr-chat-sticker-loading,.lr-chat-sticker-label').forEach(node=>node.remove());
   };
   image.onerror=()=>{if(bubble.isConnected)bubble.innerHTML='<span class="lr-chat-sticker-error">表情包图片链接暂不可用</span>'};
   image.src=source;
   bubble.prepend(image);
-  const labelNode=bubble.querySelector('.lr-chat-sticker-label');if(labelNode)labelNode.hidden=true;
  }
  if(changed){
   try{const all=readChatThreads();all[contactId]=messages;writeChatThreads(all)}catch(error){console.warn('[LOVE RECORD] sticker-message migration save failed',error)}
@@ -2513,6 +2512,57 @@ async function confirmChatPeople(){
 function getWorldBookPromptContext(){
  try{return (Array.isArray(state.worlds)?state.worlds:[]).map(w=>{const entries=worldEntriesFor(w);const lines=entries.map(e=>[e.note,e.content].filter(Boolean).join('：')).filter(Boolean);const legacy=[w.description,w.locations,w.rules].map(x=>String(x||'').trim()).filter(Boolean);const body=(lines.length?lines:legacy).join('\n');return body?('【'+String(w.name||'未命名世界书')+'】\n'+body):''}).filter(Boolean).join('\n\n').slice(0,18000)}catch(e){console.warn('[LOVE RECORD] worldbook prompt context read failed',e);return ''}
 }
+async function compactSingleChatImageForAI(dataUrl){
+ if(!dataUrl||!/^data:image\//i.test(dataUrl)||dataUrl.length<1400000)return dataUrl;
+ try{
+  const image=await new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(new Error('图片解码失败'));img.src=dataUrl});
+  const width=image.naturalWidth||image.width,height=image.naturalHeight||image.height;
+  const scale=Math.min(1,1280/Math.max(width,height));
+  const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(width*scale));canvas.height=Math.max(1,Math.round(height*scale));
+  const context=canvas.getContext('2d');if(!context)return dataUrl;
+  context.fillStyle='#fff';context.fillRect(0,0,canvas.width,canvas.height);context.drawImage(image,0,0,canvas.width,canvas.height);
+  return canvas.toDataURL('image/jpeg',.82);
+ }catch(error){console.warn('[LOVE RECORD] single-chat image compression skipped',error);return dataUrl}
+}
+async function buildSingleChatApiHistory(items){
+ const selected=(Array.isArray(items)?items:[]).slice(-16);
+ const messages=[],textOnlyMessages=[];
+ let imageCount=0,hasImages=false;
+ for(const message of selected){
+  const role=message.role==='assistant'?'assistant':'user';
+  const baseText=String(message.text||'');
+  const isUserImage=role==='user'&&(message.kind==='image'||message.kind==='sticker');
+  const fallbackDescription=message.kind==='sticker'
+   ?`用户发来了一张表情包${(message.stickerCategories||message.stickerCategory)?'，标签：'+(Array.isArray(message.stickerCategories)?message.stickerCategories.join('、'):message.stickerCategory):''}${message.stickerId?'，表情 ID：'+message.stickerId:''}。`
+   :`用户发来了一张图片。`;
+  if(!isUserImage){
+   messages.push({role,content:baseText||'(图片/附件消息)'});
+   textOnlyMessages.push({role,content:baseText||'(图片/附件消息)'});
+   continue;
+  }
+  const labelText=[baseText&&baseText!=='[图片]'&& !/^\[\s*表情包\s*[：:]/.test(baseText)?baseText:'',fallbackDescription].filter(Boolean).join('\n');
+  const fallbackText=`${labelText}\n（当前模型未收到图像数据时，请勿假装看到了图片具体内容；可根据标签回应，或请用户描述图片。）`;
+  textOnlyMessages.push({role,content:fallbackText});
+  let source='';
+  if(imageCount<4){
+   try{
+    if(/^https:\/\//i.test(String(message.remoteUrl||'')))source=String(message.remoteUrl);
+    else if(message.attachmentId!=null&&typeof window.lrLoadChatAttachmentDataUrl==='function')source=await window.lrLoadChatAttachmentDataUrl(message.attachmentId);
+    if(source&&/^data:image\//i.test(source))source=await compactSingleChatImageForAI(source);
+   }catch(error){console.warn('[LOVE RECORD] user image context load failed',error)}
+  }
+  if(source&&imageCount<4){
+   messages.push({role,content:[{type:'text',text:'用户在这条消息中附带了一张真实图片/表情包。请观察图片中实际可见的内容，再结合对话自然回应；不确定的部分不要猜。'+(labelText?'\n消息文字与标签：'+labelText:'')},{type:'image_url',image_url:{url:source,detail:'auto'}}]});
+   imageCount++;hasImages=true;
+  }else{
+   messages.push({role,content:fallbackText});
+  }
+ }
+ return {messages,textOnlyMessages,hasImages,imageCount};
+}
+function imageInputUnsupported(status,body){
+ return [400,413,415,422].includes(Number(status))&&/(image_url|image input|image content|vision|multimodal|unsupported.*image|does not support.*image|not support.*image|invalid.*image)/i.test(String(body||''));
+}
 async function sendChatMessage(){
  const input=$('chatInput'),textValue=input.value.trim();if(!textValue||!activeChatContactId)return;
  const p=contactById(activeChatContactId);if(!p)return;
@@ -2520,7 +2570,8 @@ async function sendChatMessage(){
  if(!state.apiBase||!state.apiKey||!state.apiModel){toast('请先在设置中连接 API');return}
  const send=$('chatSend');send.disabled=true;send.textContent='…';aiBusy=true;
  try{
-  const recent=items.slice(-16).map(m=>({role:m.role==='assistant'?'assistant':'user',content:m.text}));
+  const recentContext=await buildSingleChatApiHistory(items);
+  const recent=recentContext.messages;
   // Respect the user-controlled sticker sync switch. Default is enabled for existing users.
   let aiStickerSyncEnabled=true;try{const syncPref=localStorage.getItem('love-record-ai-sticker-sync-v1');aiStickerSyncEnabled=syncPref===null||syncPref==='1'}catch(_){}
   // Always load the actual saved sticker collection before the one and only API call.
@@ -2538,9 +2589,17 @@ async function sendChatMessage(){
   if(!Array.isArray(savedStickers)) savedStickers=[];
   const stickerTags=x=>[...new Set([...(Array.isArray(x?.categories)?x.categories:[]),x?.category].map(v=>String(v||'').trim()).filter(Boolean))];
   const stickerPrompt=aiStickerSyncEnabled?savedStickers.map(x=>`${x.id}（分类：${stickerTags(x).join('、')||'未分类'}${x.name?'；名称：'+x.name:''}）`).join('；'):'';
-  const worldBookPrompt=getWorldBookPromptContext();const system='你正在 LOVE RECORD 中扮演联系人「'+p.name+'」。身份：'+(p.role||'')+'。性格：'+(p.personality||'')+'。外貌：'+(p.appearance||'')+'。说话方式：'+(p.speech||'')+'。背景：'+(p.background||'')+'。角色规则：'+(p.instructions||'保持人物一致，自然聊天，不要替用户决定行动或情绪。')+'。请遵守下面世界书中的设定；当设定与一般默认知识冲突时，以用户的世界书为准。世界书内容：\n'+(worldBookPrompt||'暂无已保存世界书条目')+'。\n请像真实聊天对象一样自然回复，不要输出 JSON。若用户明确要求你替 TA 点外卖或买东西，且你愿意主动安排，请在回复末尾另起一行输出机器指令 [[LR_AI_ORDER:food|菜品关键词]] 或 [[LR_AI_ORDER:shop|商品关键词]]；关键词必须是你建议的具体商品名称。不要在未被要求或未明确表达下单意愿时输出指令。订单只是本地模拟、需用户确认地址，不要声称已真实付款或配送。\n用户上传的真实表情包库（只能使用以下 ID）：'+(aiStickerSyncEnabled?(stickerPrompt||'目前没有可用表情包'):'当前用户已关闭 AI 表情包同步')+'。'+(aiStickerSyncEnabled?'你可以像真实聊天一样自主决定是否发送表情包，但必须按当下情绪和语境选择；如要发送，必须在回复中输出独立机器标记 [[LR_STICKER:准确ID]]，ID 必须逐字来自上述清单。一次最多发一张。绝对不要输出「[表情包：…]」「发了一个表情包」等文字来代替标记，也不要编造清单外的表情包；若没有合适的，就不发。前端会把有效标记转换成用户上传的原图消息。':'不要发送或引用表情包。');
-  const r=await fetchTimeout(state.apiBase.replace(/\/+$/,'')+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+state.apiKey,'Accept':'application/json'},body:JSON.stringify({model:state.apiModel,messages:[{role:'system',content:system},...recent],stream:false})},60000);
-  const raw=await r.text();if(!r.ok)throw new Error('HTTP '+r.status+' · '+raw.slice(0,180));const data=JSON.parse(raw);let reply=extractAIText(data);if(!reply)throw new Error('没有收到有效回复');  const stickerMatches=aiStickerSyncEnabled?[...reply.matchAll(/\[\[LR_STICKER:([^\]]+)\]\]/gi)].map(m=>String(m[1]).trim()).slice(0,1):[];
+  const worldBookPrompt=getWorldBookPromptContext();const imageReadingRule=recentContext.hasImages?'\n用户最近发送了真实图片或表情包，图片已随消息附上。你必须先观察图像内容，再结合聊天语境回应；不要把图片只当作文本标签。若图片不可见或模型不支持图像输入，必须诚实说明，不要编造画面细节。':'';const system='你正在 LOVE RECORD 中扮演联系人「'+p.name+'」。身份：'+(p.role||'')+'。性格：'+(p.personality||'')+'。外貌：'+(p.appearance||'')+'。说话方式：'+(p.speech||'')+'。背景：'+(p.background||'')+'。角色规则：'+(p.instructions||'保持人物一致，自然聊天，不要替用户决定行动或情绪。')+'。请遵守下面世界书中的设定；当设定与一般默认知识冲突时，以用户的世界书为准。世界书内容：\n'+(worldBookPrompt||'暂无已保存世界书条目')+'。\n请像真实聊天对象一样自然回复，不要输出 JSON。若用户明确要求你替 TA 点外卖或买东西，且你愿意主动安排，请在回复末尾另起一行输出机器指令 [[LR_AI_ORDER:food|菜品关键词]] 或 [[LR_AI_ORDER:shop|商品关键词]]；关键词必须是你建议的具体商品名称。不要在未被要求或未明确表达下单意愿时输出指令。订单只是本地模拟、需用户确认地址，不要声称已真实付款或配送。\n用户上传的真实表情包库（只能使用以下 ID）：'+(aiStickerSyncEnabled?(stickerPrompt||'目前没有可用表情包'):'当前用户已关闭 AI 表情包同步')+'。'+(aiStickerSyncEnabled?'你可以像真实聊天一样自主决定是否发送表情包，但必须按当下情绪和语境选择；如要发送，必须在回复中输出独立机器标记 [[LR_STICKER:准确ID]]，ID 必须逐字来自上述清单。一次最多发一张。绝对不要输出「[表情包：…]」「发了一个表情包」等文字来代替标记，也不要编造清单外的表情包；若没有合适的，就不发。前端会把有效标记转换成用户上传的原图消息。':'不要发送或引用表情包。');
+  let requestMessages=[{role:'system',content:system+imageReadingRule},...recent];
+  let r=await fetchTimeout(state.apiBase.replace(/\/+$/,'')+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+state.apiKey,'Accept':'application/json'},body:JSON.stringify({model:state.apiModel,messages:requestMessages,stream:false})},60000);
+  let raw=await r.text();
+  if(!r.ok&&recentContext.hasImages&&imageInputUnsupported(r.status,raw)){
+    console.warn('[LOVE RECORD] API does not accept image input; retrying with descriptive text fallback');
+    requestMessages=[{role:'system',content:system+'\n当前 API 模型拒绝图像输入。用户可能发送了图片或表情包，但你无法查看图像本身；只能依据消息文字和标签回应，不能假称看到了图片。'},...recentContext.textOnlyMessages];
+    r=await fetchTimeout(state.apiBase.replace(/\/+$/,'')+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+state.apiKey,'Accept':'application/json'},body:JSON.stringify({model:state.apiModel,messages:requestMessages,stream:false})},60000);
+    raw=await r.text();
+  }
+  if(!r.ok)throw new Error('HTTP '+r.status+' · '+raw.slice(0,180));const data=JSON.parse(raw);let reply=extractAIText(data);if(!reply)throw new Error('没有收到有效回复');  const stickerMatches=aiStickerSyncEnabled?[...reply.matchAll(/\[\[LR_STICKER:([^\]]+)\]\]/gi)].map(m=>String(m[1]).trim()).slice(0,1):[];
   reply=reply.replace(/\[\[LR_STICKER:[^\]]+\]\]/gi,'').trim();
   // Robust fallback: models sometimes describe a sticker instead of returning the required ID marker.
   const stickerCategories={
@@ -3768,7 +3827,7 @@ body.lr-user-app-open{overflow:hidden}
 </div>
 <script src="./lr-store-runtime.js?v=2"></script>
 <script src="./home-fixed-layout-v1.js?v=8"></script>
-<script src="./lr-group-chat-v1.js?v=31"></script>
+<script src="./lr-group-chat-v1.js?v=32"></script>
   <script src="./lr-call-system-v1.js?v=7"></script>
 <script src="./lr-sticker-center-v1.js?v=5"></script>
 <script src="./firebase-config.js?v=7"></script>
