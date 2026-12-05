@@ -2447,8 +2447,9 @@ function renderChatMessageContent(value, role){
   else {sender=parts[0]||'';title=parts[1]||'订单已创建';detail=parts[2]||'';total=parts[3]||'￥0.00';}
   const aiOrder=role==='assistant';const headline=role==='user'?'你给'+(recipient||'TA')+(food?'点了外卖':'买了物品'):(sender&&sender!=='你'?sender:'TA')+(food?'为你安排了外卖':'为你安排了购物');
   total=String(total||'￥0.00').trim().replace(/^(?:RMB|CNY|CN¥|RM|MYR)\s*/i,'￥').replace(/^[¥￥]\s*/,'￥');
-  const amountMarkup=aiOrder?'<div class="order-total"><span>订单安排</span><strong>TA 请客 · 无需付款</strong></div>':'<div class="order-total"><span>订单金额</span><strong>'+esc(total)+'</strong></div>';
-  return '<article class="chat-order-card glass-order-card"><div class="order-kicker"><span>LOVE RECORD</span><span>✦ '+kind+'</span></div><div class="order-main"><div class="order-title">'+esc(headline)+'</div><div class="order-number">'+esc(title)+'</div><div class="order-meta">'+esc(detail)+'</div>'+amountMarkup+'<div class="order-footnote">'+(aiOrder?'角色安排的模拟订单 · 无需付款':'订单已同步至 '+(food?'Foodie':'Orange Market'))+'</div></div></article>';
+  const orderPayment=aiOrder?'TA 请客 · 无需付款':esc(total);
+  const orderLabel=aiOrder?'订单安排':'订单金额';
+  return '<article class="lr-order-card-compact chat-order-card glass-order-card"><div class="lr-order-card-head"><span>LOVE RECORD</span><span>✦ '+kind+'</span></div><div class="lr-order-card-main"><strong class="lr-order-card-title">'+esc(headline)+'</strong><div class="lr-order-card-items">'+esc(detail||title||'订单已创建')+'</div><div class="lr-order-card-footer"><span>'+orderLabel+'</span><b>'+orderPayment+'</b></div><small class="lr-order-card-note">订单号 · '+esc(title||'—')+'</small></div></article>';
  }
  if(role!=='assistant')return esc(raw);
  const token=/\[\[NARRATION\]\]([\s\S]*?)\[\[\/NARRATION\]\]/gi;
@@ -2480,7 +2481,9 @@ function renderChatMessageRows(m,p,meta,messageIndex){
    if(!narrationEnabled)return '';
    return `<div class="chat-message-row ai lr-narration-row" data-lr-message-index="${Number.isInteger(messageIndex)?messageIndex:-1}">${avatarHtml}<div class="lr-chat-narration-text">${esc(segment.text).replace(/\n/g,'<br>')}</div></div>`;
   }
-  return `<div class="chat-message-row ${role}" data-lr-message-index="${Number.isInteger(messageIndex)?messageIndex:-1}">${avatarHtml}<div class="chat-bubble ${role}">${renderChatMessageContent(segment.text,role==='user'?'user':'assistant')}</div></div>`;
+  const renderedContent=renderChatMessageContent(segment.text,role==='user'?'user':'assistant');
+  const orderBubble=renderedContent.includes('lr-order-card-compact');
+  return `<div class="chat-message-row ${role}" data-lr-message-index="${Number.isInteger(messageIndex)?messageIndex:-1}">${avatarHtml}<div class="chat-bubble ${role}${orderBubble?' lr-order-bubble-host':''}">${renderedContent}</div></div>`;
  }).join('');
 }
 async function hydrateSingleChatStickers(messages,contactId){
@@ -4074,7 +4077,7 @@ body.lr-user-app-open{overflow:hidden}
 <script src="./life-apps.js?v=8"></script>
 <script src="./lr-store-runtime.js?v=3"></script>
 <script src="./home-fixed-layout-v1.js?v=9"></script>
-<script src="./lr-group-chat-v1.js?v=42"></script>
+<script src="./lr-group-chat-v1.js?v=43"></script>
   <script src="./lr-call-system-v1.js?v=7"></script>
 <script src="./lr-sticker-center-v1.js?v=6"></script>
 <script src="./firebase-config.js?v=7"></script>
@@ -4210,5 +4213,31 @@ body.chat-conversation-open #lrGroupMessages{background:transparent!important;ba
 #systemAppbar #systemAppTitle{font-size:clamp(14px,var(--ui-font-size,16px),24px)!important;font-weight:500;letter-spacing:.04em;}
 #chatMessages .chat-message-row{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
 </style>
+
+<style id="lr-order-card-unified-compact-v1">
+/* Shared compact order card for private chats and group chats. */
+.lr-order-card-compact{box-sizing:border-box;display:block;width:min(256px,calc(100vw - 112px));max-width:100%;min-width:0;margin:0;padding:10px 11px 9px;overflow:hidden;border:1px solid rgba(255,255,255,.72);border-radius:17px;background:linear-gradient(135deg,rgba(218,198,229,.88),rgba(190,166,209,.82));box-shadow:0 7px 18px rgba(73,51,89,.10),inset 0 1px 0 rgba(255,255,255,.55);color:#594963;backdrop-filter:blur(18px) saturate(145%);-webkit-backdrop-filter:blur(18px) saturate(145%)}
+/* Group chat has a legacy ID-scoped card skin; mirror the shared surface at equal specificity so user CSS loaded later can still override it. */
+#lrGroupConversation .lr-order-card-compact{box-sizing:border-box;display:block;width:min(256px,calc(100vw - 112px));max-width:100%;min-width:0;margin:0;padding:10px 11px 9px;overflow:hidden;border:1px solid rgba(255,255,255,.72);border-radius:17px;background:linear-gradient(135deg,rgba(218,198,229,.88),rgba(190,166,209,.82));box-shadow:0 7px 18px rgba(73,51,89,.10),inset 0 1px 0 rgba(255,255,255,.55);color:#594963;backdrop-filter:blur(18px) saturate(145%);-webkit-backdrop-filter:blur(18px) saturate(145%)}
+/* The older private-chat landscape patch used !important and allowed cards to grow to 520px. */
+.lr-order-card-compact.chat-order-card.glass-order-card{width:min(256px,calc(100vw - 112px))!important;max-width:100%!important;min-width:0!important;margin:0!important;padding:10px 11px 9px!important;border:1px solid rgba(255,255,255,.72)!important;border-radius:17px!important;background:linear-gradient(135deg,rgba(218,198,229,.88),rgba(190,166,209,.82))!important;box-shadow:0 7px 18px rgba(73,51,89,.10),inset 0 1px 0 rgba(255,255,255,.55)!important;color:#594963!important}
+.lr-order-card-compact .lr-order-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 1px 7px;border-bottom:1px solid rgba(255,255,255,.52);color:rgba(255,255,255,.96);font-size:8px;line-height:1.2;letter-spacing:.12em;white-space:nowrap;text-shadow:0 1px 5px rgba(78,56,91,.14)}
+.lr-order-card-compact .lr-order-card-main{display:grid;gap:4px;min-width:0;margin:0;padding:8px 1px 0;background:transparent;border:0;border-radius:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+.lr-order-card-compact .lr-order-card-title{display:block;min-width:0;margin:0;color:#51405b;font-size:12px;line-height:1.4;font-weight:650;overflow-wrap:anywhere}
+.lr-order-card-compact.lr-group-order-card .lr-order-card-head span{display:inline;margin:0;padding:0;font-size:8px;line-height:1.2;letter-spacing:inherit;color:inherit;opacity:1}
+.lr-order-card-compact.lr-group-order-card .lr-order-card-footer span{display:inline;margin:0;padding:0;font-size:9px;line-height:1.35;letter-spacing:inherit;color:inherit;opacity:1}
+.lr-order-card-compact .lr-order-card-items{min-width:0;color:#76677f;font-size:10px;line-height:1.45;overflow-wrap:anywhere;word-break:break-word}
+.lr-order-card-compact .lr-order-card-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:3px;padding-top:6px;border-top:1px solid rgba(255,255,255,.48);color:#887992;font-size:9px;line-height:1.35}
+.lr-order-card-compact .lr-order-card-footer b{display:block;max-width:70%;margin:0;padding:0;color:#5d4869;font-size:10px;font-weight:650;text-align:right;white-space:normal;overflow-wrap:anywhere}
+.lr-order-card-compact .lr-order-card-note{display:block;margin-top:2px;color:#a08faa;font-size:8px;line-height:1.35;letter-spacing:.01em;overflow-wrap:anywhere;word-break:break-all}
+.lr-order-card-compact.lr-group-order-card .lr-order-card-note{margin:2px 0 0;font-size:8px;line-height:1.35;letter-spacing:.01em}
+/* Keep the card surface, but remove the extra full-size message bubble around it. */
+#chatMessages .chat-bubble.lr-order-bubble-host{display:block;width:fit-content;max-width:none!important;min-width:0!important;margin:0;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;color:inherit;overflow:visible!important}
+.lr-group-message-bubble.lr-order-bubble-host{display:block;width:fit-content;max-width:100%;min-width:0;margin:0;padding:0;border:0;background:transparent;box-shadow:none;border-radius:0;overflow:visible}
+.lr-group-message-content{min-width:0}
+@media(max-width:360px){.lr-order-card-compact{width:min(246px,calc(100vw - 112px));padding:9px 10px 8px}.lr-order-card-compact.chat-order-card.glass-order-card{width:min(246px,calc(100vw - 112px))!important;padding:9px 10px 8px!important}#lrGroupConversation .lr-order-card-compact{width:min(246px,calc(100vw - 112px));padding:9px 10px 8px}.lr-order-card-compact .lr-order-card-title{font-size:11px}}
+@media(prefers-reduced-transparency:reduce){.lr-order-card-compact,.lr-order-card-compact.chat-order-card.glass-order-card{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(205,185,218,.96)}}
+</style>
+
 </body>
 </html>

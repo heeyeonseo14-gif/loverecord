@@ -90,7 +90,14 @@ function groupMessageBody(m){
   return `<div class="lr-group-transfer-card ${canResolve?'is-actionable':''}" ${canResolve?`role="button" tabindex="0" data-lr-group-transfer="${esc(m.id)}"`:''}><small>LOVE RECORD · A LITTLE GIFT</small><strong>${esc(m.currency||'￥')}${esc(m.amount||'0.00')}</strong><span>${esc(m.note||'给你的小心意')}</span><span class="lr-group-transfer-state">${status|| (canResolve?'点击查看 · 接收或退还':'模拟转账卡')}</span></div>`;
  }
  if(m.kind==='location'){const place=String(m.place||m.text||'未填写地点');const url='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(place);return `<a class="lr-group-location-card" href="${esc(url)}" target="_blank" rel="noopener"><b>⌖　位置分享</b><span>${esc(place)}</span>${m.note?`<small>${esc(m.note)}</small>`:''}<small>点击打开地图搜索</small></a>`}
- if(m.kind==='order'){const items=Array.isArray(m.orderItems)?m.orderItems.map(x=>`${esc(x.name||'商品')} × ${Number(x.qty)||1}`).join('、'):esc(m.text||'订单已创建');const aiOrder=m.arrangedBy==='character',treatName=String(m.senderNameSnapshot||'TA');return `<div class="lr-group-order-card"><small>LOVE RECORD · ${m.orderKind==='food'?'FOOD ORDER':'SHOPPING ORDER'}</small><strong>${m.orderKind==='food'?'外卖订单':'购物订单'}</strong><span>${items||'订单已创建'}</span><b>${aiOrder?esc(treatName)+' 请客 · 无需付款':'￥'+(Number(m.orderTotal)||0).toFixed(2)}</b><small>${aiOrder?'模拟订单 · 送达进度会在这里更新　 ·　':''}订单号：${esc(m.orderNo||'—')}</small></div>`}
+ if(m.kind==='order'){
+  const items=Array.isArray(m.orderItems)?m.orderItems.map(x=>`${esc(x.name||'商品')} × ${Number(x.qty)||1}`).join('、'):esc(m.text||'订单已创建');
+  const aiOrder=m.arrangedBy==='character',treatName=String(m.senderNameSnapshot||'TA');
+  const kind=m.orderKind==='food'?'外卖订单':'购物订单';
+  const headline=aiOrder?`${esc(treatName)}为你安排了${kind.replace('订单','')}`:`${kind}已创建`;
+  const payment=aiOrder?'TA 请客 · 无需付款':'￥'+(Number(m.orderTotal)||0).toFixed(2);
+  return `<article class="lr-order-card-compact lr-group-order-card"><div class="lr-order-card-head"><span>LOVE RECORD</span><span>✦ ${kind}</span></div><div class="lr-order-card-main"><strong class="lr-order-card-title">${headline}</strong><div class="lr-order-card-items">${items||'订单已创建'}</div><div class="lr-order-card-footer"><span>${aiOrder?'订单安排':'订单金额'}</span><b>${payment}</b></div><small class="lr-order-card-note">订单号 · ${esc(m.orderNo||'—')}</small></div></article>`;
+ }
  return safeMessageText(m.text||'');
 }
 function groupMessageQuoteMarkup(m){
@@ -102,7 +109,8 @@ function groupMessageMarkup(m,group){
  if(m.kind==='call-summary'){const c=m.callSummary||{},seconds=Math.max(0,Math.floor((Number(c.durationMs)||0)/1000)),duration=[Math.floor(seconds/3600),Math.floor(seconds%3600/60),seconds%60].map(n=>String(n).padStart(2,'0')).join(':'),markup=window.LRCallSystem?.formatSummary?.(c)||`<div class="lr-call-summary-row"><article class="lr-call-summary-card"><span class="lr-call-summary-icon">${c.mode==='video'?'▣':'☎'}</span><span class="lr-call-summary-copy"><strong>${c.status==='missed'?'未接来电':c.status==='declined'?'已拒绝':'已结束通话'}</strong><small>${c.mode==='video'?'视频通话':'语音通话'} · ${duration}</small></span></article></div>`;return `<div class="lr-group-call-summary" data-group-message-id="${esc(m.id)}" data-created-at="${Number(m.createdAt)||0}">${markup}</div>`;}
  if(m.senderType==='system')return `<div class="lr-group-system-message ${selected?'is-selected':''}" data-group-message-id="${esc(m.id)}" data-created-at="${Number(m.createdAt)||0}"><span>${esc(m.text||'')}</span></div>`;
  const isUser=m.senderType==='user';const name=isUser?groupUserNickname(group):(m.senderNameSnapshot||getName(m.senderId));
- return `<article class="lr-group-message-row ${isUser?'is-user':'is-character'} ${selected?'is-selected':''}" data-group-message-id="${esc(m.id)}" data-created-at="${Number(m.createdAt)||0}"><div class="lr-group-message-avatar">${messageAvatar(m,group)}</div><div class="lr-group-message-content"><div class="lr-group-message-name">${esc(name)} <time>${esc(timeLabel(m.createdAt))}</time></div>${groupMessageQuoteMarkup(m)}<div class="lr-group-message-bubble ${m.kind==='transfer'?'lr-transfer-bubble':''} ${m.kind==='image'?'has-image':''} ${m.kind==='sticker'?'has-sticker':''}">${groupMessageBody(m)}</div></div></article>`;
+ const isOrder=m.kind==='order';
+ return `<article class="lr-group-message-row ${isUser?'is-user':'is-character'} ${selected?'is-selected':''}" data-group-message-id="${esc(m.id)}" data-created-at="${Number(m.createdAt)||0}"><div class="lr-group-message-avatar">${messageAvatar(m,group)}</div><div class="lr-group-message-content"><div class="lr-group-message-name">${esc(name)} <time>${esc(timeLabel(m.createdAt))}</time></div>${groupMessageQuoteMarkup(m)}<div class="lr-group-message-bubble ${isOrder?'lr-order-bubble-host':''} ${m.kind==='transfer'?'lr-transfer-bubble':''} ${m.kind==='image'?'has-image':''} ${m.kind==='sticker'?'has-sticker':''}">${groupMessageBody(m)}</div></div></article>`;
 }
 async function hydrateGroupAttachments(root=$('lrGroupMessages')){
  const bridge=window.LRChatInteractionV11;if(!root)return;
