@@ -33,8 +33,8 @@
  ];
  const catalog={food:[...foodItems],shop:[...shopItems]};
  const categories={food:['全部','主食','轻食','小食','饮品','甜点'],shop:['全部','日用','文具','家居','护理','礼物','数码','食品']};
- let db=readDB(),mode='food',view='catalog',category='全部',query='',context={},placedBy='user',cart={food:{},shop:{}},modal=null,customFormOpen=false,progressTimer=null;
- function readDB(){try{const x=JSON.parse(localStorage.getItem(KEY)||'{}');const orders=Array.isArray(x.orders)?x.orders:[];let migrated=false;for(const order of orders){if(normalizeLegacyOrderNumber(order))migrated=true}const result={address:String(x.address||''),recipient:String(x.recipient||''),phone:String(x.phone||''),orders,customProducts:Array.isArray(x.customProducts)?x.customProducts:[]};if(migrated){try{localStorage.setItem(KEY,JSON.stringify(result))}catch(_){}}return result}catch(e){return {address:'',recipient:'',phone:'',orders:[],customProducts:[]}}}
+ let db=readDB(),mode='food',view='catalog',category='全部',query='',context={},placedBy='user',cart={food:{},shop:{}},modal=null,customFormOpen=false,progressTimer=null,refreshBusy=false;
+ function readDB(){try{const x=JSON.parse(localStorage.getItem(KEY)||'{}');const orders=Array.isArray(x.orders)?x.orders:[];let migrated=false;for(const order of orders){if(normalizeLegacyOrderNumber(order))migrated=true}const generated=x.generatedCatalog&&typeof x.generatedCatalog==='object'?x.generatedCatalog:{};const result={address:String(x.address||''),recipient:String(x.recipient||''),phone:String(x.phone||''),orders,customProducts:Array.isArray(x.customProducts)?x.customProducts:[],generatedCatalog:{food:Array.isArray(generated.food)?generated.food:[],shop:Array.isArray(generated.shop)?generated.shop:[]}};if(migrated){try{localStorage.setItem(KEY,JSON.stringify(result))}catch(_){}}return result}catch(e){return {address:'',recipient:'',phone:'',orders:[],customProducts:[],generatedCatalog:{food:[],shop:[]}}}}
  function syncCustomCatalog(){catalog.food=[...foodItems,...db.customProducts.filter(x=>x.kind==='food')];catalog.shop=[...shopItems,...db.customProducts.filter(x=>x.kind==='shop')]}
  syncCustomCatalog();
  function saveDB(){try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch(e){toast('生活集市储存空间不足，请清理浏览器空间');return false}}
@@ -103,13 +103,13 @@
  function cartTotal(kind=mode){return cartRows(kind).reduce((s,x)=>s+x.price*x.qty,0)}
  function cartCount(kind=mode){return cartRows(kind).reduce((s,x)=>s+x.qty,0)}
  function addQty(pid,delta){const old=Number(cart[mode][pid]||0),next=Math.max(0,Math.min(99,old+delta));if(next)cart[mode][pid]=next;else delete cart[mode][pid];render()}
- function ensureModal(){if(modal)return modal;modal=document.createElement('div');modal.id='lrLifeMarketOverlay';modal.className='lr-life-overlay';modal.hidden=true;modal.innerHTML=`<section class="lr-life-sheet" role="dialog" aria-modal="true" aria-label="生活集市"><div class="lr-life-grip"></div><header class="lr-life-head"><div><small>LOVE RECORD · LIFE MARKET</small><h2>生活集市</h2><p>简单点单，也可以逛逛日常好物。</p></div><button type="button" class="lr-life-close" data-life-close aria-label="关闭">×</button></header><nav class="lr-life-tabs"><button type="button" data-life-tab="food">点外卖</button><button type="button" data-life-tab="shop">购物</button><button type="button" data-life-tab="orders">我的订单</button></nav><div class="lr-life-content" id="lrLifeContent"></div><footer class="lr-life-footnote">模拟生活订单 · 不接入真实商家、支付或配送服务</footer></section>`;document.body.appendChild(modal);modal.addEventListener('click',onClick);modal.addEventListener('input',onInput);modal.addEventListener('keydown',e=>{if(e.key==='Escape')close()});return modal}
+ function ensureModal(){if(modal)return modal;modal=document.createElement('div');modal.id='lrLifeMarketOverlay';modal.className='lr-life-overlay';modal.hidden=true;modal.innerHTML=`<section class="lr-life-sheet" role="dialog" aria-modal="true" aria-label="生活集市"><div class="lr-life-grip"></div><header class="lr-life-head"><div><small>LOVE RECORD · LIFE MARKET</small><h2>生活集市</h2><p>简单点单，也可以逛逛日常好物。</p></div><div class="lr-life-head-actions"><button type="button" class="lr-life-refresh" data-life-refresh aria-label="调用 AI 刷新商品" title="调用当前 API 刷新商品">${iconSvg('refresh')}</button><button type="button" class="lr-life-close" data-life-close aria-label="关闭">×</button></div></header><nav class="lr-life-tabs"><button type="button" data-life-tab="food">点外卖</button><button type="button" data-life-tab="shop">购物</button><button type="button" data-life-tab="orders">我的订单</button></nav><div class="lr-life-content" id="lrLifeContent"></div><footer class="lr-life-footnote">模拟生活订单 · 不接入真实商家、支付或配送服务</footer></section>`;document.body.appendChild(modal);modal.addEventListener('click',onClick);modal.addEventListener('input',onInput);modal.addEventListener('keydown',e=>{if(e.key==='Escape')close()});return modal}
  function installStyle(){if(document.getElementById('lrLifeMarketStyle'))return;const st=document.createElement('style');st.id='lrLifeMarketStyle';st.textContent=`
  body.lr-life-open{overflow:hidden}.lr-life-overlay{position:fixed;inset:0;z-index:12020;background:rgba(39,28,48,.24);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);display:flex;align-items:flex-end;justify-content:center;padding:0;opacity:0;transition:opacity .22s ease}
  .lr-life-overlay[hidden]{display:none}.lr-life-overlay.is-open{opacity:1}
  .lr-life-sheet{width:min(100%,620px);max-height:min(88dvh,850px);height:auto;min-height:54dvh;display:flex;flex-direction:column;overflow:hidden;border-radius:28px 28px 0 0;background:linear-gradient(155deg,#fff 0%,#fcf8ff 65%,#f6effb 100%);border:1px solid rgba(255,255,255,.9);box-shadow:0 -16px 60px rgba(61,39,79,.16);transform:translateY(26px);transition:transform .32s cubic-bezier(.2,.8,.2,1);color:#55485f}
  .lr-life-overlay.is-open .lr-life-sheet{transform:translateY(0)}.lr-life-grip{width:42px;height:4px;border-radius:99px;background:#d9cddd;margin:10px auto 4px;flex:none}
- .lr-life-head{display:flex;justify-content:space-between;align-items:center;padding:14px 22px 12px;gap:12px;flex:none}.lr-life-head small{font-size:9px;letter-spacing:2.4px;color:#a18cab}.lr-life-head h2{font-family:Georgia,'Noto Serif SC',serif;font-size:24px;margin:6px 0 3px;letter-spacing:1px}.lr-life-head p{font-size:12px;color:#9b8ea3;margin:0}.lr-life-close{flex:none;width:38px;height:38px;border:0;border-radius:50%;background:#f2ebf6;color:#85738f;font-size:23px}
+ .lr-life-head{display:flex;justify-content:space-between;align-items:center;padding:14px 22px 12px;gap:12px;flex:none}.lr-life-head small{font-size:9px;letter-spacing:2.4px;color:#a18cab}.lr-life-head h2{font-family:Georgia,'Noto Serif SC',serif;font-size:24px;margin:6px 0 3px;letter-spacing:1px}.lr-life-head p{font-size:12px;color:#9b8ea3;margin:0}.lr-life-head-actions{display:flex;align-items:center;gap:8px;flex:none}.lr-life-close,.lr-life-refresh{flex:none;width:38px;height:38px;border:0;border-radius:50%;background:#f2ebf6;color:#85738f;display:grid;place-items:center}.lr-life-close{font-size:23px}.lr-life-refresh{cursor:pointer;transition:background .18s ease,transform .18s ease,opacity .18s ease}.lr-life-refresh:hover{background:#eadff1;transform:translateY(-1px)}.lr-life-refresh svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.lr-life-refresh:disabled{opacity:.58;cursor:wait}.lr-life-refresh.is-loading svg{animation:lr-life-refresh-spin .85s linear infinite}@keyframes lr-life-refresh-spin{to{transform:rotate(360deg)}}.lr-life-refresh[hidden]{display:none!important}
  .lr-life-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:0 18px 12px;padding:4px;background:#f2edf5;border-radius:15px;flex:none}.lr-life-tabs button{border:0;background:transparent;color:#8c7e95;border-radius:12px;padding:10px 5px;font:inherit;font-size:13px}.lr-life-tabs button.active{background:#fff;color:#715a84;box-shadow:0 3px 12px rgba(94,72,112,.08);font-weight:600}
  .lr-life-content{padding:0 18px 12px;overflow:auto;overscroll-behavior:contain;min-height:120px;flex:1}.lr-life-banner{padding:13px 15px;border-radius:17px;background:linear-gradient(120deg,#eee4f5,#f8eaf0);margin-bottom:13px}.lr-life-banner b{font-size:14px}.lr-life-banner p{font-size:11px;color:#8b7b94;line-height:1.65;margin:5px 0 0}.lr-life-search{width:100%;padding:12px 14px;border:1px solid #eee5f0;border-radius:13px;background:#fff;color:#55485f;font:inherit;font-size:13px;outline:none;margin-bottom:11px}.lr-life-cats{display:flex;gap:7px;overflow:auto;padding:0 0 11px;scrollbar-width:none}.lr-life-cats button{flex:none;border:1px solid #e9e0ed;border-radius:99px;background:#fff;color:#8e8096;padding:7px 13px;font:inherit;font-size:11px}.lr-life-cats button.active{background:#e9def1;color:#725987;border-color:#e4d7ec}
  .lr-life-products{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.lr-life-product[hidden]{display:none!important}.lr-life-product{padding:12px;border:1px solid #eee6f0;border-radius:17px;background:rgba(255,255,255,.92);min-width:0;display:flex;flex-direction:column;gap:7px}.lr-life-product-top{height:72px;border-radius:13px;background:linear-gradient(140deg,#f0e7f5,#fbf0f2);display:grid;place-items:center;color:#a58bb5}.lr-life-product-top svg{width:31px;height:31px;stroke:currentColor;fill:none;stroke-width:1.5}.lr-life-product h3{font-family:inherit;font-size:13px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lr-life-product p{font-size:10px;color:#9a8da1;margin:0;line-height:1.5;min-height:28px}.lr-life-product-bottom{display:flex;align-items:center;justify-content:space-between;gap:5px;margin-top:auto}.lr-life-price{font-size:13px;font-weight:700;color:#816a93}.lr-life-add{border:0;border-radius:99px;background:#947bad;color:white;padding:7px 12px;font:inherit;font-size:11px;white-space:nowrap}.lr-life-stepper{display:flex;align-items:center;gap:7px}.lr-life-stepper button{width:25px;height:25px;border:1px solid #e4d9e9;border-radius:50%;background:#fff;color:#806991;font-size:16px;line-height:1}.lr-life-stepper span{font-size:12px;min-width:12px;text-align:center}
@@ -120,8 +120,8 @@
  @media(max-width:360px){.lr-life-sheet{max-height:91dvh}.lr-life-head{padding-left:16px;padding-right:16px}.lr-life-content{padding-left:13px;padding-right:13px}.lr-life-products{gap:8px}.lr-life-product{padding:9px}.lr-life-product-top{height:62px}}
  @media(prefers-reduced-motion:reduce){.lr-life-overlay,.lr-life-sheet{transition:none}}
  `;document.head.appendChild(st)}
- function iconSvg(kind){const paths={food:'<path d="M4 8h16M6 8l1 12h10l1-12M9 8V5a3 3 0 0 1 6 0v3"/><path d="M9 12h6"/>',shop:'<path d="M4 9h16l-1 11H5L4 9Z"/><path d="M8 9V6a4 4 0 0 1 8 0v3"/>',bag:'<path d="M5 8h14l-1 12H6L5 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>'};return '<svg viewBox="0 0 24 24" aria-hidden="true">'+(paths[kind]||paths.bag)+'</svg>'}
- function render(){if(!modal)return;modal.querySelectorAll('[data-life-tab]').forEach(b=>b.classList.toggle('active',b.dataset.lifeTab===viewTab()));const content=modal.querySelector('#lrLifeContent');if(!content)return;if(view==='checkout'){content.innerHTML=renderCheckout();return}if(view==='orders'){content.innerHTML=renderOrders();return}content.innerHTML=renderCatalog()}
+ function iconSvg(kind){const paths={food:'<path d="M4 8h16M6 8l1 12h10l1-12M9 8V5a3 3 0 0 1 6 0v3"/><path d="M9 12h6"/>',shop:'<path d="M4 9h16l-1 11H5L4 9Z"/><path d="M8 9V6a4 4 0 0 1 8 0v3"/>',bag:'<path d="M5 8h14l-1 12H6L5 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',refresh:'<path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.8-2L20 12M4 12l2.6 5a7 7 0 0 0 11.8-2"/>'};return '<svg viewBox="0 0 24 24" aria-hidden="true">'+(paths[kind]||paths.bag)+'</svg>'}
+ function render(){if(!modal)return;modal.querySelectorAll('[data-life-tab]').forEach(b=>b.classList.toggle('active',b.dataset.lifeTab===viewTab()));const refreshButton=modal.querySelector('[data-life-refresh]');if(refreshButton)refreshButton.hidden=view!=='catalog';const content=modal.querySelector('#lrLifeContent');if(!content)return;if(view==='checkout'){content.innerHTML=renderCheckout();return}if(view==='orders'){content.innerHTML=renderOrders();return}content.innerHTML=renderCatalog()}
  function viewTab(){return view==='orders'?'orders':mode}
  function renderCatalog(){
   const products=currentItems().filter(p=>(category==='全部'||p.category===category)&&(!query||(p.name+' '+p.desc+' '+p.category).toLowerCase().includes(query.toLowerCase())));
@@ -180,6 +180,7 @@
  function onClick(e){
   if(e.target===modal){close();return}const t=e.target.closest('button');if(!t)return;
   if(t.hasAttribute('data-life-close')){close();return}
+  if(t.hasAttribute('data-life-refresh')){refreshCatalog();return}
   if(t.dataset.lifeTab){if(t.dataset.lifeTab==='orders'){view='orders'}else{mode=t.dataset.lifeTab;view='catalog';category='全部';query='';customFormOpen=false}render();return}
   if(t.dataset.lifeCategory){category=t.dataset.lifeCategory;render();return}
   if(t.hasAttribute('data-life-custom-toggle')){customFormOpen=!customFormOpen;render();return}
@@ -197,6 +198,96 @@
   if(!saveDB()){db.customProducts.pop();return}syncCustomCatalog();customFormOpen=false;query='';category='全部';render();toast('自定义商品已添加 ♡');
  }
 
+ function getMarketApiConfig(){
+  try{const live=window.__LOVE_RECORD_GET_API_CONFIG?.();if(live&&live.apiBase&&live.apiKey&&live.apiModel)return {apiBase:String(live.apiBase).trim().replace(/\/+$/,''),apiKey:String(live.apiKey).trim(),apiModel:String(live.apiModel).trim()}}catch(e){console.warn('[LOVE RECORD] live API config bridge unavailable',e)}
+  try{const saved=JSON.parse(localStorage.getItem('love-record-api-settings-v1')||'{}');if(saved.apiBase&&saved.apiKey&&saved.apiModel)return {apiBase:String(saved.apiBase).trim().replace(/\/+$/,''),apiKey:String(saved.apiKey).trim(),apiModel:String(saved.apiModel).trim()}}catch(e){}
+  return null;
+ }
+ function extractMarketAIText(payload){
+  const content=payload?.choices?.[0]?.message?.content;
+  if(typeof content==='string')return content.trim();
+  if(Array.isArray(content))return content.map(x=>typeof x==='string'?x:(x?.text||'')).join('').trim();
+  if(typeof payload?.choices?.[0]?.text==='string')return payload.choices[0].text.trim();
+  return '';
+ }
+ function parseMarketProductPayload(raw){
+  const cleaned=String(raw||'').replace(/```\s*(?:json)?/gi,'').replace(/```/g,'').trim();
+  let parsed;
+  try{parsed=JSON.parse(cleaned)}catch(e){
+   const start=cleaned.indexOf('['),end=cleaned.lastIndexOf(']');
+   if(start<0||end<=start)throw new Error('AI 返回内容不是商品 JSON');
+   try{parsed=JSON.parse(cleaned.slice(start,end+1))}catch(_){throw new Error('AI 商品列表格式无法解析')}
+  }
+  const list=Array.isArray(parsed)?parsed:(Array.isArray(parsed?.products)?parsed.products:(Array.isArray(parsed?.items)?parsed.items:[]));
+  if(!list.length)throw new Error('AI 没有返回可用商品');
+  return list;
+ }
+ function normalizeMarketProducts(source,kind){
+  const allowed=categories[kind].filter(x=>x!=='全部');
+  const seen=new Set();
+  const result=[];
+  (Array.isArray(source)?source:[]).slice(0,12).forEach((item,index)=>{
+   if(!item||typeof item!=='object')return;
+   const name=String(item.name??item.title??item.productName??'').trim().replace(/[\r\n\t]/g,' ').slice(0,36);
+   const price=Number(item.price??item.amount);
+   if(!name||!Number.isFinite(price)||price<=0||price>999999)return;
+   const key=name.toLocaleLowerCase();if(seen.has(key))return;seen.add(key);
+   const suggestedCategory=String(item.category||'').trim();
+   const itemCategory=allowed.includes(suggestedCategory)?suggestedCategory:allowed[index%allowed.length];
+   const description=String(item.desc??item.description??'').trim().replace(/[\r\n\t]/g,' ').slice(0,90)||'为日常准备的一件小物';
+   const aliases=Array.isArray(item.aliases)?item.aliases.map(x=>String(x).trim().slice(0,24)).filter(Boolean).slice(0,6):[name];
+   result.push({id:'ai-'+kind+'-'+Date.now().toString(36)+'-'+index+'-'+Math.random().toString(36).slice(2,6),name,category:itemCategory,price:Number(price.toFixed(2)),desc:description,aliases:aliases.length?aliases:[name],aiGenerated:true,generatedAt:Date.now()});
+  });
+  if(result.length<4)throw new Error('AI 返回的有效商品不足 4 件，请再刷新一次');
+  return result;
+ }
+ async function refreshCatalog(){
+  if(refreshBusy)return;
+  if(view!=='catalog')return;
+  const config=getMarketApiConfig();
+  if(!config){toast('请先在 Settings → AI / API 配置并连接模型，再刷新商品');return}
+  const targetKind=mode;
+  const button=modal?.querySelector('[data-life-refresh]');
+  refreshBusy=true;
+  if(button){button.disabled=true;button.classList.add('is-loading');button.setAttribute('aria-busy','true');button.title='正在调用 API 刷新商品…'}
+  try{
+   const kindLabel=targetKind==='food'?'餐食与饮品':'日常购物商品';
+   const allowed=categories[targetKind].filter(x=>x!=='全部');
+   const currentNames=(catalog[targetKind]||[]).filter(x=>!x.custom).map(x=>x.name).slice(0,18);
+   const prompt=`请为 LOVE RECORD 的生活集市生成一批新的「${kindLabel}」模拟商品。\n商品分类只能从以下列表中选择：${allowed.join('、')}。\n请生成 8 件彼此不同、适合日常生活的商品，尽量避开这些现有名称：${currentNames.join('、')||'无'}。\n价格单位为人民币，价格要合理且大于 0；介绍要简短自然，不要出现真实商家、真实库存、真实配送承诺或真实购买链接。这是聊天应用内的虚拟生活场景目录，不是真实电商商品。\n每项必须包含：name（商品名称）、category（以上分类之一）、price（数字）、desc（不超过 45 个汉字的介绍）、aliases（数组，包含 1–4 个常见叫法）。\n只返回合法 JSON 数组，不要 Markdown、代码围栏或额外说明。`;
+   const controller=new AbortController();
+   const timeout=window.setTimeout(()=>controller.abort(),35000);
+   let response;
+   try{
+    response=await fetch(config.apiBase+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+config.apiKey,'Accept':'application/json'},body:JSON.stringify({model:config.apiModel,messages:[{role:'system',content:'你是 LOVE RECORD 生活集市的商品目录生成器。只输出准确、完整、可解析的 JSON 数组，不要编造商家和真实购买服务。'},{role:'user',content:prompt}],temperature:0.9,max_tokens:1800,stream:false}),signal:controller.signal});
+   }finally{window.clearTimeout(timeout)}
+   if(!response.ok)throw new Error('API 请求失败（HTTP '+response.status+'）');
+   let payload;try{payload=await response.json()}catch(e){throw new Error('API 返回内容不是有效 JSON')}
+   const raw=extractMarketAIText(payload);if(!raw)throw new Error('API 没有返回商品内容');
+   const generated=normalizeMarketProducts(parseMarketProductPayload(raw),targetKind);
+   const previous=catalog[targetKind]||[];
+   const selected=previous.filter(p=>Number(cart[targetKind]?.[p.id]||0)>0&&!p.custom);
+   const custom=db.customProducts.filter(p=>p.kind===targetKind);
+   const previousGenerated=db.generatedCatalog[targetKind];
+   db.generatedCatalog[targetKind]=generated;
+   catalog[targetKind]=[...generated,...selected,...custom];
+   if(!saveDB()){
+    if(previousGenerated)db.generatedCatalog[targetKind]=previousGenerated;else delete db.generatedCatalog[targetKind];
+    catalog[targetKind]=previous;
+    throw new Error('新商品未能保存到本机，请检查浏览器储存空间');
+   }
+   if(mode===targetKind){category='全部';query='';if(modal&&!modal.hidden&&view==='catalog')render()}
+   toast('商品已更新，换了一批新的 '+(targetKind==='food'?'餐食':'好物')+' ♡');
+  }catch(error){
+   const message=error?.name==='AbortError'?'API 请求超时，请检查网络或稍后重试':(error?.message||'未知错误');
+   console.error('[LOVE RECORD] Life Market AI refresh failed:',error);
+   toast('商品刷新失败：'+message);
+  }finally{
+   refreshBusy=false;
+   const activeButton=modal?.querySelector('[data-life-refresh]');
+   if(activeButton){activeButton.disabled=false;activeButton.classList.remove('is-loading');activeButton.removeAttribute('aria-busy');activeButton.title='调用当前 API 刷新商品'}
+  }
+ }
  function liveChatContext(){
   const next={...context};
   try{const group=sessionStorage.getItem('lr-life-active-group'),contact=sessionStorage.getItem('lr-life-active-contact');if(group){next.groupId=String(group);delete next.contactId;delete next.contactName}else if(contact){next.contactId=String(contact);delete next.groupId;delete next.groupName}}catch(e){}
@@ -262,6 +353,6 @@
  window.addEventListener('pageshow',advanceOrderStatuses);
  // Backfill missing chat order cards from local orders created by the earlier build.
  window.setTimeout(()=>{for(const order of db.orders){if(!order.contactId&&!order.groupId)continue;const detail={orderId:order.id,orderKind:order.kind,placedBy:order.placedBy||'user',orderNo:order.orderNo,items:order.items||[],total:order.total,contactId:order.contactId||'',groupId:order.groupId||'',chatContextType:order.chatContextType||(order.groupId?'group':order.contactId?'single':'none'),senderName:order.senderName||'',recipient:order.recipient||'',address:order.address||''};window.dispatchEvent(new CustomEvent('lr-life-order-created',{detail}))}},900);
- window.LoveRecordLifeApps={...(window.LoveRecordLifeApps||{}),__lrLifeMarketReady:true,open,close,createAIOrder,createAITestOrder,createAIOrderForContext,isOrderIntent,inferOrderKind,findProductsInText,detectAcceptedOffer,getCatalogPrompt,unlistedProductRequest,formatLocalDateTime,localOrderDigits,normalizeLegacyOrderNumber,getCatalog:(kind)=>((catalog[kind==='shop'?'shop':'food']||[]).map(p=>({...p}))),getCatalogNames,chooseCatalogProduct,chinaTimeZone:CHINA_TIME_ZONE,getOrders:()=>db.orders.slice(),getCart:()=>({food:{...cart.food},shop:{...cart.shop}}),getCustomProducts:()=>db.customProducts.slice()};
+ window.LoveRecordLifeApps={...(window.LoveRecordLifeApps||{}),__lrLifeMarketReady:true,open,close,refreshCatalog,createAIOrder,createAITestOrder,createAIOrderForContext,isOrderIntent,inferOrderKind,findProductsInText,detectAcceptedOffer,getCatalogPrompt,unlistedProductRequest,formatLocalDateTime,localOrderDigits,normalizeLegacyOrderNumber,getCatalog:(kind)=>((catalog[kind==='shop'?'shop':'food']||[]).map(p=>({...p}))),getCatalogNames,chooseCatalogProduct,chinaTimeZone:CHINA_TIME_ZONE,getOrders:()=>db.orders.slice(),getCart:()=>({food:{...cart.food},shop:{...cart.shop}}),getCustomProducts:()=>db.customProducts.slice()};
  installStyle();
 })();
