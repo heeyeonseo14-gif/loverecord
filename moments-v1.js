@@ -5,7 +5,7 @@ if(window.__lrMomentsV1)return;window.__lrMomentsV1=true;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const STORE_KEY='lr-moments-settings-v1', DB_NAME='lr-moments-db-v1', POSTS='posts', META='meta';
-let dbp=null, posts=[], tab='feed', feedFilter='following', busy=false, intervalId=null, toastTimerId=null, pickedImage='', pickedCover='', pendingRef='', settingsSnapshot=null;
+let dbp=null, posts=[], tab='feed', feedFilter='following', busy=false, intervalId=null, toastTimerId=null, pickedImage='', pickedCover='', pendingRef='', settingsSnapshot=null, viewerImageSrc='', viewerPostId='';
 let profile={name:'用户',bio:'记录喜欢的事。',cover:'',avatar:'',imageApiBase:'',imageApiKey:'',imageModel:'',auto:false,autoHours:1,autoIntervalMinutes:60,autoNextAt:0,autoLastAt:0,autoPendingAt:0};
 const now=()=>Date.now();
 function momentsTimeZone(){try{return Intl.DateTimeFormat().resolvedOptions().timeZone||'设备本地时区'}catch(_){return '设备本地时区'}}
@@ -33,7 +33,7 @@ function postCard(p){
  const mine=p.authorType==='user';
  const postAvatar=getPostAvatar(p);
  const avatarMarkup=postAvatar?`<img class="lrm-avatar-img" src="${esc(postAvatar)}" alt="" data-avatar-fallback="${esc(p.author||'友')}">`:avatar(p.author);
- const img=p.image?`<img class="lrm-post-image" src="${esc(p.image)}" alt="动态图片" loading="lazy">`:'';
+ const img=p.image?`<img class="lrm-post-image" src="${esc(p.image)}" alt="查看朋友圈原图" loading="lazy" role="button" tabindex="0" data-act="view-image" data-id="${esc(p.id)}" aria-label="点开查看并保存图片">`:'';
  const allComments=Array.isArray(p.comments)?p.comments:[];
  const visibleLikeCount=Math.max(0,Number(p.likes)||0)+(Array.isArray(p.aiLikes)?p.aiLikes.length:0);
  const comments=allComments.slice(-8).map((c,visibleIndex)=>{const index=allComments.length-Math.min(8,allComments.length)+visibleIndex;const label=c.replyTo?`${c.author} 回复 ${c.replyTo}：`:`${c.author}：`;return `<p><b>${esc(label)}</b>${esc(c.text)} <button class="lrm-reply-comment" type="button" data-act="reply-comment" data-id="${esc(p.id)}" data-comment-index="${index}">回复</button></p>`}).join('');
@@ -425,10 +425,67 @@ function syncAuto(){
 
 async function loadImageModels(){const base=String($('lrmImageBase')?.value||profile.imageApiBase||'').trim().replace(/\/+$/,'');const key=String($('lrmImageKey')?.value||profile.imageApiKey||'').trim();const status=$('lrmApiStatus');if(!base||!key){if(status)status.textContent='请先填写生图 API 地址和密钥。';return}if(status)status.textContent='正在读取模型列表…';try{const r=await fetch(base+'/models',{headers:{'Authorization':'Bearer '+key,'Accept':'application/json'}});const raw=await r.text();if(!r.ok)throw Error('HTTP '+r.status+' '+raw.slice(0,180));const j=JSON.parse(raw);const models=(j.data||j.models||[]).map(x=>typeof x==='string'?x:x.id||x.name).filter(Boolean);const select=$('lrmImageModel');if(!select)return;select.innerHTML='';if(!models.length)throw Error('接口未返回可选模型');models.forEach(m=>{const o=document.createElement('option');o.value=m;o.textContent=m;select.appendChild(o)});if(profile.imageModel&&models.includes(profile.imageModel))select.value=profile.imageModel;else select.value=models[0];if(status)status.textContent='读取到 '+models.length+' 个模型，请选择后保存。'}catch(e){if(status)status.textContent='读取失败：'+e.message+'。也可以确认该中转站是否支持 /models。'}}
 async function testImageAPI(){const status=$('lrmApiStatus');const base=String($('lrmImageBase')?.value??profile.imageApiBase??'').trim().replace(/\/+$/,'');const key=String($('lrmImageKey')?.value??profile.imageApiKey??'').trim();const model=String($('lrmImageModel')?.value??profile.imageModel??'').trim();if(!base||!key){const msg='请先填写生图 API 反代地址和 API 密钥，然后点击保存或直接测试。';if(status)status.textContent=msg;toast(msg);return}profile.imageApiBase=base;profile.imageApiKey=key;profile.imageModel=model;if(!(await persistProfile()))return;if(status)status.textContent='正在测试生图 API…';toast('正在测试生图 API，请稍候');try{await generateImage('简洁的马卡龙色渐变背景测试图，不含文字与人物',null);if(status)status.textContent='连接成功，已收到图片返回。';toast('生图 API 测试成功')}catch(e){if(status)status.textContent='测试失败：'+(e?.message||String(e));toast('生图 API 测试失败：'+(e?.message||String(e)))}}
-function clickAction(e){const b=e.target.closest('[data-act],[data-tab],[data-filter]');if(!b)return;if(b.dataset.tab){const next=b.dataset.tab;if(next==='chat'){close();return}tab=next;render();return}if(b.dataset.filter){feedFilter=b.dataset.filter;render();return}const act=b.dataset.act,id=b.dataset.id;if(act==='back'){if(tab==='compose'){tab='feed';render()}else close()}else if(act==='compose-open'){openComposer(b.dataset.private==='true')}else if(act==='cancel-compose'){tab='feed';pickedImage='';render()}else if(act==='publish-compose'){publishUser().catch(e=>toast('发布失败：'+e.message))}else if(act==='publish-quick'){publishQuick().catch(e=>toast('发布失败：'+e.message))}else if(act==='generate-ai'){if(busy){toast('正在生成中，请稍候');return}const oldText=b.textContent;b.disabled=true;b.textContent='正在生成…';toast('正在生成 AI 朋友圈，请稍候');generateAI().finally(()=>{if(b.isConnected){b.disabled=false;b.textContent=oldText}})}else if(act==='cancel-settings'){if(settingsSnapshot)profile=JSON.parse(JSON.stringify(settingsSnapshot));pickedCover='';pendingRef='';settingsSnapshot=null;render();toast('已取消修改')}else if(act==='generate-image'){(async()=>{const status=$('lrmComposeStatus');if(status)status.textContent='正在读取自设资料并生成配图…';try{const selfId=String($('lrmComposeSelfPersona')?.value||'');try{localStorage.setItem('lrm-moment-self-persona-v1',selfId)}catch{}const assetId=selfId?'self:'+selfId:null;pickedImage=await generateImage('',assetId);const prev=$('lrmComposePreview');if(prev)prev.innerHTML=`<img src="${pickedImage}" alt="预览">`;if(status)status.textContent='配图已生成，可以发布动态。'}catch(err){if(status)status.textContent='生成失败：'+err.message}})()}else if(act==='save-settings'){saveSettings()}else if(act==='test-image-api'){testImageAPI()}else if(act==='load-image-models'){loadImageModels()}else if(act==='delete'){if(confirm('删除这条动态？'))delPost(id).then(async()=>{posts=await getAll();render()})}else if(act==='like'){const p=posts.find(x=>x.id===id);if(p){p.liked=!p.liked;p.likes=Math.max(0,(Number(p.likes)||0)+(p.liked?1:-1));putPost(p).then(async()=>{posts=await getAll();render()})}}else if(act==='generate-comment'){generateComment(id,b).catch(e=>toast('生成评论失败：'+e.message))}else if(act==='reply-comment'){const p=posts.find(x=>String(x.id)===String(id));const c=p?.comments?.[Number(b.dataset.commentIndex)];const form=document.querySelector(`[data-comment-form="${CSS.escape(id)}"]`);const input=form?.querySelector('input[name="comment"]');if(input&&c){input.value='';input.placeholder=`回复 ${c.author}……`;input.dataset.replyTo=String(c.author||'');input.focus()}}else if(act==='comment'){const form=document.querySelector(`[data-comment-form="${CSS.escape(id)}"]`);form?.querySelector('input')?.focus()}else if(act==='share'){toast('收藏功能稍后可以继续添加')}}
+function openMomentImageViewer(postId,src){
+ const value=String(src||'').trim();if(!value)return;
+ viewerImageSrc=value;viewerPostId=String(postId||'');
+ const viewer=$('lrmImageViewer'),image=$('lrmImageViewerImg'),title=$('lrmImageViewerTitle');
+ if(!viewer||!image)return;
+ image.src=value;image.alt='朋友圈原图';
+ if(title)title.textContent='朋友圈图片';
+ viewer.hidden=false;viewer.setAttribute('aria-hidden','false');
+ document.body.classList.add('lr-moments-image-open');
+}
+function closeMomentImageViewer(){
+ const viewer=$('lrmImageViewer'),image=$('lrmImageViewerImg');
+ if(viewer){viewer.hidden=true;viewer.setAttribute('aria-hidden','true')}
+ if(image)image.removeAttribute('src');
+ viewerImageSrc='';viewerPostId='';
+ document.body.classList.remove('lr-moments-image-open');
+}
+function momentImageFilename(blob){
+ const type=String(blob?.type||'').toLowerCase();
+ const ext=type.includes('png')?'png':type.includes('webp')?'webp':type.includes('gif')?'gif':type.includes('avif')?'avif':'jpg';
+ const safe=String(viewerPostId||Date.now()).replace(/[^a-zA-Z0-9_-]/g,'').slice(0,60)||String(Date.now());
+ return `LOVE-RECORD-Moment-${safe}.${ext}`;
+}
+async function saveCurrentMomentImage(){
+ const src=viewerImageSrc;if(!src){toast('没有可保存的图片');return}
+ const button=$('lrmSaveMomentImage');if(button){button.disabled=true;button.textContent='正在准备…'}
+ try{
+  // Fetch to Blob first so the browser can download the actual image rather than a webpage.
+  const response=await fetch(src,{mode:'cors',credentials:'omit',cache:'force-cache'});
+  if(!response.ok)throw new Error('图片服务器返回 HTTP '+response.status);
+  const blob=await response.blob();
+  if(!blob.type||!/^image\//i.test(blob.type))throw new Error('源地址没有返回图片文件');
+  const filename=momentImageFilename(blob);
+  const file=new File([blob],filename,{type:blob.type});
+  // iOS Safari has no consistent download folder behavior; use its native save/share sheet when supported.
+  const isIOS=/iPad|iPhone|iPod/i.test(navigator.userAgent)&&!window.MSStream;
+  if(isIOS&&navigator.share&&navigator.canShare){
+   try{if(navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'保存朋友圈图片'});toast('已打开系统保存菜单');return}}
+   catch(shareError){if(shareError?.name==='AbortError')return;console.warn('[LOVE RECORD Moments] native image save sheet unavailable',shareError)}
+  }
+  const objectUrl=URL.createObjectURL(blob),anchor=document.createElement('a');
+  anchor.href=objectUrl;anchor.download=filename;anchor.rel='noopener';anchor.style.display='none';
+  document.body.appendChild(anchor);anchor.click();anchor.remove();
+  setTimeout(()=>URL.revokeObjectURL(objectUrl),60000);
+  toast('已开始下载图片，请在浏览器下载记录中查看');
+ }catch(error){
+  console.warn('[LOVE RECORD Moments] direct image download unavailable',error);
+  toast('图片服务器不允许直接下载。请点「打开原图」，再长按图片选择保存。');
+ }finally{if(button){button.disabled=false;button.textContent='↓ 保存到手机'}}
+}
+function openOriginalMomentImage(){
+ const src=viewerImageSrc;if(!src)return;
+ const anchor=document.createElement('a');anchor.href=src;anchor.target='_blank';anchor.rel='noopener noreferrer';anchor.style.display='none';
+ document.body.appendChild(anchor);anchor.click();anchor.remove();
+ toast('原图已打开，长按图片即可保存到手机');
+}
+function clickAction(e){
+ const b=e.target?.closest?.('[data-act],[data-tab],[data-filter]');if(!b)return;if(b.dataset.tab){const next=b.dataset.tab;if(next==='chat'){close();return}tab=next;render();return}if(b.dataset.filter){feedFilter=b.dataset.filter;render();return}const act=b.dataset.act,id=b.dataset.id;if(act==='view-image'){const post=posts.find(x=>String(x.id)===String(id));openMomentImageViewer(id,b.currentSrc||b.src||post?.image);return}else if(act==='close-image-viewer'){closeMomentImageViewer();return}else if(act==='download-moment-image'){saveCurrentMomentImage();return}else if(act==='open-original-moment-image'){openOriginalMomentImage();return}else if(act==='back'){if(tab==='compose'){tab='feed';render()}else close()}else if(act==='compose-open'){openComposer(b.dataset.private==='true')}else if(act==='cancel-compose'){tab='feed';pickedImage='';render()}else if(act==='publish-compose'){publishUser().catch(e=>toast('发布失败：'+e.message))}else if(act==='publish-quick'){publishQuick().catch(e=>toast('发布失败：'+e.message))}else if(act==='generate-ai'){if(busy){toast('正在生成中，请稍候');return}const oldText=b.textContent;b.disabled=true;b.textContent='正在生成…';toast('正在生成 AI 朋友圈，请稍候');generateAI().finally(()=>{if(b.isConnected){b.disabled=false;b.textContent=oldText}})}else if(act==='cancel-settings'){if(settingsSnapshot)profile=JSON.parse(JSON.stringify(settingsSnapshot));pickedCover='';pendingRef='';settingsSnapshot=null;render();toast('已取消修改')}else if(act==='generate-image'){(async()=>{const status=$('lrmComposeStatus');if(status)status.textContent='正在读取自设资料并生成配图…';try{const selfId=String($('lrmComposeSelfPersona')?.value||'');try{localStorage.setItem('lrm-moment-self-persona-v1',selfId)}catch{}const assetId=selfId?'self:'+selfId:null;pickedImage=await generateImage('',assetId);const prev=$('lrmComposePreview');if(prev)prev.innerHTML=`<img src="${pickedImage}" alt="预览">`;if(status)status.textContent='配图已生成，可以发布动态。'}catch(err){if(status)status.textContent='生成失败：'+err.message}})()}else if(act==='save-settings'){saveSettings()}else if(act==='test-image-api'){testImageAPI()}else if(act==='load-image-models'){loadImageModels()}else if(act==='delete'){if(confirm('删除这条动态？'))delPost(id).then(async()=>{posts=await getAll();render()})}else if(act==='like'){const p=posts.find(x=>x.id===id);if(p){p.liked=!p.liked;p.likes=Math.max(0,(Number(p.likes)||0)+(p.liked?1:-1));putPost(p).then(async()=>{posts=await getAll();render()})}}else if(act==='generate-comment'){generateComment(id,b).catch(e=>toast('生成评论失败：'+e.message))}else if(act==='reply-comment'){const p=posts.find(x=>String(x.id)===String(id));const c=p?.comments?.[Number(b.dataset.commentIndex)];const form=document.querySelector(`[data-comment-form="${CSS.escape(id)}"]`);const input=form?.querySelector('input[name="comment"]');if(input&&c){input.value='';input.placeholder=`回复 ${c.author}……`;input.dataset.replyTo=String(c.author||'');input.focus()}}else if(act==='comment'){const form=document.querySelector(`[data-comment-form="${CSS.escape(id)}"]`);form?.querySelector('input')?.focus()}else if(act==='share'){toast('收藏功能稍后可以继续添加')}}
 function submitForm(e){const form=e.target.closest('[data-comment-form]');if(!form)return;e.preventDefault();const input=form.querySelector('input[name="comment"]'),text=input?.value.trim();if(!text)return;const p=posts.find(x=>x.id===form.dataset.commentForm);if(!p)return;p.comments=Array.isArray(p.comments)?p.comments:[];const replyTo=input?.dataset.replyTo||'';p.comments.push({author:profile.name||'用户',text,replyTo,createdAt:now()});putPost(p).then(async()=>{posts=await getAll();render();toast(replyTo?'回复已发送':'评论已发送')})}
 function inputChange(e){if(e.target.id==='lrmComposeSelfPersona'){try{localStorage.setItem('lrm-moment-self-persona-v1',String(e.target.value||''))}catch{}}if(e.target.id==='lrmComposeFile'){const f=e.target.files?.[0];if(f)dataURL(f).then(x=>{pickedImage=x;const p=$('lrmComposePreview');if(p)p.innerHTML=`<img src="${x}" alt="预览">`})}if(e.target.id==='lrmAvatarFile'){const f=e.target.files?.[0];if(f)dataURL(f).then(x=>{profile.avatar=x;pendingRef='avatar';toast('头像已选择，点击保存设置后生效')})}if(e.target.id==='lrmCoverFile'){const f=e.target.files?.[0];if(f)dataURL(f).then(x=>{pickedCover=x;toast('封面已选择，点击保存设置后生效')})}}
-function createRoot(){if($('lrMomentsRoot'))return;const root=document.createElement('div');root.id='lrMomentsRoot';root.hidden=true;root.innerHTML=`<div class="lrm-app"><div class="lrm-app-body"></div><nav class="lrm-bottom-nav"></nav></div><div id="lrMomentsToast" role="status"></div>`;document.body.appendChild(root);const nav=document.createElement('nav');nav.id='lrChatMomentsNav';nav.className='lrm-chat-nav';nav.innerHTML='<button data-chat-nav="chat" class="active">聊天</button><button data-chat-nav="feed">动态</button><button data-chat-nav="me">我</button><button data-chat-nav="settings">我的设置</button>';const chat=$('chat');if(chat)chat.appendChild(nav);nav.addEventListener('click',e=>{const b=e.target.closest('[data-chat-nav]');if(!b)return;const next=b.dataset.chatNav;if(next==='chat'){nav.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b));close();return}tab=next;open();tab=next;render();nav.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b))});root.addEventListener('click',clickAction);root.addEventListener('submit',submitForm);root.addEventListener('change',inputChange);root.addEventListener('click',e=>{if(e.target.id==='lrMomentsRoot')close()});}
+function createRoot(){if($('lrMomentsRoot'))return;const root=document.createElement('div');root.id='lrMomentsRoot';root.hidden=true;root.innerHTML=`<div class="lrm-app"><div class="lrm-app-body"></div><nav class="lrm-bottom-nav"></nav></div><div id="lrMomentsToast" role="status"></div><section id="lrmImageViewer" class="lrm-image-viewer" hidden aria-hidden="true" role="dialog" aria-modal="true" aria-label="朋友圈图片预览"><header class="lrm-image-viewer-head"><button type="button" data-act="close-image-viewer" aria-label="关闭图片预览">×</button><span id="lrmImageViewerTitle">朋友圈图片</span><i></i></header><div class="lrm-image-viewer-stage"><img id="lrmImageViewerImg" alt="朋友圈原图"></div><footer class="lrm-image-viewer-actions"><button id="lrmSaveMomentImage" type="button" class="lrm-primary" data-act="download-moment-image">↓ 保存到手机</button><button type="button" class="lrm-secondary" data-act="open-original-moment-image">打开原图</button></footer><p class="lrm-image-viewer-hint">保存失败时，可打开原图并长按图片保存。</p></section>`;document.body.appendChild(root);const nav=document.createElement('nav');nav.id='lrChatMomentsNav';nav.className='lrm-chat-nav';nav.innerHTML='<button data-chat-nav="chat" class="active">聊天</button><button data-chat-nav="feed">动态</button><button data-chat-nav="me">我</button><button data-chat-nav="settings">我的设置</button>';const chat=$('chat');if(chat)chat.appendChild(nav);nav.addEventListener('click',e=>{const b=e.target.closest('[data-chat-nav]');if(!b)return;const next=b.dataset.chatNav;if(next==='chat'){nav.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b));close();return}tab=next;open();tab=next;render();nav.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b))});root.addEventListener('click',clickAction);document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('lrmImageViewer')&&!$('lrmImageViewer').hidden)closeMomentImageViewer()});root.addEventListener('submit',submitForm);root.addEventListener('change',inputChange);root.addEventListener('click',e=>{if(e.target.id==='lrMomentsRoot')close()});}
 function watchChat(){
  const chat=$('chat');if(!chat)return;
  const update=()=>{
@@ -483,6 +540,22 @@ body.chat-conversation-open #lrChatMomentsNav,#chat.is-group-conversation #lrCha
 #lrMomentsRoot .lrm-post{border-radius:17px;padding:14px 14px 10px;margin:10px 0;background:rgba(255,255,255,.91);border-color:rgba(229,216,236,.78);box-shadow:0 3px 14px rgba(123,94,135,.055)}
 #lrMomentsRoot .lrm-post-text{margin:10px 1px 12px;line-height:1.75}
 #lrMomentsRoot .lrm-post-image{border-radius:12px;max-height:480px;margin:4px 0 10px}
+#lrMomentsRoot .lrm-post-image{cursor:zoom-in;-webkit-tap-highlight-color:transparent}
+#lrMomentsRoot .lrm-post-image:focus-visible{outline:2px solid #a989b8;outline-offset:3px}
+#lrMomentsRoot .lrm-image-viewer[hidden]{display:none!important}
+#lrMomentsRoot .lrm-image-viewer{position:absolute;inset:0;z-index:10020;display:flex;flex-direction:column;background:rgba(24,20,29,.97);color:#fff;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+#lrMomentsRoot .lrm-image-viewer-head{height:58px;flex:none;display:grid;grid-template-columns:48px 1fr 48px;align-items:center;padding:0 14px;color:rgba(255,255,255,.9);text-align:center}
+#lrMomentsRoot .lrm-image-viewer-head button{width:40px;height:40px;border:0;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;font-size:28px;line-height:1}
+#lrMomentsRoot .lrm-image-viewer-head span{font-size:14px;letter-spacing:1px}
+#lrMomentsRoot .lrm-image-viewer-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:12px;overflow:hidden}
+#lrMomentsRoot .lrm-image-viewer-stage img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;border-radius:10px}
+#lrMomentsRoot .lrm-image-viewer-actions{flex:none;display:flex;gap:10px;padding:12px 18px 8px}
+#lrMomentsRoot .lrm-image-viewer-actions button{flex:1;min-height:46px;border-radius:999px}
+#lrMomentsRoot .lrm-image-viewer-actions .lrm-primary{border:0;background:linear-gradient(120deg,#d9b4d9,#b7c9f2);color:#51465a;font-size:14px}
+#lrMomentsRoot .lrm-image-viewer-actions .lrm-secondary{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);color:#fff}
+#lrMomentsRoot .lrm-image-viewer-actions button:disabled{opacity:.6}
+#lrMomentsRoot .lrm-image-viewer-hint{flex:none;margin:0;padding:0 18px 14px;text-align:center;color:rgba(255,255,255,.58);font-size:11px;line-height:1.5}
+
 #lrMomentsRoot .lrm-post-actions{border-top:1px solid #f1eaf4;margin-top:8px;padding-top:9px;gap:22px}
 #lrMomentsRoot .lrm-post-actions button{font:inherit;font-size:13px;color:#927c9d}
 #lrMomentsRoot .lrm-comment-form input{border:1px solid #eee5f1;background:#fff}
