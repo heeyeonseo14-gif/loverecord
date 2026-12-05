@@ -2559,6 +2559,9 @@ async function hydrateSingleChatStickers(messages,contactId){
   };
   image.onerror=()=>{if(bubble.isConnected)bubble.innerHTML='<span class="lr-chat-sticker-error">表情包图片链接暂不可用</span>'};
   image.src=source;
+  // Idempotent hydration: a sticker bubble must contain exactly one rendered image,
+  // even if render/hydration is invoked more than once during rapid chat refreshes.
+  bubble.querySelectorAll('.lr-sticker-image').forEach(existingImage=>existingImage.remove());
   bubble.prepend(image);
  }
  if(changed){
@@ -3651,7 +3654,7 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPro
 $('installBtn').onclick=async()=>{if(!deferredPrompt){toast('请打开浏览器菜单 → 添加到主屏幕');return}deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;$('installBox').classList.remove('show')};
 window.addEventListener('appinstalled',()=>{$('installBox').classList.remove('show');toast('已经加入主屏幕啦')});
  
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=23',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=24',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
 
 // Explicitly selected background context provider. Only text/profile fields are exported.
 window.__LOVE_RECORD_GET_BACKGROUND_CONTEXT = async (options = {}) => {
@@ -4073,7 +4076,7 @@ body.lr-user-app-open{overflow:hidden}
 <script src="./home-fixed-layout-v1.js?v=9"></script>
 <script src="./lr-group-chat-v1.js?v=40"></script>
   <script src="./lr-call-system-v1.js?v=7"></script>
-<script src="./lr-sticker-center-v1.js?v=5"></script>
+<script src="./lr-sticker-center-v1.js?v=6"></script>
 <script src="./firebase-config.js?v=7"></script>
 <script src="./lr-background-v1.js?v=15"></script>
 <script src="./lr-messaging-enhancements-v1.js?v=4"></script>

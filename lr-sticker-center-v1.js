@@ -73,6 +73,8 @@
   let checkedCategories = new Set();
   let objectUrls = new Map();
   let importing = false;
+  // Prevent one tap from being delivered twice while attachment preparation is async.
+  const sendingStickerIds = new Set();
 
   function openDB() {
     if (dbPromise) return dbPromise;
@@ -505,27 +507,36 @@
     } finally { URL.revokeObjectURL(url); }
   }
   async function sendSticker(id) {
-    const item = library.items.find(x => x.id === String(id)); if (!item) return;
-    if (item.builtIn && item.attachmentId == null) {
-      try { await ensureBuiltinAttachment(item); }
-      catch (error) { notify('官方表情包发送失败：' + error.message); return; }
+    const key = String(id || '');
+    if (!key || sendingStickerIds.has(key)) return;
+    const item = library.items.find(x => x.id === key);
+    if (!item) return;
+    sendingStickerIds.add(key);
+    try {
+      if (item.builtIn && item.attachmentId == null) {
+        try { await ensureBuiltinAttachment(item); }
+        catch (error) { notify('官方表情包发送失败：' + error.message); return; }
+      }
+      if (item.attachmentId == null && !isSafeRemoteImageUrl(item.remoteUrl)) return;
+      const callback = sendCallback;
+      if (typeof callback !== 'function' && typeof window.LRChatInteractionV11?.sendStickerForSingle !== 'function') { notify('聊天消息模块尚未就绪'); return; }
+      let mode = 'bubble';
+      try { const d = await getDimensions(item.id); mode = d.width && d.height && Math.max(d.width, d.height) <= 640 && d.width * d.height <= 409600 ? 'compact' : 'bubble'; } catch (_) {}
+      await rememberUse(item);
+      const message = {
+        role: 'user', kind: 'sticker', attachmentId: item.attachmentId ?? null, remoteUrl: item.remoteUrl || '', stickerId: item.id,
+        stickerPackageId: item.packageId, stickerCategories: item.categories.slice(), stickerCategory: item.category || item.categories[0] || '未分类',
+        stickerDisplayMode: mode, text: '[表情包：' + (item.categories || []).join(' / ') + ']'
+      };
+      // Deliver through exactly one route. A provided group callback takes precedence.
+      if (typeof callback === 'function') callback(message);
+      else window.LRChatInteractionV11.sendStickerForSingle(message);
+      close();
+    } finally {
+      sendingStickerIds.delete(key);
     }
-    if (item.attachmentId == null && !isSafeRemoteImageUrl(item.remoteUrl)) return;
-    const callback = sendCallback;
-    if (typeof callback !== 'function' && typeof window.LRChatInteractionV11?.sendStickerForSingle !== 'function') { notify('聊天消息模块尚未就绪'); return; }
-    let mode = 'bubble';
-    try { const d = await getDimensions(item.id); mode = d.width && d.height && Math.max(d.width, d.height) <= 640 && d.width * d.height <= 409600 ? 'compact' : 'bubble'; } catch (_) {}
-    await rememberUse(item);
-    const message = {
-      role: 'user', kind: 'sticker', attachmentId: item.attachmentId ?? null, remoteUrl: item.remoteUrl || '', stickerId: item.id,
-      stickerPackageId: item.packageId, stickerCategories: item.categories.slice(), stickerCategory: item.category || item.categories[0] || '未分类',
-      stickerDisplayMode: mode, text: '[表情包：' + (item.categories || []).join(' / ') + ']'
-    };
-    if (typeof callback === 'function') callback(message);
-    else if (typeof window.LRChatInteractionV11?.sendStickerForSingle === 'function') window.LRChatInteractionV11.sendStickerForSingle(message);
-    else { notify('当前聊天发送接口不可用，请重新打开聊天后再试'); return; }
-    close();
   }
+
   function addImageSignature(bytes) {
     if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return 'image/png';
     if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
