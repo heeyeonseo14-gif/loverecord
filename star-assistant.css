@@ -20,10 +20,16 @@
 .message-content h2,.message-content h3{margin-top:16px;margin-bottom:8px}
 .message-content ul,.message-content ol{margin-top:8px;margin-bottom:14px}
 
-/* v69 · categorized FAQ bank */
-.question-bank{background:#fff;border:1px solid #f1e7ee;border-radius:20px;padding:15px;margin-top:18px}
-.question-bank-intro{margin:2px 0 10px;color:#a58f9d;font-size:10px;line-height:1.7}
-.question-group{margin-top:13px}
-.question-group-title{padding:0 2px 6px;color:#b18ca4;font-size:9px;letter-spacing:1.5px;font-weight:700}
-.question-group button{width:100%;border:0;border-top:1px solid #f5edf2;background:transparent;padding:12px 2px;text-align:left;color:#806a7b;font-size:12px;line-height:1.55}
-.question-group button span{float:right;color:#bd9bb0;margin-left:8px}
+/* LR16 · comprehensive question library */
+.question-bank{background:#fff;border:1px solid #eee5ec;border-radius:22px;padding:16px;margin-top:18px;box-shadow:0 8px 24px rgba(95,69,87,.025)}
+.question-bank-intro{margin:3px 0 12px;color:#a18d9b;font-size:11px;line-height:1.7}
+.question-search-wrap{display:flex;align-items:center;gap:9px;height:42px;padding:0 12px;border:1px solid #eee5eb;border-radius:13px;background:#fcfafc;color:#b08ba3}
+.question-search-wrap span{font-size:19px;line-height:1}
+.question-search-wrap input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:#6c5967;font:inherit;font-size:12px}
+.question-search-wrap input::placeholder{color:#b7a8b2}
+.question-group{margin-top:17px}
+.question-group-title{padding:0 2px 7px;color:#ad879f;font-size:9px;letter-spacing:1.5px;font-weight:700}
+.question-group button{width:100%;border:0;border-top:1px solid #f2edf1;background:transparent;padding:12px 2px;text-align:left;color:#766674;font:inherit;font-size:12px;line-height:1.6}
+.question-group button span{float:right;color:#bd9bb0;margin-left:9px}
+.question-group button[hidden]{display:none}
+.question-search-empty{padding:18px 5px 6px;color:#a18d9b;text-align:center;font-size:11px;line-height:1.7}

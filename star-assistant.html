@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#fff7fb"><title>星星助手 · LOVE RECORD</title>
-<link rel="stylesheet" href="./star-assistant.css?v=5">
+<link rel="stylesheet" href="./star-assistant.css?v=7">
 </head>
 <body>
 <div class="star-app">
@@ -25,22 +25,60 @@
 <button data-prompt="请介绍当前版本的更新内容和功能变更。"><i>▤</i><b>版本说明</b><small>了解版本与更新内容</small></button>
 <button data-prompt="我遇到了故障，请告诉我应该如何提供信息并排查。"><i>♡</i><b>故障排查</b><small>一步步解决异常</small></button>
 </section>
-<section class="question-bank"><div class="section-title">常见问题库 <span>✦</span></div><p class="question-bank-intro">按主题选择问题，也可以直接在下方输入框提问。</p>
-<div class="question-group"><div class="question-group-title">开始使用 · START HERE</div>
-<button data-prompt="请介绍 LOVE RECORD 当前版本实际包含哪些应用，以及每个应用的用途。">LOVE RECORD 有哪些应用？ <span>›</span></button>
-<button data-prompt="如何创建和管理自设？请按当前页面实际提供的操作说明。">怎么创建和管理自设？ <span>›</span></button>
-<button data-prompt="世界书有什么作用？当前版本如何使用世界书？">世界书怎么使用？ <span>›</span></button>
-<button data-prompt="空间模块的独立世界与剧情应该如何开始使用？">空间怎么开始使用？ <span>›</span></button></div>
-<div class="question-group"><div class="question-group-title">AI 与个性化 · AI & PERSONALIZATION</div>
-<button data-prompt="如何设置全局字体、字号和强调色？请区分美化页面中实际存在的设置。">怎么设置全局字体和主题？ <span>›</span></button>
-<button data-prompt="如何管理多个 API 站点、切换当前活动站点并测试连接？">怎么切换 API 站点？ <span>›</span></button>
-<button data-prompt="AI 聊天没有回复或一直转圈时，应该怎样安全排查？">AI 没有回复怎么办？ <span>›</span></button></div>
-<div class="question-group"><div class="question-group-title">数据与故障 · DATA & SUPPORT</div>
-<button data-prompt="如何使用当前版本提供的备份与恢复功能？请说明恢复前需要注意什么。">怎么备份和恢复数据？ <span>›</span></button>
-<button data-prompt="换手机或换浏览器后，数据没有同步或显示不一致，应该如何排查？">换浏览器后数据不一致？ <span>›</span></button>
-<button data-prompt="更新后仍然显示旧界面，应该怎样检查缓存和应用更新？">更新后还是旧界面？ <span>›</span></button>
-<button data-prompt="上传图片或内容保存失败时，应该先检查什么？">内容保存失败怎么办？ <span>›</span></button>
-<button data-prompt="我遇到了故障。请告诉我需要提供哪些非敏感信息，并根据当前版本资料一步步排查。">其他问题 · 故障排查 <span>›</span></button></div></section>
+<section class="question-bank" id="questionBank">
+  <div class="section-title">常见问题库 <span>✦</span></div>
+  <p class="question-bank-intro">按主题浏览，或搜索你遇到的问题。也可以直接和星星描述情况。</p>
+  <label class="question-search-wrap"><span>⌕</span><input id="questionSearch" type="search" placeholder="搜索功能、设置或报错关键词…" autocomplete="off"></label>
+  <div class="question-group">
+    <div class="question-group-title">入口与基础设置 · GETTING STARTED</div>
+    <button data-prompt="星星助手现在在哪里？为什么不在主页图标里了？">星星助手现在在哪里？ <span>›</span></button>
+    <button data-prompt="请按照当前源码，介绍 LOVE RECORD 主页有哪些应用入口，以及哪些工具从聊天或设置中打开。">主页有哪些应用和工具？ <span>›</span></button>
+    <button data-prompt="自设、联系人和世界书分别有什么作用？有什么区别？">自设、联系人和世界书有什么区别？ <span>›</span></button>
+    <button data-prompt="如何设置个人资料、全局字体、主题、强调色和主页背景？请说明各设置的作用范围。">怎么设置个人资料和外观？ <span>›</span></button>
+  </div>
+  <div class="question-group">
+    <div class="question-group-title">聊天、群聊与通话 · MESSAGING</div>
+    <button data-prompt="怎么创建群聊、添加成员，以及设置群聊资料和世界书？">怎么创建和设置群聊？ <span>›</span></button>
+    <button data-prompt="群聊的世界书、短期记忆和群聊长期记忆有什么区别？">群聊记忆是怎么运作的？ <span>›</span></button>
+    <button data-prompt="LOVE RECORD 的语音和视频通话是真实通话吗？通话记录保存在哪里？">模拟语音和视频通话怎么用？ <span>›</span></button>
+    <button data-prompt="怎么开启角色主动来电？单聊和群聊的权限是否独立？">怎么开启角色主动来电？ <span>›</span></button>
+    <button data-prompt="表情包中心支持哪些图片格式、ZIP 导入和 AI 自动使用？有哪些限制？">表情包中心怎么使用？ <span>›</span></button>
+    <button data-prompt="拾忆在哪里打开？它和聊天长期记忆有什么关系？">拾忆在哪里？怎么整理记忆？ <span>›</span></button>
+  </div>
+  <div class="question-group">
+    <div class="question-group-title">空间与生活应用 · YOUR LITTLE WORLD</div>
+    <button data-prompt="空间里的城市、地点、同行者、世界生活和剧情记录如何使用？">空间和独立世界怎么用？ <span>›</span></button>
+    <button data-prompt="共同农场怎样切换主人、装修小屋？3D 加载失败会影响存档吗？">农场和小屋装修怎么用？ <span>›</span></button>
+    <button data-prompt="ALBUM ROOM 的专辑、写真、小卡和卡池概率是怎么运作的？">ALBUM ROOM 怎么拆专辑？ <span>›</span></button>
+    <button data-prompt="寻梦的解梦、命理解读和关系配对分别需要填写什么？记录如何保存？">寻梦有哪些功能？ <span>›</span></button>
+    <button data-prompt="天气 APP 的天气来源、城市收藏、日历和提醒有什么限制？">天气和日程提醒怎么用？ <span>›</span></button>
+    <button data-prompt="星盘的本命盘是否需要 API？出生资料会不会发送给 AI？">星盘和本命盘怎么用？ <span>›</span></button>
+    <button data-prompt="LR STORE 现在可以创建、安装和管理应用吗？公共应用广场开放了吗？">LR STORE 能做什么？ <span>›</span></button>
+  </div>
+  <div class="question-group">
+    <div class="question-group-title">AI、API 与后台 · AI & SYSTEM</div>
+    <button data-prompt="如何保存多个 API 站点、切换全局活动站点、读取模型并测试 AI？">怎么管理多个 API 站点？ <span>›</span></button>
+    <button data-prompt="星星助手支持截图诊断吗？图片格式、大小和视觉模型有什么要求？">截图诊断有哪些要求？ <span>›</span></button>
+    <button data-prompt="前台自主发消息和云端后台保活有什么区别？要分别打开哪些开关？">自主消息和后台保活有什么区别？ <span>›</span></button>
+    <button data-prompt="后台消息为什么可能延迟？Firebase、GitHub Actions、时区和夜间免打扰如何影响？">后台通知为什么不准时？ <span>›</span></button>
+  </div>
+  <div class="question-group">
+    <div class="question-group-title">星星助手本身 · STAR GUIDE</div>
+    <button data-prompt="星星助手会读取我的聊天记录、联系人资料、日记或角色长期记忆吗？">星星会读取我的私人资料吗？ <span>›</span></button>
+    <button data-prompt="星星助手可以直接修改 LOVE RECORD 源码或替我执行修复吗？">星星可以直接修复源码吗？ <span>›</span></button>
+    <button data-prompt="星星助手的对话历史是否默认保存？保存开关和本地存储有什么规则？">星星的对话会保存在哪里？ <span>›</span></button>
+    <button data-prompt="如果知识库没有某个功能的资料，星星应该怎样回答？我需要提供什么信息？">遇到知识库没有覆盖的问题怎么办？ <span>›</span></button>
+  </div>
+  <div class="question-group">
+    <div class="question-group-title">备份、隐私与故障 · DATA & SUPPORT</div>
+    <button data-prompt="LOVE RECORD 全量备份如何导出和恢复？恢复会覆盖哪些数据？">怎么备份和恢复数据？ <span>›</span></button>
+    <button data-prompt="换手机或浏览器后为什么数据和 UID 不一样？怎么迁移才安全？">换手机后数据不见了怎么办？ <span>›</span></button>
+    <button data-prompt="API 返回 400、403、429、500、502、503 或 504 分别应该怎样安全排查？">API 报错代码怎么排查？ <span>›</span></button>
+    <button data-prompt="更新部署后仍显示旧界面、按钮没反应或保存失败，应该怎样排查又不丢数据？">页面旧版、按钮失灵或保存失败？ <span>›</span></button>
+    <button data-prompt="星星助手会读取我的私人聊天、联系人资料、日记或 API Key 吗？">星星助手会读取我的私人资料吗？ <span>›</span></button>
+  </div>
+  <div class="question-search-empty" id="questionSearchEmpty" hidden>没有找到匹配的问题。可以换一个关键词，或直接向星星提问。</div>
+</section>
 </main>
 <main id="chatView" class="view chat-view" hidden>
 <div class="chat-head"><div><b>和星星聊天</b><small id="chatStatus">我会优先参考当前版本的知识资料</small></div><button id="newChatBtn">新对话</button></div>
@@ -58,5 +96,5 @@
 <div id="toast" class="toast"></div>
 </div>
 <script src="./global-font.js?v=100"></script>
-<script src="./star-assistant.js?v=6"></script>
+<script src="./star-assistant.js?v=8"></script>
 <script src="./lr-global-accent-v1.js?v=1"></script></body></html>

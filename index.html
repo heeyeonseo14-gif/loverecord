@@ -1334,6 +1334,10 @@ body.lr-theme-dark :is(#space,.community-root){
   color:initial;
 }
 </style>
+<style id="star-assistant-settings-style">
+#settings .star-assistant-settings-entry .star-assistant-settings-icon{display:flex;align-items:center;justify-content:center;color:#98739f;background:linear-gradient(145deg,#f5eafa,#e8d9ee);border:1px solid rgba(255,255,255,.92);font:26px Georgia,serif;box-shadow:inset 0 1px 0 rgba(255,255,255,.92)}
+#settings .star-assistant-settings-entry .settings-entry-copy strong{letter-spacing:1.5px}
+</style>
 </head>
 <body class="launcher-open">
 <div id="loveIntro" class="love-intro" aria-label="LOVE RECORD" aria-hidden="true">
@@ -1865,7 +1869,7 @@ body.lr-theme-dark :is(#space,.community-root){
   <section class="settings-subpage" id="settingsApp" aria-labelledby="settingsAppTitle" hidden>
     <div class="settings-subpage-head"><button class="settings-back" type="button" data-settings-back aria-label="返回设置">‹</button><div><div class="eyebrow">SETTINGS</div><h2 id="settingsAppTitle">APP</h2></div></div>
     <div class="card settings-info-card"><div class="settings-section-kicker">INSTALLED APPLICATIONS</div><h3>应用目录</h3><div class="settings-app-catalog">
-      <div><strong>拾忆</strong><small>联系人记忆整理</small></div>
+      <div><strong>拾忆</strong><small>从聊天更多功能进入 · 联系人记忆整理</small></div>
       <div><strong>空间</strong><small>独立世界与剧情</small></div><div><strong>聊天</strong><small>AI 联系人对话</small></div>
       <div><strong>社区</strong><small>帖子与互动</small></div><div><strong>日记</strong><small>日常记录与回顾</small></div>
       <div><strong>音乐</strong><small>音乐搜索与收藏</small></div><div><strong>美化</strong><small>主题、字体与图标</small></div>
@@ -1873,7 +1877,10 @@ body.lr-theme-dark :is(#space,.community-root){
       <div><strong>查岗</strong><small>AI 模拟手机</small></div>
       <div><strong>寻梦</strong><small>解梦、算命与关系配对</small></div>
       <div><strong>天气</strong><small>实时天气、城市搜索与日程日历</small></div>
-    </div><p class="settings-help">此目录根据当前首页应用入口整理；具体功能和可用状态以各应用页面为准。</p></div>
+      <div><strong>星盘</strong><small>星座运势、本命星盘与关系配对</small></div>
+      <div><strong>ALBUM ROOM</strong><small>角色专辑、写真与小卡收藏</small></div>
+      <div><strong>LR STORE</strong><small>本机应用创作、安装与管理</small></div>
+    </div><p class="settings-help">此目录汇总当前可用模块；部分工具从聊天更多功能或设置入口打开。公共服务是否开放，以各应用页面的实际状态为准。</p></div>
     <div id="installBox" class="install"><div><b>把我们的空间放到主屏幕</b><br><span class="sub">像一个真正的小 App 一样打开</span></div><button class="btn primary" id="installBtn" type="button">ADD</button></div>
     <div class="card"><h3>HOME SCREEN</h3><div class="sub">如果没有自动出现安装按钮：Chrome ⋮ → 添加到主屏幕 / 安装应用。</div><button class="btn" id="installHelp" type="button" style="margin-top:13px">HOW TO ADD</button></div>
   </section>
@@ -2962,8 +2969,7 @@ function openAppearance(){localizeEditors();renderAppearanceControls();$('appear
 function closeAppearance(){ $('appearanceModal').classList.remove('show');document.body.style.overflow='';applyAppearance()}
 function applyPreset(k){if(!presetChoices[k])return;appearance=Object.assign({},appearanceDefaults,presetChoices[k]);appearance.preset=k;delete appearance.bgData;applyAppearance();renderAppearanceControls();toast('已切换：'+presetChoices[k].name)}
 
-const homeIconBindings=[
-{id:'app-dream-fate',symbol:'✧'},{id:'app-weather',symbol:'☼'},{id:'app-zodiac',symbol:'✶'},{id:'app-space',symbol:'♡'},
+const homeIconBindings=[{id:'app-dream-fate',symbol:'✧'},{id:'app-weather',symbol:'☼'},{id:'app-zodiac',symbol:'✶'},{id:'app-space',symbol:'♡'},
  {id:'app-chat',symbol:'♡'},{id:'app-community',symbol:'◎'},
  {id:'app-music',symbol:'♫'},{id:'app-appearance',symbol:'✧'},
  {id:'app-album-room',symbol:'✧'},{id:'app-games',symbol:'<svg class=\"lr-farm-icon\" viewBox=\"0 0 48 48\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M6.5 21.2 24 8.5l17.5 12.7\"/><path d=\"M11 19.5v20.2h26V19.5\"/><path d=\"M19 39.7V27h10v12.7\"/><path d=\"M15.5 25h2.8m11.4 0h2.8\"/><path d=\"M24 8.5V4.2\"/><path d=\"M22 7.4c-1.1-3.1-4.2-3.5-5.8-1.5 1.6 1.8 3.5 2.3 5.8 1.5Z\"/><path d=\"M26 7.4c1.1-3.1 4.2-3.5 5.8-1.5-1.6 1.8-3.5 2.3-5.8 1.5Z\"/></svg>'},{id:'app-checkin',symbol:'◉'},{id:'app-lr-store',symbol:'✧'}
@@ -3389,8 +3395,6 @@ if(loveIntro){
 #settings .settings-home-menu .settings-entry-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:5px}
 #settings .settings-home-menu .settings-entry-copy strong{font-size:12px;font-weight:500;letter-spacing:2px;line-height:1.4}
 #settings .settings-home-menu .settings-entry-copy small{font-size:11px;color:var(--muted);line-height:1.5}
-#settings .star-assistant-settings-entry .star-assistant-settings-icon{display:flex;align-items:center;justify-content:center;color:#9b7ca8;background:linear-gradient(145deg,#f4eaf6,#e7d9ec);border:1px solid rgba(255,255,255,.9);font-size:25px;font-family:Georgia,serif;box-shadow:inset 0 1px 0 rgba(255,255,255,.9)}
-#settings .star-assistant-settings-entry .settings-entry-copy strong{letter-spacing:1.5px}
 #settings .settings-home-menu .settings-entry-arrow{position:static;flex:0 0 auto;margin-left:auto;font-size:25px;font-weight:300;color:#a78db8;line-height:1}
 #settings .settings-home-menu[hidden],#settings .settings-subpage[hidden]{display:none!important}
 #settings .settings-subpage{width:100%;min-width:0;margin:0 0 24px;animation:lrSettingsIn .22s ease}
