@@ -249,3 +249,13 @@ body.lr-home-dialog-open .nav{visibility:hidden!important;pointer-events:none!im
   #launcher .lr-character-spotlight-avatar{width:64px!important;height:64px!important}
   #launcher .lr-character-spotlight-main{gap:13px!important}
 }
+
+/* LOVE RECORD · Dynamic installed-app pages */
+#launcher .lr-dynamic-app-screen{padding:24px 1px 48px;min-height:calc(100dvh - 220px)}
+#launcher .lr-launcher-dynamic-head{padding:12px 7px 20px}
+#launcher .lr-launcher-dynamic-kicker{font:9px Georgia,serif;letter-spacing:3px;color:#a398aa;text-transform:uppercase}
+#launcher .lr-launcher-dynamic-head h2{font:24px Georgia,"Noto Serif SC",serif;color:#48404d;margin:10px 0 5px;letter-spacing:1px}
+#launcher .lr-launcher-dynamic-head p{font-size:11px;color:#a59aa9;margin:0;letter-spacing:.5px}
+#launcher .lr-dynamic-app-grid{grid-template-columns:repeat(4,minmax(0,1fr));column-gap:8px;row-gap:25px;padding:8px 1px 24px}
+#launcher .launcher-pages{max-width:calc(100vw - 34px);overflow-x:auto;scrollbar-width:none}
+#launcher .launcher-pages::-webkit-scrollbar{display:none}

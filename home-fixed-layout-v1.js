@@ -223,14 +223,52 @@ function bindMusic(){
  const audio=$('lrGlobalAudio');if(audio){audio.addEventListener('timeupdate',()=>renderMusic(window.LRMusicSnapshot));audio.addEventListener('durationchange',()=>renderMusic(window.LRMusicSnapshot))}
  renderMusic();
 }
-function setPage(index){const list=screens();const next=Math.max(0,Math.min(list.length-1,Number(index)||0));list.forEach((screen,i)=>screen.classList.toggle('is-active',i===next));
+function rebuildPageDots(){
+ const dots=$('launcherPages');if(!dots)return;
+ const list=screens();dots.replaceChildren();
+ list.forEach((screen,i)=>{const b=document.createElement('button');b.type='button';b.setAttribute('aria-label',`第${i+1}页`);b.dataset.launcherPage=String(i);b.addEventListener('click',()=>setPage(i));dots.append(b)});
+}
+function setPage(index){const list=screens();const requested=Number(index);const next=Math.max(0,Math.min(list.length-1,Number.isFinite(requested)?requested:0));list.forEach((screen,i)=>screen.classList.toggle('is-active',i===next));
  const dots=$('launcherPages');if(dots){dots.querySelectorAll('button').forEach((b,i)=>{b.classList.toggle('active',i===next);b.setAttribute('aria-current',i===next?'page':'false')})}
- window.__loveRecordLauncherCurrentPage=next;window.dispatchEvent(new CustomEvent('lr-launcher-page-change',{detail:{page:next}}));
+ window.__loveRecordLauncherCurrentPage=next;window.dispatchEvent(new CustomEvent('lr-launcher-page-change',{detail:{page:next,totalPages:list.length}}));
  const root=$('launcher');if(root)root.scrollTo({top:0,behavior:'smooth'});
 }
+const DYNAMIC_APPS_PER_PAGE=12;
+let lastInstalledApps=[];
+function createLauncherAppButton(app){
+ const b=document.createElement('button');b.type='button';b.className='launcher-app lr-user-app';b.dataset.lrCustomApp='1';b.dataset.lrAppId=String(app.id);b.dataset.dragId='user-'+String(app.id);b.setAttribute('aria-label',app.name||'自定义应用');
+ const icon=document.createElement('span');icon.className='app-icon';
+ const image=String(app.iconImage||'');
+ if(/^data:image\/(?:png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(image)&&image.length<=250000){const img=document.createElement('img');img.src=image;img.alt='';img.style.cssText='width:100%;height:100%;object-fit:cover;border-radius:inherit';icon.appendChild(img)}
+ else{icon.textContent=String(app.icon||'✧').slice(0,8);icon.style.cssText='background:linear-gradient(145deg,#f5f0f8,#e5dced);color:#88739c;box-shadow:0 8px 24px rgba(132,103,169,.12)'}
+ const label=document.createElement('span');label.textContent=String(app.name||'应用').slice(0,18);b.append(icon,label);return b;
+}
+function renderInstalledAppPages(apps){
+ const container=$('launcherScreenContainer');if(!container)return;
+ lastInstalledApps=(Array.isArray(apps)?apps:[]).filter(app=>app&&app.installed);
+ // Page 1 is the fixed core phone screen; page 2 is the existing fixed utility/photo screen.
+ // The second screen is already occupied by the built-in apps, so downloaded/created apps start on page 3.
+ container.querySelectorAll('.lr-dynamic-app-screen').forEach(node=>node.remove());
+ for(let offset=0,page=0;offset<lastInstalledApps.length;offset+=DYNAMIC_APPS_PER_PAGE,page++){
+  const pageNumber=page+3;
+  const screen=document.createElement('section');screen.className='launcher-screen lr-dynamic-app-screen';screen.dataset.launcherScreen=String(pageNumber-1);screen.setAttribute('aria-label',`主页第${pageNumber}页`);
+  const head=document.createElement('div');head.className='lr-launcher-dynamic-head';
+  const kicker=document.createElement('div');kicker.className='lr-launcher-dynamic-kicker';kicker.textContent='MY APPLICATIONS';
+  const title=document.createElement('h2');title.textContent='我的应用';
+  const sub=document.createElement('p');sub.textContent=`第 ${pageNumber} 页 · ${lastInstalledApps.length} 个已安装应用`;
+  head.append(kicker,title,sub);
+  const grid=document.createElement('section');grid.className='launcher-grid lr-dynamic-app-grid';grid.dataset.launcherGrid=`dynamic-${page}`;grid.setAttribute('aria-label',`第${pageNumber}页应用`);
+  lastInstalledApps.slice(offset,offset+DYNAMIC_APPS_PER_PAGE).forEach(app=>grid.appendChild(createLauncherAppButton(app)));
+  screen.append(head,grid);container.appendChild(screen);
+ }
+ rebuildPageDots();
+ const current=Number(window.__loveRecordLauncherCurrentPage)||0;
+ const maxPage=Math.max(0,screens().length-1);
+ setPage(Math.min(current,maxPage));
+}
 function initPages(){
- const root=$('launcher'),dots=$('launcherPages'),list=screens();if(!root||!dots||list.length!==2)return;
- dots.replaceChildren();list.forEach((screen,i)=>{const b=document.createElement('button');b.type='button';b.setAttribute('aria-label',`第${i+1}页`);b.dataset.launcherPage=String(i);b.addEventListener('click',()=>setPage(i));dots.append(b)});
+ const root=$('launcher'),dots=$('launcherPages'),list=screens();if(!root||!dots||!list.length)return;
+ rebuildPageDots();
  let start=null,axis='',suppressAppClickUntil=0;
  root.addEventListener('click',e=>{if(Date.now()<suppressAppClickUntil&&e.target.closest('.launcher-app')){e.preventDefault();e.stopImmediatePropagation()}},true);
  root.addEventListener('touchstart',e=>{
@@ -269,6 +307,7 @@ async function init(){
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>init().catch(e=>console.error('[LOVE RECORD] fixed home init failed',e)),{once:true});
 else init().catch(e=>console.error('[LOVE RECORD] fixed home init failed',e));
 window.__loveRecordLauncherSetPage=setPage;
-window.__loveRecordLauncherAddPage=()=>setNotice('主页固定为两页，不支持添加页面');
-window.__loveRecordLauncherRefresh=()=>{const moreApps=document.querySelector('#launcher .launcher-grid[data-launcher-grid="more"]');if(moreApps){document.querySelectorAll('#launcher .lr-user-app').forEach(x=>{if(x.parentElement!==moreApps)moreApps.append(x)})}};
+window.__loveRecordLauncherAddPage=()=>{const current=screens().length-1;setPage(current);setNotice('新桌面页会在安装应用时自动创建 ♡')};
+window.__loveRecordLauncherSetInstalledApps=renderInstalledAppPages;
+window.__loveRecordLauncherRefresh=()=>renderInstalledAppPages(lastInstalledApps);
 })();
