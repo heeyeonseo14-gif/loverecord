@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#fff7fb"><title>星星助手 · LOVE RECORD</title>
-<link rel="stylesheet" href="./star-assistant.css?v=4">
+<link rel="stylesheet" href="./star-assistant.css?v=5">
 </head>
 <body>
 <div class="star-app">
@@ -25,11 +25,22 @@
 <button data-prompt="请介绍当前版本的更新内容和功能变更。"><i>▤</i><b>版本说明</b><small>了解版本与更新内容</small></button>
 <button data-prompt="我遇到了故障，请告诉我应该如何提供信息并排查。"><i>♡</i><b>故障排查</b><small>一步步解决异常</small></button>
 </section>
-<section class="suggestions"><div class="section-title">你可以这样问 <span>✦</span></div>
-<button data-prompt="怎么设置 LOVE RECORD 的全局字体？">怎么设置全局字体？ <span>›</span></button>
-<button data-prompt="API 没有回复或一直空白，应该怎么排查？">API 没有回复怎么办？ <span>›</span></button>
-<button data-prompt="怎么安全备份和恢复 LOVE RECORD 数据？">怎么备份和恢复数据？ <span>›</span></button>
-</section>
+<section class="question-bank"><div class="section-title">常见问题库 <span>✦</span></div><p class="question-bank-intro">按主题选择问题，也可以直接在下方输入框提问。</p>
+<div class="question-group"><div class="question-group-title">开始使用 · START HERE</div>
+<button data-prompt="请介绍 LOVE RECORD 当前版本实际包含哪些应用，以及每个应用的用途。">LOVE RECORD 有哪些应用？ <span>›</span></button>
+<button data-prompt="如何创建和管理自设？请按当前页面实际提供的操作说明。">怎么创建和管理自设？ <span>›</span></button>
+<button data-prompt="世界书有什么作用？当前版本如何使用世界书？">世界书怎么使用？ <span>›</span></button>
+<button data-prompt="空间模块的独立世界与剧情应该如何开始使用？">空间怎么开始使用？ <span>›</span></button></div>
+<div class="question-group"><div class="question-group-title">AI 与个性化 · AI & PERSONALIZATION</div>
+<button data-prompt="如何设置全局字体、字号和强调色？请区分美化页面中实际存在的设置。">怎么设置全局字体和主题？ <span>›</span></button>
+<button data-prompt="如何管理多个 API 站点、切换当前活动站点并测试连接？">怎么切换 API 站点？ <span>›</span></button>
+<button data-prompt="AI 聊天没有回复或一直转圈时，应该怎样安全排查？">AI 没有回复怎么办？ <span>›</span></button></div>
+<div class="question-group"><div class="question-group-title">数据与故障 · DATA & SUPPORT</div>
+<button data-prompt="如何使用当前版本提供的备份与恢复功能？请说明恢复前需要注意什么。">怎么备份和恢复数据？ <span>›</span></button>
+<button data-prompt="换手机或换浏览器后，数据没有同步或显示不一致，应该如何排查？">换浏览器后数据不一致？ <span>›</span></button>
+<button data-prompt="更新后仍然显示旧界面，应该怎样检查缓存和应用更新？">更新后还是旧界面？ <span>›</span></button>
+<button data-prompt="上传图片或内容保存失败时，应该先检查什么？">内容保存失败怎么办？ <span>›</span></button>
+<button data-prompt="我遇到了故障。请告诉我需要提供哪些非敏感信息，并根据当前版本资料一步步排查。">其他问题 · 故障排查 <span>›</span></button></div></section>
 </main>
 <main id="chatView" class="view chat-view" hidden>
 <div class="chat-head"><div><b>和星星聊天</b><small id="chatStatus">我会优先参考当前版本的知识资料</small></div><button id="newChatBtn">新对话</button></div>
@@ -46,5 +57,6 @@
 <main id="historyView" class="view" hidden><div class="page-title"><button class="back-inline" id="historyBack">‹</button><div><h2>我的对话</h2><p>仅保存你主动选择保存的对话</p></div></div><label class="save-toggle"><input id="saveHistoryToggle" type="checkbox"> <span>保存对话历史</span></label><div id="historyList" class="history-list"></div><button id="clearHistoryBtn" class="danger-btn">删除全部已保存对话</button></main>
 <div id="toast" class="toast"></div>
 </div>
-<script src="./global-font.js?v=100"></script>\n<script src="./star-assistant.js?v=5"></script>
+<script src="./global-font.js?v=100"></script>
+<script src="./star-assistant.js?v=6"></script>
 <script src="./lr-global-accent-v1.js?v=1"></script></body></html>

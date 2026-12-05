@@ -68,7 +68,7 @@ function addMessage(role,text,imageUrl){const row=document.createElement('div');
 function getRuntime(){let x={};try{if(parent&&typeof parent.__LOVE_RECORD_GET_RUNTIME_INFO==='function')x=parent.__LOVE_RECORD_GET_RUNTIME_INFO()||{}}catch{}return x}
 function getApi(){try{if(parent&&typeof parent.__LOVE_RECORD_GET_API_CONFIG==='function')return parent.__LOVE_RECORD_GET_API_CONFIG()||{}}catch{}try{return JSON.parse(localStorage.getItem('love-record-api-settings-v1')||'{}')}catch{return {}}}
 function getVersion(){const r=getRuntime();return String(r.version||r.appVersion||'').trim()}
-async function loadKnowledge(){try{const r=await fetch('./star-guide-knowledge.json?v=4',{cache:'no-store'});if(r.ok)knowledge=await r.json()}catch{}const v=getVersion();$('versionPill').textContent=v?'当前应用版本：'+v:'应用版本：暂无法自动读取';$('chatStatus').textContent=v?'当前版本：'+v+' · 优先匹配版本知识':'版本信息暂不可用 · 回答时会说明资料范围'}
+async function loadKnowledge(){try{const r=await fetch('./star-guide-knowledge.json?v=5',{cache:'no-store'});if(r.ok)knowledge=await r.json()}catch{}const v=getVersion();$('versionPill').textContent=v?'当前应用版本：'+v:'应用版本：暂无法自动读取';$('chatStatus').textContent=v?'当前版本：'+v+' · 优先匹配版本知识':'版本信息暂不可用 · 回答时会说明资料范围'}
 function relevantKnowledge(q){
  const text=String(q||'').toLowerCase(),out=[];
  const broad=/(love\s*record|小手机|整个|全部|所有|主要|介绍|功能|应用|app|怎么用|有哪些|总览|新手)/i.test(text);

@@ -19,3 +19,11 @@
 .message-content p{margin:0 0 13px;line-height:1.95}
 .message-content h2,.message-content h3{margin-top:16px;margin-bottom:8px}
 .message-content ul,.message-content ol{margin-top:8px;margin-bottom:14px}
+
+/* v69 · categorized FAQ bank */
+.question-bank{background:#fff;border:1px solid #f1e7ee;border-radius:20px;padding:15px;margin-top:18px}
+.question-bank-intro{margin:2px 0 10px;color:#a58f9d;font-size:10px;line-height:1.7}
+.question-group{margin-top:13px}
+.question-group-title{padding:0 2px 6px;color:#b18ca4;font-size:9px;letter-spacing:1.5px;font-weight:700}
+.question-group button{width:100%;border:0;border-top:1px solid #f5edf2;background:transparent;padding:12px 2px;text-align:left;color:#806a7b;font-size:12px;line-height:1.55}
+.question-group button span{float:right;color:#bd9bb0;margin-left:8px}
