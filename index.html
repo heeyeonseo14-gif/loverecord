@@ -2689,6 +2689,9 @@ function imageInputUnsupported(status,body){
 async function sendChatMessage(){
  const input=$('chatInput'),textValue=input.value.trim();if(!textValue||!activeChatContactId)return;
  const p=contactById(activeChatContactId);if(!p)return;
+ const marketOrderIntent=window.LoveRecordLifeApps?.isOrderIntent?window.LoveRecordLifeApps.isOrderIntent(textValue):/(?:点.{0,3}外卖|叫.{0,3}外卖|订.{0,3}外卖|点餐|帮我买|替我买|买东西|购物|下单|点一份|帮我点)/i.test(textValue);
+ const marketOrderKind=window.LoveRecordLifeApps?.inferOrderKind?window.LoveRecordLifeApps.inferOrderKind(textValue):(/购物|买东西|商品/.test(textValue)?'shop':'food');
+ const marketCatalog=marketOrderIntent?(window.LoveRecordLifeApps?.getCatalog?.(marketOrderKind)||[]):[];
  const chatContactIdForMoments=String(activeChatContactId);
  const threads=readChatThreads(),items=threads[activeChatContactId]||[];items.push({role:'user',text:textValue,at:Date.now()});threads[activeChatContactId]=items;writeChatThreads(threads);input.value='';renderChat();
  // Publish independently of the chat model reply so a direct request still works if chat generation fails.
@@ -2704,32 +2707,34 @@ async function sendChatMessage(){
   const recent=recentContext.messages;
   // Respect the user-controlled sticker sync switch. Default is enabled for existing users.
   let aiStickerSyncEnabled=true;try{const syncPref=localStorage.getItem('love-record-ai-sticker-sync-v1');aiStickerSyncEnabled=syncPref===null||syncPref==='1'}catch(_){}
-  // Always load the actual saved sticker collection before the one and only API call.
+  // Keep the user's preference, but force stickers off only for this order-request turn.
+  const turnStickerEnabled=aiStickerSyncEnabled&&!marketOrderIntent;
+  // Do not even load or expose sticker assets during an order turn.
   let savedStickers=[];
   try{
     // Read the canonical Sticker Center library. This includes built-in stickers,
     // local uploads and DOCX-imported remote image links.
-    if(aiStickerSyncEnabled&&typeof window.LRStickerCenter?.getAiItems==='function') savedStickers=await window.LRStickerCenter.getAiItems();
-    if(aiStickerSyncEnabled&&(!Array.isArray(savedStickers)||!savedStickers.length)&&typeof window.lrGetStickerItems==='function') savedStickers=await window.lrGetStickerItems();
-    if(aiStickerSyncEnabled&&(!Array.isArray(savedStickers)||!savedStickers.length)){
+    if(turnStickerEnabled&&typeof window.LRStickerCenter?.getAiItems==='function') savedStickers=await window.LRStickerCenter.getAiItems();
+    if(turnStickerEnabled&&(!Array.isArray(savedStickers)||!savedStickers.length)&&typeof window.lrGetStickerItems==='function') savedStickers=await window.lrGetStickerItems();
+    if(turnStickerEnabled&&(!Array.isArray(savedStickers)||!savedStickers.length)){
       const local=JSON.parse(localStorage.getItem('love-record-stickers-v1')||'[]');
       if(Array.isArray(local)&&local.length) savedStickers=local;
     }
   }catch(stickerReadError){console.warn('[LOVE RECORD] AI sticker library read failed',stickerReadError);}
   if(!Array.isArray(savedStickers)) savedStickers=[];
   const stickerTags=x=>[...new Set([...(Array.isArray(x?.categories)?x.categories:[]),x?.category].map(v=>String(v||'').trim()).filter(Boolean))];
-  const stickerPrompt=aiStickerSyncEnabled?savedStickers.map(x=>`${x.id}（分类：${stickerTags(x).join('、')||'未分类'}${x.name?'；名称：'+x.name:''}）`).join('；'):'';
-  const worldBookPrompt=getWorldBookPromptContext();const imageReadingRule=recentContext.hasImages?'\n用户最近发送了真实图片或表情包，图片已随消息附上。你必须先观察图像内容，再结合聊天语境回应；不要把图片只当作文本标签。若图片不可见或模型不支持图像输入，必须诚实说明，不要编造画面细节。':'';const system='你正在 LOVE RECORD 中扮演联系人「'+p.name+'」。身份：'+(p.role||'')+'。性格：'+(p.personality||'')+'。外貌：'+(p.appearance||'')+'。说话方式：'+(p.speech||'')+'。背景：'+(p.background||'')+'。角色规则：'+(p.instructions||'保持人物一致，自然聊天，不要替用户决定行动或情绪。')+'。请遵守下面世界书中的设定；当设定与一般默认知识冲突时，以用户的世界书为准。世界书内容：\n'+(worldBookPrompt||'暂无已保存世界书条目')+'。\n请像真实聊天对象一样自然回复，不要输出 JSON。若用户明确要求你替 TA 点外卖或买东西，且你愿意主动安排，请在回复末尾另起一行输出机器指令 [[LR_AI_ORDER:food|菜品关键词]] 或 [[LR_AI_ORDER:shop|商品关键词]]；关键词必须是你建议的具体商品名称。不要在未被要求或未明确表达下单意愿时输出指令。订单只是本地模拟、需用户确认地址，不要声称已真实付款或配送。\n用户上传的真实表情包库（只能使用以下 ID）：'+(aiStickerSyncEnabled?(stickerPrompt||'目前没有可用表情包'):'当前用户已关闭 AI 表情包同步')+'。'+(aiStickerSyncEnabled?'你可以像真实聊天一样自主决定是否发送表情包，但必须按当下情绪和语境选择；如要发送，必须在回复中输出独立机器标记 [[LR_STICKER:准确ID]]，ID 必须逐字来自上述清单。一次最多发一张。绝对不要输出「[表情包：…]」「发了一个表情包」等文字来代替标记，也不要编造清单外的表情包；若没有合适的，就不发。前端会把有效标记转换成用户上传的原图消息。':'不要发送或引用表情包。');
-  let requestMessages=[{role:'system',content:system+imageReadingRule},...recent];
+  const stickerPrompt=turnStickerEnabled?savedStickers.map(x=>`${x.id}（分类：${stickerTags(x).join('、')||'未分类'}${x.name?'；名称：'+x.name:''}）`).join('；'):'';
+  const marketOrderRule=marketOrderIntent?'\n【本轮订单执行模式】用户已经明确要求你替 TA 点外卖或购买商品。本轮必须真正发起一个模拟订单流程：从以下现有商品目录中选择最合适的 1–2 项，并在正常角色回复末尾另起一行输出准确机器指令 [[LR_AI_ORDER:'+marketOrderKind+'|商品完整名称]]。可选商品：'+marketCatalog.map(x=>x.name).join('、')+'。不要只说“我给你点了”却不触发订单；不要声称已经付款或送达；前端会打开订单确认页，由 user 检查地址并确认。订单模式下禁止发送任何表情包、贴图或 sticker 标记。':'\n只有在用户明确提出购买请求时才可以生成订单机器指令。';const worldBookPrompt=getWorldBookPromptContext();const imageReadingRule=recentContext.hasImages?'\n用户最近发送了真实图片或表情包，图片已随消息附上。你必须先观察图像内容，再结合聊天语境回应；不要把图片只当作文本标签。若图片不可见或模型不支持图像输入，必须诚实说明，不要编造画面细节。':'';const system='你正在 LOVE RECORD 中扮演联系人「'+p.name+'」。身份：'+(p.role||'')+'。性格：'+(p.personality||'')+'。外貌：'+(p.appearance||'')+'。说话方式：'+(p.speech||'')+'。背景：'+(p.background||'')+'。角色规则：'+(p.instructions||'保持人物一致，自然聊天，不要替用户决定行动或情绪。')+'。请遵守下面世界书中的设定；当设定与一般默认知识冲突时，以用户的世界书为准。世界书内容：\n'+(worldBookPrompt||'暂无已保存世界书条目')+'。\n请像真实聊天对象一样自然回复，不要输出 JSON。若用户明确要求你替 TA 点外卖或买东西，且你愿意主动安排，请在回复末尾另起一行输出机器指令 [[LR_AI_ORDER:food|菜品关键词]] 或 [[LR_AI_ORDER:shop|商品关键词]]；关键词必须是你建议的具体商品名称。不要在未被要求或未明确表达下单意愿时输出指令。订单只是本地模拟、需用户确认地址，不要声称已真实付款或配送。\n用户上传的真实表情包库（只能使用以下 ID）：'+(turnStickerEnabled?(stickerPrompt||'目前没有可用表情包'):(marketOrderIntent?'本轮是订单处理，不使用表情包':'当前用户已关闭 AI 表情包同步'))+'。'+(turnStickerEnabled?'你可以像真实聊天一样自主决定是否发送表情包，但必须按当下情绪和语境选择；如要发送，必须在回复中输出独立机器标记 [[LR_STICKER:准确ID]]，ID 必须逐字来自上述清单。一次最多发一张。绝对不要输出「[表情包：…]」「发了一个表情包」等文字来代替标记，也不要编造清单外的表情包；若没有合适的，就不发。前端会把有效标记转换成用户上传的原图消息。':'不要发送或引用表情包。');
+  let requestMessages=[{role:'system',content:system+imageReadingRule+marketOrderRule},...recent];
   let r=await fetchTimeout(state.apiBase.replace(/\/+$/,'')+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+state.apiKey,'Accept':'application/json'},body:JSON.stringify({model:state.apiModel,messages:requestMessages,stream:false})},60000);
   let raw=await r.text();
   if(!r.ok&&recentContext.hasImages&&imageInputUnsupported(r.status,raw)){
     console.warn('[LOVE RECORD] API does not accept image input; retrying with descriptive text fallback');
-    requestMessages=[{role:'system',content:system+'\n当前 API 模型拒绝图像输入。用户可能发送了图片或表情包，但你无法查看图像本身；只能依据消息文字和标签回应，不能假称看到了图片。'},...recentContext.textOnlyMessages];
+    requestMessages=[{role:'system',content:system+marketOrderRule+'\n当前 API 模型拒绝图像输入。用户可能发送了图片或表情包，但你无法查看图像本身；只能依据消息文字和标签回应，不能假称看到了图片。'},...recentContext.textOnlyMessages];
     r=await fetchTimeout(state.apiBase.replace(/\/+$/,'')+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+state.apiKey,'Accept':'application/json'},body:JSON.stringify({model:state.apiModel,messages:requestMessages,stream:false})},60000);
     raw=await r.text();
   }
-  if(!r.ok)throw new Error('HTTP '+r.status+' · '+raw.slice(0,180));const data=JSON.parse(raw);let reply=extractAIText(data);if(!reply)throw new Error('没有收到有效回复');const marketOrderIntent=/(?:点.{0,3}外卖|叫.{0,3}外卖|订.{0,3}外卖|点餐|帮我买|替我买|买东西|购物|下单|点一份)/i.test(textValue)&&!/(?:发|给我|来一张|发送|用).*(?:表情包|贴图|贴纸)/i.test(textValue);const stickerMatches=aiStickerSyncEnabled&&!marketOrderIntent?[...reply.matchAll(/\[\[LR_STICKER:([^\]]+)\]\]/gi)].map(m=>String(m[1]).trim()).slice(0,1):[];
+  if(!r.ok)throw new Error('HTTP '+r.status+' · '+raw.slice(0,180));const data=JSON.parse(raw);let reply=extractAIText(data);if(!reply)throw new Error('没有收到有效回复');const stickerMatches=turnStickerEnabled?[...reply.matchAll(/\[\[LR_STICKER:([^\]]+)\]\]/gi)].map(m=>String(m[1]).trim()).slice(0,1):[];
   reply=reply.replace(/\[\[LR_STICKER:[^\]]+\]\]/gi,'').trim();
   // Robust fallback: models sometimes describe a sticker instead of returning the required ID marker.
   const stickerCategories={
@@ -2763,7 +2768,7 @@ async function sendChatMessage(){
   const filenameMatch=reply.match(/[【\[]([^】\]]+\.(?:png|jpe?g|gif|webp|bmp))】?\]/i)||reply.match(/【([^】]+\.(?:png|jpe?g|gif|webp|bmp))】/i);
   const naturalStickerMention=/(?:表情包|贴图|贴纸)/i.test(reply);
   const cueText=[textValue,reply,filenameMatch?filenameMatch[1]:''].join('\n');
-  if(aiStickerSyncEnabled&&!marketOrderIntent&&!stickerMatches.length&&savedStickers.length&&(userAskedSticker||naturalStickerMention||/\[表情包[：:]/i.test(reply))){
+  if(turnStickerEnabled&&!stickerMatches.length&&savedStickers.length&&(userAskedSticker||naturalStickerMention||/\[表情包[：:]/i.test(reply))){
     let category=findCategory(textValue);
     if(!category)category=findCategory(reply);
     if(!category&&filenameMatch){
@@ -2794,7 +2799,7 @@ async function sendChatMessage(){
     reply=reply.replace(/(?:配字|文字|字幕)\s*[：:]\s*[^。！？\n]+[。！？]?/gi,'').trim();
   }
   if(!stickerMatches.length&&naturalStickerMention&&!savedStickers.length)console.warn('[LOVE RECORD] AI referenced a sticker but the saved sticker library is empty.');
-  const orderMatch=reply.match(/\[\[LR_AI_ORDER:(food|shop)\|([^\]]+)\]\]/i);if(orderMatch&&window.LoveRecordLifeApps?.createAIOrder){reply=reply.replace(orderMatch[0],'').trim();const made=await window.LoveRecordLifeApps.createAIOrder(orderMatch[1].toLowerCase()==='food'?'food':'shop',activeChatContactId,[orderMatch[2].trim()]);if(made.ok){toast('请确认订单地址');}else{toast('暂未找到对应商品，请换个商品名称再试');}}else if(/(?:测试|试一下|测试一下).*(?:外卖|点餐|购物|买东西)|(?:外卖|点餐|购物|买东西).*(?:测试|试一下)/i.test(textValue)&&window.LoveRecordLifeApps?.createAITestOrder){const testKind=/(?:购物|买东西)/.test(textValue)&&!/(?:外卖|点餐)/.test(textValue)?'shop':'food';const made=await window.LoveRecordLifeApps.createAITestOrder(testKind,activeChatContactId);if(made.ok){toast('请确认订单地址');}else{toast('暂未找到可用商品，请检查商品目录');}}const latest=readChatThreads(),thread=latest[activeChatContactId]||[];if(reply)thread.push({role:'assistant',text:reply,at:Date.now()});if(stickerMatches.length){for(const sid of stickerMatches){
+  const orderMatch=reply.match(/\[\[LR_AI_ORDER:(food|shop)\|([^\]]+)\]\]/i);if(orderMatch)reply=reply.replace(orderMatch[0],'').trim();if(marketOrderIntent){reply=reply.replace(/\[\[LR_STICKER:[^\]]+\]\]/gi,'').replace(/^\s*\[\s*表情包\s*[：:]\s*[^\]】]+[\]】]\s*$/gim,'').trim();}if(marketOrderIntent&&window.LoveRecordLifeApps?.createAIOrderForContext){const orderKind=marketOrderKind||'food';const candidateNames=orderMatch&&orderMatch[1].toLowerCase()===orderKind?[orderMatch[2].trim()]:[];const fallbackText=[textValue,reply].join('\n');const matched=window.LoveRecordLifeApps.findProductsInText?.(orderKind,fallbackText)||[];if(!candidateNames.length&&matched.length)candidateNames.push(...matched.map(x=>x.name));const made=await window.LoveRecordLifeApps.createAIOrderForContext(orderKind,{chatContextType:'single',contactId:String(activeChatContactId),contactName:String(p.name||'')},candidateNames,{allowDefault:true,fallbackText});if(made.ok){if(/(?:已经|已替你|已经替你).{0,5}(?:下单|付款|支付|送达|发出)|(?:骑手|外卖小哥).{0,10}(?:马上|快|就要|已经)?(?:就)?(?:到|送到|出发)/i.test(reply)){reply=reply.replace(/[^。！？\n]*(?:已经|已替你|已经替你).{0,5}(?:下单|付款|支付|送达|发出)[^。！？\n]*[。！？]?|[^。！？\n]*(?:骑手|外卖小哥).{0,10}(?:马上|快|就要|已经)?(?:就)?(?:到|送到|出发)[^。！？\n]*[。！？]?/g,'').trim();reply=[reply,'我先替你选好商品啦，确认收货信息后才会生成模拟订单。'].filter(Boolean).join('\n');}toast('已为你选好商品，请确认订单地址 ♡');}else{toast('生活集市暂时无法准备订单：'+(made.reason||'请稍后重试'));}}else if(marketOrderIntent){toast('生活集市模块尚未就绪，请重新打开聊天后再试');}const latest=readChatThreads(),thread=latest[activeChatContactId]||[];if(reply)thread.push({role:'assistant',text:reply,at:Date.now()});if(stickerMatches.length){for(const sid of stickerMatches){
     let sticker=null;
     try{if(typeof window.LRStickerCenter?.prepareAiSticker==='function')sticker=await window.LRStickerCenter.prepareAiSticker(sid)}catch(error){console.warn('[LOVE RECORD] AI sticker preparation failed',error)}
     if(!sticker)sticker=savedStickers.find(x=>String(x.id)===sid)||null;
@@ -3999,10 +4004,10 @@ body.lr-user-app-open{overflow:hidden}
  <div class="lr-user-app-top"><button class="lr-user-app-close" id="lrStoreUserAppClose" type="button" aria-label="关闭应用">‹</button><strong id="lrStoreUserAppTitle">应用</strong><span style="width:34px"></span></div>
  <iframe id="lrStoreUserAppIframe" title="LR 用户应用" sandbox="allow-scripts allow-forms"></iframe>
 </div>
-<script src="./life-apps.js?v=2"></script>
+<script src="./life-apps.js?v=4"></script>
 <script src="./lr-store-runtime.js?v=3"></script>
 <script src="./home-fixed-layout-v1.js?v=9"></script>
-<script src="./lr-group-chat-v1.js?v=34"></script>
+<script src="./lr-group-chat-v1.js?v=36"></script>
   <script src="./lr-call-system-v1.js?v=7"></script>
 <script src="./lr-sticker-center-v1.js?v=5"></script>
 <script src="./firebase-config.js?v=7"></script>

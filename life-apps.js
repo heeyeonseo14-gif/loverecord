@@ -129,14 +129,14 @@
  function liveChatContext(){
   const next={...context};
   try{const group=sessionStorage.getItem('lr-life-active-group'),contact=sessionStorage.getItem('lr-life-active-contact');if(group){next.groupId=String(group);delete next.contactId;delete next.contactName}else if(contact){next.contactId=String(contact);delete next.groupId;delete next.groupName}}catch(e){}
-  if(next.groupId){next.chatContextType='group';next.contactId=''}else if(next.contactId){next.chatContextType='single';next.groupId=''}else next.chatContextType='none';
+  if(next.groupId){next.chatContextType='group';if(!next.contactId)delete next.contactId}else if(next.contactId){next.chatContextType='single';next.groupId=''}else next.chatContextType='none';
   return next;
  }
  function submitOrder(){
   const form=modal.querySelector('#lrLifeCheckoutForm');if(!form)return;const fd=new FormData(form),recipient=String(fd.get('recipient')||'').trim(),address=String(fd.get('address')||'').trim();
   if(!recipient||!address){toast('请填写收货人和收货地址');return}const rows=cartRows();if(!rows.length){toast('购物袋还是空的');return}
   const chatCtx=liveChatContext();db.recipient=recipient;db.phone=String(fd.get('phone')||'').trim();db.address=address;
-  const fee=mode==='food'?4:5,total=cartTotal()+fee,createdAt=Date.now();const order={id:id(),orderNo:'LR'+new Date(createdAt).toISOString().replace(/[-:TZ.]/g,'').slice(0,12)+Math.random().toString(10).slice(2,4),kind:mode,items:rows.map(x=>({id:x.id,name:x.name,qty:x.qty,price:x.price})),subtotal:cartTotal(),fee,total,recipient,phone:db.phone,address,note:String(fd.get('note')||'').trim(),createdAt,status:'已创建（模拟）',statusStep:0,simStatusEnabled:true,placedBy,senderName:context.contactName||'',contactId:String(chatCtx.contactId||''),groupId:String(chatCtx.groupId||''),chatContextType:chatCtx.chatContextType};
+  const fee=mode==='food'?4:5,total=cartTotal()+fee,createdAt=Date.now();const order={id:id(),orderNo:'LR'+new Date(createdAt).toISOString().replace(/[-:TZ.]/g,'').slice(0,12)+Math.random().toString(10).slice(2,4),kind:mode,items:rows.map(x=>({id:x.id,name:x.name,qty:x.qty,price:x.price})),subtotal:cartTotal(),fee,total,recipient,phone:db.phone,address,note:String(fd.get('note')||'').trim(),createdAt,status:'已创建（模拟）',statusStep:0,simStatusEnabled:true,placedBy,senderName:context.contactName||'',contactId:String(chatCtx.contactId||context.contactId||''),groupId:String(chatCtx.groupId||''),chatContextType:chatCtx.chatContextType};
   db.orders.push(order);db.orders=db.orders.slice(-80);if(!saveDB()){db.orders.pop();return}cart[mode]={};
   const detail={orderId:order.id,orderKind:mode,placedBy,orderNo:order.orderNo,items:order.items,total,contactId:order.contactId,groupId:order.groupId,chatContextType:order.chatContextType,senderName:order.senderName,recipient:order.recipient,address:order.address};
   window.dispatchEvent(new CustomEvent('lr-life-order-created',{detail}));view='orders';render();toast('订单已创建（模拟），正在安排接单与配送');advanceOrderStatuses();
@@ -144,9 +144,31 @@
  function modalDelegatedSubmit(){if(modal?.dataset.submitBound)return;const root=ensureModal();root.dataset.submitBound='1';root.addEventListener('submit',e=>{if(e.target?.id==='lrLifeCheckoutForm'){e.preventDefault();submitOrder()}else if(e.target?.id==='lrLifeCustomForm'){e.preventDefault();submitCustomProduct(e.target)}})}
  modalDelegatedSubmit();
 
- function findProduct(kind,keyword){const raw=String(keyword||'').trim().toLowerCase();if(!raw)return null;const norm=s=>String(s||'').toLowerCase().replace(/[\s，,。.!！?？·\-_]/g,'');const q=norm(raw);const list=catalog[kind];return list.find(p=>[p.name,...p.aliases].some(n=>norm(n)===q))||list.find(p=>[p.name,...p.aliases].some(n=>norm(n).includes(q)||q.includes(norm(n))))||null}
- async function createAIOrder(kind,contactId,keywords){const k=kind==='shop'?'shop':'food',names=Array.isArray(keywords)?keywords:[keywords],matches=names.map(x=>findProduct(k,x)).filter(Boolean);if(!matches.length)return {ok:false,reason:'商品目录中没有匹配商品'};open(k);context.contactId=String(contactId||context.contactId||'');context.groupId='';context.chatContextType='single';const people=window.state?.people||[];const person=people.find(x=>String(x.id)===context.contactId);context.contactName=person?.name||context.contactName||'';try{sessionStorage.setItem('lr-life-active-contact',context.contactId);sessionStorage.removeItem('lr-life-active-group')}catch(e){}try{localStorage.setItem('lr-life-chat-context-v1',JSON.stringify({...context,at:Date.now()}))}catch(e){}placedBy='ai';cart[k]={};matches.slice(0,5).forEach(p=>cart[k][p.id]=(cart[k][p.id]||0)+1);view='checkout';render();toast('角色已选好商品，请检查地址并确认订单');return {ok:true,items:matches.map(x=>x.name)}}
- async function createAITestOrder(kind,contactId){const k=kind==='shop'?'shop':'food';return createAIOrder(k,contactId,[catalog[k][0].name])}
+ function normalizeProductText(value){return String(value||'').toLowerCase().replace(/[\s，,。.!！?？·\-_：:、“”‘’\/]/g,'')}
+ function findProduct(kind,keyword){const raw=String(keyword||'').trim().toLowerCase();if(!raw)return null;const norm=normalizeProductText;const q=norm(raw),list=catalog[kind]||[];return list.find(p=>[p.name,...(p.aliases||[])].some(n=>norm(n)===q))||list.find(p=>[p.name,...(p.aliases||[])].some(n=>norm(n).includes(q)||q.includes(norm(n))))||null}
+ function isOrderIntent(value){const text=String(value||'').trim();if(!text)return false;if(/(?:不要|别|不用|不需要|不想|没必要).{0,5}(?:点|叫|订|买|下单|购物)|(?:怎么点外卖|如何点外卖|点外卖教程|外卖怎么用)/i.test(text))return false;if(/(?:昨天|前天|上次|之前|刚才|刚刚|早些时候).{0,10}(?:点了|买了|叫了|订了|下单了|点过|买过|叫过|订过|点的|买的|叫的|订的)|(?:已经|已)(?:点了|买了|叫了|订了|下单)/i.test(text)&&!/(?:再|重新|再帮我|再给我|这次|现在).{0,5}(?:点|买|叫|订|下单)/i.test(text))return false;const stickerOnly=/(?:发|给我|来一张|来个|发送|用|展示).{0,5}(?:表情包|贴图|贴纸)/i.test(text)&&!/(?:外卖|点餐|买东西|购物|下单|帮我买)/i.test(text);if(stickerOnly)return false;const hasMarket=/(?:外卖|点餐|餐品|吃的|饭|菜|奶茶|咖啡|饮料|豆浆|果汁|零食|纸巾|抽纸|意面|寿司|沙拉|薯条|鸡翅|蛋糕|粥|面条|汉堡|披萨|香薰|笔记本|水杯|保温杯|护手霜|鲜花|花束|一束花|买花|送花|手机支架|耳机|礼物|日用品|衣服|鞋子|包包|家居|购物|买东西|商品|下单|订购|点一份|点个|点一杯|点杯|买一份|买一杯|买点|买个|买杯)/i.test(text);const hasAction=/(?:帮我|给我|替我|帮你|给你|替你|你去|你帮|点|叫|订|买|下单|安排|来一份|弄一份|购买)/i.test(text);return hasMarket&&hasAction}
+ function inferOrderKind(value){const text=String(value||'');if(/(?:购物|买东西|商品|网购|礼物|日用品|衣服|鞋子|包包|家居|鲜花|花束|一束花|买花|送花|纸巾|抽纸|笔记本|香薰|水杯|保温杯|护手霜|鲜花|花束|手机支架|耳机)/i.test(text)&&!/(?:外卖|点餐|餐品|吃的|饭|菜|奶茶|咖啡|零食)/i.test(text))return 'shop';return 'food'}
+ function findProductsInText(kind,value){const text=normalizeProductText(value);if(!text)return [];const list=(catalog[kind]||[]).slice().sort((a,b)=>Math.max(b.name.length,...(b.aliases||[]).map(x=>x.length))-Math.max(a.name.length,...(a.aliases||[]).map(x=>x.length)));const found=[];for(const product of list){const terms=[product.name,...(product.aliases||[])].map(normalizeProductText).filter(x=>x.length>=2);if(terms.some(term=>text.includes(term))&&!found.some(x=>x.id===product.id))found.push(product)}return found.slice(0,5)}
+ async function createAIOrderForContext(kind,chatInfo={},keywords=[],options={}){
+  const k=kind==='shop'?'shop':'food',info=typeof chatInfo==='string'?{chatContextType:'single',contactId:chatInfo}:({...chatInfo});
+  const chatContextType=info.chatContextType==='group'||info.groupId?'group':'single';
+  const contactId=chatContextType==='single'?String(info.contactId||''):String(info.contactId||'');
+  const groupId=chatContextType==='group'?String(info.groupId||''):'';
+  const searchText=[...(Array.isArray(keywords)?keywords:[keywords]),options.fallbackText||''].filter(Boolean).join(' ');
+  let matches=(Array.isArray(keywords)?keywords:[keywords]).map(x=>findProduct(k,x)).filter(Boolean);
+  if(!matches.length&&searchText)matches=findProductsInText(k,searchText);
+  if(!matches.length&&options.allowDefault!==false)matches=[(catalog[k]||[])[0]].filter(Boolean);
+  if(!matches.length)return {ok:false,reason:'商品目录中没有匹配商品'};
+  context={...context,contactId,contactName:String(info.contactName||''),groupId,groupName:String(info.groupName||''),chatContextType,at:Date.now()};
+  try{if(groupId){sessionStorage.setItem('lr-life-active-group',groupId);sessionStorage.removeItem('lr-life-active-contact')}else{sessionStorage.setItem('lr-life-active-contact',contactId);sessionStorage.removeItem('lr-life-active-group')}}catch(e){console.warn('[LOVE RECORD] AI order chat context session write failed',e)}
+  try{localStorage.setItem('lr-life-chat-context-v1',JSON.stringify(context))}catch(e){console.warn('[LOVE RECORD] AI order chat context save failed',e)}
+  open(k);context={...context,contactId,contactName:String(info.contactName||''),groupId,groupName:String(info.groupName||''),chatContextType,at:Date.now()};
+  try{if(groupId){sessionStorage.setItem('lr-life-active-group',groupId);sessionStorage.removeItem('lr-life-active-contact')}else{sessionStorage.setItem('lr-life-active-contact',contactId);sessionStorage.removeItem('lr-life-active-group')}}catch(e){}
+  try{localStorage.setItem('lr-life-chat-context-v1',JSON.stringify(context))}catch(e){}
+  placedBy='ai';cart[k]={};matches.slice(0,5).forEach(product=>cart[k][product.id]=(cart[k][product.id]||0)+1);view='checkout';render();toast('角色已为你选好商品，请检查地址并确认订单');return {ok:true,kind:k,items:matches.map(x=>x.name),contactId,groupId,chatContextType}
+ }
+ async function createAIOrder(kind,contactId,keywords){const people=window.state?.people||[];const person=people.find(x=>String(x.id)===String(contactId));return createAIOrderForContext(kind,{chatContextType:'single',contactId:String(contactId||''),contactName:person?.name||''},keywords,{allowDefault:false})}
+ async function createAITestOrder(kind,contactId){return createAIOrderForContext(kind,{chatContextType:'single',contactId:String(contactId||''),contactName:(window.state?.people||[]).find(x=>String(x.id)===String(contactId))?.name||''},[],{allowDefault:true})}
  const orderStages={
   food:[{after:0,status:'已创建（模拟）',label:'等待商家接单'},{after:3000,status:'商家已接单',label:'商家接单'},{after:8000,status:'餐食准备中',label:'正在准备'},{after:15000,status:'骑手配送中',label:'配送途中'},{after:26000,status:'已送达',label:'已送达'}],
   shop:[{after:0,status:'订单已确认',label:'订单确认'},{after:4000,status:'正在打包',label:'正在打包'},{after:10000,status:'商品已发出',label:'已发货'},{after:18000,status:'配送中',label:'运输途中'},{after:30000,status:'已送达',label:'已送达'}]
@@ -168,6 +190,6 @@
  window.addEventListener('pageshow',advanceOrderStatuses);
  // Backfill missing chat order cards from local orders created by the earlier build.
  window.setTimeout(()=>{for(const order of db.orders){if(!order.contactId&&!order.groupId)continue;const detail={orderId:order.id,orderKind:order.kind,placedBy:order.placedBy||'user',orderNo:order.orderNo,items:order.items||[],total:order.total,contactId:order.contactId||'',groupId:order.groupId||'',chatContextType:order.chatContextType||(order.groupId?'group':order.contactId?'single':'none'),senderName:order.senderName||'',recipient:order.recipient||'',address:order.address||''};window.dispatchEvent(new CustomEvent('lr-life-order-created',{detail}))}},900);
- window.LoveRecordLifeApps={...(window.LoveRecordLifeApps||{}),__lrLifeMarketReady:true,open,close,createAIOrder,createAITestOrder,getOrders:()=>db.orders.slice(),getCart:()=>({food:{...cart.food},shop:{...cart.shop}}),getCustomProducts:()=>db.customProducts.slice()};
+ window.LoveRecordLifeApps={...(window.LoveRecordLifeApps||{}),__lrLifeMarketReady:true,open,close,createAIOrder,createAITestOrder,createAIOrderForContext,isOrderIntent,inferOrderKind,findProductsInText,getCatalog:(kind)=>((catalog[kind==='shop'?'shop':'food']||[]).map(p=>({...p}))),getOrders:()=>db.orders.slice(),getCart:()=>({food:{...cart.food},shop:{...cart.shop}}),getCustomProducts:()=>db.customProducts.slice()};
  installStyle();
 })();

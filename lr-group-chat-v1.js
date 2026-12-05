@@ -373,12 +373,17 @@ async function generateGroupTurn(group,userMessage,turn){
  busy=true;$('lrGroupSend').disabled=true;$('lrGroupSend').textContent='…';const aiButton=$('lrGroupAiCall');if(aiButton){aiButton.disabled=true;aiButton.setAttribute('aria-busy','true')}$('lrGroupHint').textContent='角色正在思考谁适合加入对话…';
  try{
   const historyMsgs=(await listMessages(group.id)).filter(m=>m.senderType==='user'||m.senderType==='character').slice(-Math.max(1,Math.min(100,Number(group.memoryCount)||50)));const latestUserMessage=[...historyMsgs].reverse().find(m=>m.senderType==='user')||null;const latestUserText=String(latestUserMessage?.text||'');const history=historyMsgs.map(m=>{const sender=m.senderType==='user'?groupUserNickname(group):m.senderType==='system'?'系统':(m.senderNameSnapshot||getName(m.senderId));const quoted=m.quoteMessageId?`（引用 ${m.quotedSenderName||'消息'}：${String(m.quotedText||'').slice(0,160)}）`:'';return `[消息ID:${m.id}] [消息时间：${exactGroupDateTime(m.createdAt,group)}] ${sender}：${String(m.text||({image:'[图片]',sticker:'[表情包]',transfer:'[转账卡]',location:'[位置卡]'}[m.kind]||'')).slice(0,700)}${quoted}`}).join('\n');
+  const activeUserText=String(userMessage?.text||latestUserText||'');
+  const marketOrderIntent=!!window.LoveRecordLifeApps?.isOrderIntent?.(activeUserText);
+  const marketOrderKind=window.LoveRecordLifeApps?.inferOrderKind?.(activeUserText)||'food';
+  const marketCatalog=marketOrderIntent?(window.LoveRecordLifeApps?.getCatalog?.(marketOrderKind)||[]):[];
   let stickerEnabled=true;try{const pref=localStorage.getItem('love-record-ai-sticker-sync-v1');stickerEnabled=pref===null||pref==='1'}catch(_){}
-  // Load the real library and verify each attachment can be read before exposing it to AI.
+  // A turn that is handling a real market request must not be interpreted as a sticker turn.
+  if(marketOrderIntent)stickerEnabled=false;
   const stickerItems=stickerEnabled?await getUsableGroupStickers():[];
   if(stickerEnabled&&!stickerItems.length)console.warn('[LOVE RECORD] sticker sync is on, but no readable saved sticker images were found.');
-  const system=buildGroupSystem(group,members,history,stickerItems,stickerEnabled);
-  const activeUserText=String(userMessage?.text||latestUserText||'');
+  const orderSystemRule=marketOrderIntent?`\n【本轮订单执行模式】用户明确要求群内角色代为点外卖或购买商品。请由被点名的角色优先回应；如果没有点名，则由最适合的群成员回应。请从以下真实商品目录选择 1–2 项：${marketCatalog.map(x=>x.name).join('、')}。在该角色正常消息末尾另起一行附加机器指令 [[LR_AI_ORDER:${marketOrderKind}|商品完整名称]]。不要只口头说已经下单；不要声称已付款或已送达；前端会打开模拟结算页，必须由 user 检查地址并确认。本轮严禁发送表情包、贴图或任何 sticker 标记。`:' ';
+  const system=buildGroupSystem(group,members,history,stickerItems,stickerEnabled)+orderSystemRule;
   const mentionNames=members.filter(m=>activeUserText.includes('@'+m.name)||activeUserText.includes('@'+getName(m.contactId))).map(m=>m.name||getName(m.contactId));
   const imageContext=await buildGroupImageContext(historyMsgs);
   const userPrompt=userMessage?.manualTrigger
@@ -400,7 +405,7 @@ async function generateGroupTurn(group,userMessage,turn){
   const limit=groupReplyLimit(group);const rawMessages=Array.isArray(parsed.messages)?parsed.messages:[];let count=0;
   const mentionedMember=members.find(m=>mentionNames.some(n=>String(n).toLocaleLowerCase()===String(m.name||getName(m.contactId)).toLocaleLowerCase()));
   const messageById=new Map(historyMsgs.map(m=>[String(m.id),m]));
-  const outgoing=[];
+  const outgoing=[];let groupOrderSpec=null;
   const stickerById=new Map(stickerItems.map(x=>[String(x.id),x]));let stickerSentThisTurn=false;
   for(const item of rawMessages){
    if(outgoing.length>=limit)break;
@@ -409,6 +414,10 @@ async function generateGroupTurn(group,userMessage,turn){
    if(!senderId)continue;
    const member=members.find(m=>String(m.contactId)===senderId);if(!member)continue;
    let text=stripInternalGroupTimeLabel(item?.text??item?.content??item?.message??'');
+   if(marketOrderIntent)text=text.replace(/\[\[LR_STICKER\s*:[^\]]+\]\]/gi,'').replace(/^\s*\[\s*表情包\s*[：:]\s*[^\]】]+[\]】]\s*$/gim,'').trim();
+   const orderMarker=text.match(/\[\[LR_AI_ORDER:(food|shop)\|([^\]]+)\]\]/i);
+   if(marketOrderIntent&&orderMarker&&!groupOrderSpec)groupOrderSpec={kind:orderMarker[1].toLowerCase(),keyword:orderMarker[2].trim(),contactId:String(senderId),contactName:String(member.name||getName(senderId))};
+   if(orderMarker)text=text.replace(orderMarker[0],'').trim();
    const quoteId=String(item?.quoteMessageId||item?.replyToId||item?.quoteId||'').trim();
    const quoted=quoteId?messageById.get(quoteId):null;
    const quoteFields=quoted?{quoteMessageId:String(quoted.id),quotedSenderName:quoted.senderType==='user'?groupUserNickname(group):(quoted.senderNameSnapshot||getName(quoted.senderId)),quotedText:quoted.text||({image:'[图片]',sticker:'[表情包]',transfer:'[转账卡]',location:'[位置卡]'}[quoted.kind]||'[消息]'),quotedSenderType:quoted.senderType}:{};
@@ -458,8 +467,8 @@ async function generateGroupTurn(group,userMessage,turn){
   const requestMessageId=String(userMessage?.id||(userMessage?.manualTrigger?latestUserMessage?.id:''));
   const handledStickerRequestIds=Array.isArray(group.aiStickerRequestHandledMessageIds)?group.aiStickerRequestHandledMessageIds.map(String):[];
   const stickerRequestAlreadyHandled=!!requestMessageId&&handledStickerRequestIds.includes(requestMessageId);
-  const explicitStickerRequest=!stickerRequestAlreadyHandled&&/(?:表情包|贴图|贴纸)/i.test(requestText)&&/(?:发|给|来|发送|用|测试|试一下|看看|展示)/i.test(requestText);
-  const modelStickerIntent=rawMessages.some(item=>/(?:表情包|贴图|贴纸)/i.test(String(item?.text??item?.content??item?.message??'')));
+  const explicitStickerRequest=!marketOrderIntent&&!stickerRequestAlreadyHandled&&/(?:表情包|贴图|贴纸)/i.test(requestText)&&/(?:发|给|来|发送|用|测试|试一下|看看|展示)/i.test(requestText);
+  const modelStickerIntent=!marketOrderIntent&&rawMessages.some(item=>/(?:表情包|贴图|贴纸)/i.test(String(item?.text??item?.content??item?.message??'')));
   const alreadyHasSticker=outgoing.some(message=>message.kind==='sticker');
   if(stickerEnabled&&stickerItems.length&&!alreadyHasSticker&&(explicitStickerRequest||modelStickerIntent)){
    const combined=[requestText,...rawMessages.map(item=>String(item?.text??item?.content??item?.message??''))].join('\n');
@@ -486,6 +495,18 @@ async function generateGroupTurn(group,userMessage,turn){
   if(explicitStickerRequest&&!outgoing.some(message=>message.kind==='sticker')){
    if(!stickerEnabled)notify('请先在表情包收藏中开启「AI 同步使用表情包图片」。');
    else if(!stickerItems.length)notify('表情包同步已开启，但暂时读取不到收藏图片附件；请重新上传这张表情包后再试。');
+  }
+  if(marketOrderIntent&&window.LoveRecordLifeApps?.createAIOrderForContext){
+   const allReplyText=rawMessages.map(item=>String(item?.text??item?.content??item?.message??'')).join('\n');
+   const mentionedByName=members.find(member=>{const names=[member.name,getName(member.contactId)].map(x=>String(x||'').trim()).filter(x=>x.length>=2);return names.some(name=>activeUserText.toLocaleLowerCase().includes(name.toLocaleLowerCase()))});
+   const fallbackActor=members.find(member=>outgoing.some(message=>String(message.senderId)===String(member.contactId)))||mentionedMember||members[0];
+   const actor=(groupOrderSpec?members.find(member=>String(member.contactId)===String(groupOrderSpec.contactId)):null)||mentionedByName||fallbackActor;
+   if(actor&&!outgoing.some(message=>String(message.senderId)===String(actor.contactId)&&message.text))outgoing.push({senderType:'character',senderId:String(actor.contactId),senderNameSnapshot:String(actor.name||getName(actor.contactId)),senderRoleSnapshot:String(actor.role||''),turnId:turn.id,text:'我先帮你挑好啦，看看这份合不合胃口～确认一下收货信息就好。'});
+   const kind=groupOrderSpec?.kind||marketOrderKind||'food';
+   const keywords=groupOrderSpec?.keyword?[groupOrderSpec.keyword]:(window.LoveRecordLifeApps.findProductsInText?.(kind,activeUserText+'\n'+allReplyText)||[]).map(product=>product.name);
+   const orderResult=await window.LoveRecordLifeApps.createAIOrderForContext(kind,{chatContextType:'group',groupId:String(group.id),groupName:String(group.name||'群聊'),contactId:String(actor?.contactId||''),contactName:String(actor?.name||getName(actor?.contactId)||'群成员')},keywords,{allowDefault:true,fallbackText:activeUserText+'\n'+allReplyText});
+   if(orderResult.ok)notify((actor?.name||'角色')+' 已为你选好商品，请确认收货信息 ♡');
+   else notify('生活集市暂时无法准备订单：'+(orderResult.reason||'请稍后重试'));
   }
   for(let index=0;index<outgoing.length&&count<limit;index++){
    const msg={id:makeId('msg'),groupId:group.id,createdAt:nextMessageTimestamp(group),...outgoing[index]};
