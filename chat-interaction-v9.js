@@ -72,7 +72,9 @@
     style.textContent = `
       .chat-compose{display:flex;align-items:flex-end;gap:8px}
       #chatSend{flex:0 0 auto}
-      #lrAskAI{width:46px;height:46px;flex:0 0 46px;border:0;border-radius:16px;background:#b99ac7;color:#fff;font-size:25px;line-height:1;display:grid;place-items:center;box-shadow:0 5px 14px rgba(125,94,143,.16)}
+      /* AI call shares the same primary-button theme token as Send. Keep only its icon sizing here. */
+      #chatConversation .chat-compose #lrAskAI{width:46px;height:46px;min-width:46px;flex:0 0 46px;padding:0;border-radius:17px;font-size:24px;line-height:1;display:grid;place-items:center;box-shadow:0 5px 14px color-mix(in srgb,var(--lr-accent,#b99ac7) 18%,transparent)}
+      #chatConversation .chat-compose #chatSend{height:46px;border-radius:17px}
       #lrAskAI:disabled{opacity:.5}
       #lrChatMessageTools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 2px 9px}
       #lrChatMessageTools[hidden]{display:none!important}
@@ -100,7 +102,7 @@
       #chatSettingsScreen .lr-v9-actions .btn{flex:1;min-width:120px}
       #lrLongMemoryPanel[hidden]{display:none!important}
       .dark-mode #lrChatMessageTools button,.dark-mode #lrUndoToast{background:#211c24;color:#f4eef6;border-color:#3a323e}
-      @media(max-width:420px){#lrAskAI{width:44px;height:44px;flex-basis:44px;border-radius:15px}#chatSettingsScreen .lr-v9-card{padding:14px}}
+      @media(max-width:420px){#chatConversation .chat-compose #lrAskAI{width:44px;height:44px;min-width:44px;flex-basis:44px;border-radius:15px}#chatConversation .chat-compose #chatSend{height:44px;border-radius:15px}#chatSettingsScreen .lr-v9-card{padding:14px}}
     `;
     document.head.appendChild(style);
   }
@@ -132,17 +134,22 @@
       compose.parentNode.insertBefore(undo, compose);
       $('lrUndoButton').addEventListener('click', undoDelete);
     }
-    if (!$('lrAskAI')) {
-      const ask = document.createElement('button');
+    let ask = $('lrAskAI');
+    const send = $('chatSend');
+    if (!ask) {
+      ask = document.createElement('button');
       ask.type = 'button';
       ask.id = 'lrAskAI';
       ask.textContent = '✦';
-      ask.title = '让 AI 回复';
-      ask.setAttribute('aria-label', '让 AI 回复');
+      ask.title = '调用 API，让角色回复';
+      ask.setAttribute('aria-label', '调用 API，让角色回复');
       ask.addEventListener('click', requestAIReply);
-      const send = $('chatSend');
-      if (send) send.insertAdjacentElement('afterend', ask);
     }
+    // Share the .btn.primary class with Send so global appearance/accent changes
+    // always update both controls instead of leaving the AI button fixed purple.
+    ask.classList.add('btn', 'primary', 'lr-chat-ai-call');
+    ask.setAttribute('data-accent-role', 'primary');
+    if (send) send.insertAdjacentElement('beforebegin', ask);
     refreshSelectionUI();
   }
 

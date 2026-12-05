@@ -3580,13 +3580,15 @@ window.addEventListener('lr-life-order-created',e=>{
  const ctx=(()=>{try{return JSON.parse(localStorage.getItem('lr-life-chat-context-v1')||'{}')}catch{return {}}})();
  const kind=o.orderKind==='food'?'food':'shop',placedBy=o.placedBy==='ai'?'ai':'user';
  const names=(o.items||[]).map(x=>(x.name||'商品')+' × '+(x.qty||1)).join('、')||'订单已创建';
- // Prefer the order's frozen context. Never route a single-chat order into a stale group ID.
- const groupId=String(o.groupId||(o.chatContextType==='group'?(ctx.groupId||''):''));
+ // Use the immutable order destination. Historical backfill runs on the home page,
+ // so it must never depend on whichever conversation happens to be active.
+ const groupId=String(o.groupId||'');
  if(groupId&&window.LRGroupChatActions?.appendMessage){
   const sender=String(o.senderName||o.senderNameSnapshot||(placedBy==='ai'?'角色':'我'));
-  window.LRGroupChatActions.appendMessage({senderType:placedBy==='ai'?'character':'user',senderId:String(o.contactId||'user'),senderNameSnapshot:sender,kind:'order',orderId:String(o.orderId||''),orderKind:kind,orderNo:String(o.orderNo||'订单已创建'),orderItems:o.items||[],orderTotal:Number(o.total)||0,arrangedBy:placedBy==='ai'?'character':'user',text:(kind==='food'?'外卖订单：':'购物订单：')+names}).catch(err=>{console.error('[LOVE RECORD] group order message save failed',err);toast('订单已保存，但群聊卡片未能保存：'+(err.message||'请检查储存空间'))});
+  window.LRGroupChatActions.appendMessage({senderType:placedBy==='ai'?'character':'user',senderId:String(o.contactId||'user'),senderNameSnapshot:sender,kind:'order',orderId:String(o.orderId||''),orderKind:kind,orderNo:String(o.orderNo||'订单已创建'),orderItems:o.items||[],orderTotal:Number(o.total)||0,arrangedBy:placedBy==='ai'?'character':'user',text:(kind==='food'?'外卖订单：':'购物订单：')+names},groupId).catch(err=>{console.error('[LOVE RECORD] group order message save failed',err);if(!o.isRestoreReplay)toast('订单已保存，但群聊卡片未能保存：'+(err.message||'请检查储存空间'))});
   return;
  }
+ // Do not route a group order with missing groupId into a stale current group.
  const cid=String(o.contactId||((o.chatContextType!=='group')?ctx.contactId||'':''));
  const person=contactById(cid);if(!cid){console.info('[LOVE RECORD] order saved without an active chat context',o.orderNo);return}
  const threads=readChatThreads(),items=threads[cid]||[];
@@ -3603,7 +3605,7 @@ window.addEventListener('lr-life-order-delivered',e=>{
  const o=e.detail||{},kind=o.orderKind==='food'?'外卖':'商品';
  const msg=(kind==='外卖'?'外卖':'包裹')+'已送达：'+(o.items||[]).map(x=>x.name).filter(Boolean).join('、')+'。记得查收 ♡';
  const groupId=String(o.groupId||'');
- if(groupId&&window.LRGroupChatActions?.appendMessage){window.LRGroupChatActions.appendMessage({senderType:'system',senderId:'life-market',senderNameSnapshot:'生活集市',kind:'text',text:msg}).catch(err=>console.warn('[LOVE RECORD] delivery notice group sync failed',err));return}
+ if(groupId&&window.LRGroupChatActions?.appendMessage){window.LRGroupChatActions.appendMessage({senderType:'system',senderId:'life-market',senderNameSnapshot:'生活集市',kind:'text',text:msg},groupId).catch(err=>console.warn('[LOVE RECORD] delivery notice group sync failed',err));return}
  const cid=String(o.contactId||'');if(!cid)return;const threads=readChatThreads(),items=threads[cid]||[];const marker='[LR_DELIVERED:'+String(o.orderId||o.orderNo||'')+']';if(items.some(m=>String(m.text||'').includes(marker)))return;items.push({role:'assistant',kind:'life-notice',text:marker+' '+msg,at:Date.now()});threads[cid]=items;try{writeChatThreads(threads);if(String(activeChatContactId)===cid)renderChat()}catch(err){console.warn('[LOVE RECORD] delivery notice chat sync failed',err)}
 });
 
@@ -3750,7 +3752,7 @@ if(loveIntro){
   <script src="./chat-settings-upgrade.js?v=27"></script>
   <script src="./chat-save-fix.js?v=100"></script>
   <script src="./chat-bubble-split.js?v=18"></script>
-  <script src="./chat-interaction-v9.js?v=30"></script>
+  <script src="./chat-interaction-v9.js?v=31"></script>
   <script src="./chat-interaction-v11.js?v=55"></script>
   <script src="./chat-ux-v13.js?v=100"></script>
   
@@ -4074,7 +4076,7 @@ body.lr-user-app-open{overflow:hidden}
  <div class="lr-user-app-top"><button class="lr-user-app-close" id="lrStoreUserAppClose" type="button" aria-label="关闭应用">‹</button><strong id="lrStoreUserAppTitle">应用</strong><span style="width:34px"></span></div>
  <iframe id="lrStoreUserAppIframe" title="LR 用户应用" sandbox="allow-scripts allow-forms"></iframe>
 </div>
-<script src="./life-apps.js?v=9"></script>
+<script src="./life-apps.js?v=10"></script>
 <script src="./lr-store-runtime.js?v=3"></script>
 <script src="./home-fixed-layout-v1.js?v=9"></script>
 <script src="./lr-group-chat-v1.js?v=43"></script>
