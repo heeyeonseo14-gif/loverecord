@@ -82,7 +82,7 @@ async function renderGroupList(){const list=ensureGroupList();if(!list)return;tr
  }catch(err){console.warn('[LOVE RECORD] group list render failed',err)}}
 function setChatTopBar(group){const bar=$('systemAppbar'),title=$('systemAppTitle'),action=$('systemAppbarAction'),back=bar?.querySelector('.system-back');bar?.classList.add('show');if(title)title.textContent=settingsOpen?'群聊设置':(group.name||'群聊');if(action){action.hidden=!!settingsOpen;action.textContent='⚙';action.setAttribute('aria-label','群聊设置')}if(back)back.removeAttribute('data-launch-home')}
 function groupMessageBody(m){
- if(m.kind==='image'||m.kind==='sticker')return `<div class="lr-group-attachment" data-group-attachment="${esc(m.attachmentId)}" data-group-attachment-kind="${m.kind}" data-group-attachment-mode="${esc(m.stickerDisplayMode||'')}">图片加载中…</div>`;
+ if(m.kind==='image'||m.kind==='sticker')return `<div class="lr-group-attachment" data-group-attachment="${esc(m.attachmentId??'')}" data-group-remote-url="${m.kind==='sticker'&&/^https:\/\//i.test(String(m.remoteUrl||''))?esc(m.remoteUrl):''}" data-group-attachment-kind="${m.kind}" data-group-attachment-mode="${esc(m.stickerDisplayMode||'')}">图片加载中…</div>`;
  if(m.kind==='transfer'){
   const status=m.transferStatus==='accepted'?'已接收':m.transferStatus==='refunded'?'已退还':'';
   const canResolve=m.senderType==='character'&&!status;
@@ -103,7 +103,20 @@ function groupMessageMarkup(m,group){
  const isUser=m.senderType==='user';const name=isUser?groupUserNickname(group):(m.senderNameSnapshot||getName(m.senderId));
  return `<article class="lr-group-message-row ${isUser?'is-user':'is-character'} ${selected?'is-selected':''}" data-group-message-id="${esc(m.id)}" data-created-at="${Number(m.createdAt)||0}"><div class="lr-group-message-avatar">${messageAvatar(m,group)}</div><div class="lr-group-message-content"><div class="lr-group-message-name">${esc(name)} <time>${esc(timeLabel(m.createdAt))}</time></div>${groupMessageQuoteMarkup(m)}<div class="lr-group-message-bubble ${m.kind==='image'?'has-image':''} ${m.kind==='sticker'?'has-sticker':''}">${groupMessageBody(m)}</div></div></article>`;
 }
-async function hydrateGroupAttachments(root=$('lrGroupMessages')){const bridge=window.LRChatInteractionV11;if(!bridge?.loadAttachmentDataUrl||!root)return;for(const node of root.querySelectorAll('[data-group-attachment]')){const id=node.dataset.groupAttachment,kind=node.dataset.groupAttachmentKind;try{const url=await bridge.loadAttachmentDataUrl(id);if(!url||!node.isConnected)continue;const img=document.createElement('img');img.alt=kind==='sticker'?'表情包':'聊天图片';img.className=kind==='sticker'?'lr-group-sticker-image':'lr-group-chat-image';if(kind==='sticker'){img.onload=()=>{const bubble=node.closest('.lr-group-message-bubble');if(!bubble)return;const forced=node.dataset.groupAttachmentMode;const compact=forced?forced==='compact':(img.naturalWidth>0&&img.naturalHeight>0&&Math.max(img.naturalWidth,img.naturalHeight)<=640&&img.naturalWidth*img.naturalHeight<=409600);bubble.classList.toggle('is-sticker-compact',compact);bubble.classList.toggle('is-sticker-bubble',!compact)}}img.src=url;node.replaceChildren(img)}catch(err){if(node.isConnected)node.textContent='图片无法读取'}}}
+async function hydrateGroupAttachments(root=$('lrGroupMessages')){
+ const bridge=window.LRChatInteractionV11;if(!root)return;
+ for(const node of root.querySelectorAll('[data-group-attachment],[data-group-remote-url]')){
+  const id=node.dataset.groupAttachment,kind=node.dataset.groupAttachmentKind,remoteUrl=node.dataset.groupRemoteUrl||'';
+  try{
+   const url=kind==='sticker'&&/^https:\/\//i.test(remoteUrl)?remoteUrl:(id&&bridge?.loadAttachmentDataUrl?await bridge.loadAttachmentDataUrl(id):'');
+   if(!url||!node.isConnected)continue;
+   const img=document.createElement('img');img.alt=kind==='sticker'?'表情包':'聊天图片';img.className=kind==='sticker'?'lr-group-sticker-image':'lr-group-chat-image';
+   if(kind==='sticker'){img.onload=()=>{const bubble=node.closest('.lr-group-message-bubble');if(!bubble)return;const forced=node.dataset.groupAttachmentMode;const compact=forced?forced==='compact':(img.naturalWidth>0&&img.naturalHeight>0&&Math.max(img.naturalWidth,img.naturalHeight)<=640&&img.naturalWidth*img.naturalHeight<=409600);bubble.classList.toggle('is-sticker-compact',compact);bubble.classList.toggle('is-sticker-bubble',!compact)}}
+   img.onerror=()=>{if(node.isConnected)node.textContent='表情包图片链接暂不可用'};
+   img.src=url;node.replaceChildren(img);
+  }catch(err){if(node.isConnected)node.textContent='图片无法读取'}
+ }
+}
 function renderGroupMessages(messages,group){const box=$('lrGroupMessages');if(!box)return;const root=$('lrGroupConversation');if(root)root.dataset.lrGroupId=String(group.id);let previousAt=0;const content=messages.map(m=>{const at=Number(m.createdAt)||0;const divider=at&&previousAt&&at-previousAt>=10*60*1000?groupTimeDividerMarkup(at):'';if(at)previousAt=at;return divider+groupMessageMarkup(m,group)}).join('');box.innerHTML=messages.length?content:'<div class="lr-group-empty">群聊还没有消息。<br>说点什么，让大家认识一下吧 ♡</div>';box.scrollTop=box.scrollHeight;hydrateGroupAttachments(box);updateGroupMessageToolbar();}
 function appendGroupMessageToView(message,group){
  if(activeGroupId!==String(group.id)||settingsOpen)return;
@@ -309,16 +322,12 @@ function detectGroupStickerCategory(text,items){
 }
 async function getUsableGroupStickers(){
  let items=[];
- try{items=typeof window.lrGetStickerItems==='function'?await window.lrGetStickerItems():[]}catch(error){console.warn('[LOVE RECORD] group sticker metadata unavailable',error);return []}
+ try{
+  if(typeof window.LRStickerCenter?.getAiItems==='function')items=await window.LRStickerCenter.getAiItems();
+  else if(typeof window.lrGetStickerItems==='function')items=await window.lrGetStickerItems();
+ }catch(error){console.warn('[LOVE RECORD] group sticker metadata unavailable',error);return []}
  if(!Array.isArray(items)||!items.length)return [];
- const usable=[];
- for(const item of items){
-  if(!item||item.id==null||item.attachmentId==null)continue;
-  // Do not materialize every image as a base64 data URL: large user libraries stay
-  // lightweight, and the selected attachment is loaded only when a message renders.
-  usable.push({...item});
- }
- return usable;
+ return items.filter(item=>item&&item.id!=null&&(item.attachmentId!=null||item.builtIn||/^https:\/\//i.test(String(item.remoteUrl||'')))).map(item=>({...item}));
 }
 function buildGroupSystem(group,activeMembers,history,stickerItems=[],stickerEnabled=true){
  const world=group.worldId?(host().getWorldBookPromptById?.(group.worldId)||''):(group.worldBookSelectionConfigured?'':(host().getWorldBookPrompt?.()||''));
@@ -418,7 +427,17 @@ async function generateGroupTurn(group,userMessage,turn){
     const bubbles=splitBubbles(text);
     for(const bubble of bubbles){if(outgoing.length>=limit)break;outgoing.push({...common,text:bubble});}
    }
-   if(chosenStickerId&&stickerEnabled&&!stickerSentThisTurn&&stickerById.has(chosenStickerId)&&outgoing.length<limit){const sticker=stickerById.get(chosenStickerId);outgoing.push({...common,kind:'sticker',attachmentId:sticker.attachmentId,stickerId:String(sticker.id),stickerCategory:String(sticker.category||sticker.categories?.[0]||'未分类'),stickerCategories:Array.isArray(sticker.categories)?sticker.categories.slice():[String(sticker.category||'未分类')],stickerPackageId:String(sticker.packageId||''),text:'[表情包：'+(Array.isArray(sticker.categories)?sticker.categories.join(' / '):String(sticker.category||'未分类'))+']'});stickerSentThisTurn=true;}
+   if(chosenStickerId&&stickerEnabled&&!stickerSentThisTurn&&stickerById.has(chosenStickerId)&&outgoing.length<limit){
+    const sourceSticker=stickerById.get(chosenStickerId);
+    let sticker=null;
+    try{if(typeof window.LRStickerCenter?.prepareAiSticker==='function')sticker=await window.LRStickerCenter.prepareAiSticker(chosenStickerId)}catch(error){console.warn('[LOVE RECORD] group AI sticker preparation failed',error)}
+    if(!sticker)sticker=sourceSticker;
+    if(sticker&&(sticker.attachmentId!=null||/^https:\/\//i.test(String(sticker.remoteUrl||'')))){
+     const tags=Array.isArray(sticker.categories)&&sticker.categories.length?sticker.categories:[sticker.category||'未分类'];
+     outgoing.push({...common,kind:'sticker',attachmentId:sticker.attachmentId??null,remoteUrl:sticker.remoteUrl||'',stickerDisplayMode:sticker.stickerDisplayMode||'bubble',stickerId:String(sticker.id),stickerCategory:String(sticker.category||tags[0]||'未分类'),stickerCategories:tags.slice(),stickerPackageId:String(sticker.packageId||''),text:'[表情包：'+tags.join(' / ')+']'});
+     stickerSentThisTurn=true;
+    }
+   }
    if(!text&&!chosenStickerId&&!transferMarker&&!locationMarker&&explicitKind==='transfer')continue;
   }
   // Match the single-chat fallback: a model that forgets the marker must not turn an explicit sticker request into text-only narration.
@@ -441,7 +460,13 @@ async function generateGroupTurn(group,userMessage,turn){
     if(outgoing.length<limit){
      const lastSpeaker=[...outgoing].reverse().find(m=>m.senderType==='character');
      const fallbackMember=members.find(m=>String(m.contactId)===String(lastSpeaker?.senderId))||mentionedMember||members[0];
-     outgoing.push({senderType:'character',senderId:String(fallbackMember.contactId),senderNameSnapshot:fallbackMember.name||getName(fallbackMember.contactId),senderRoleSnapshot:fallbackMember.role||'',turnId:turn.id,kind:'sticker',attachmentId:chosen.attachmentId,stickerId:String(chosen.id),stickerCategory:String(chosen.category||chosen.categories?.[0]||'未分类'),stickerCategories:Array.isArray(chosen.categories)?chosen.categories.slice():[String(chosen.category||'未分类')],stickerPackageId:String(chosen.packageId||''),text:'[表情包：'+(Array.isArray(chosen.categories)?chosen.categories.join(' / '):String(chosen.category||'未分类'))+']'});
+     let prepared= null;
+     try{if(typeof window.LRStickerCenter?.prepareAiSticker==='function')prepared=await window.LRStickerCenter.prepareAiSticker(chosen.id)}catch(error){console.warn('[LOVE RECORD] group fallback sticker preparation failed',error)}
+     const sticker=prepared||chosen;
+     if(sticker&&(sticker.attachmentId!=null||/^https:\/\//i.test(String(sticker.remoteUrl||'')))){
+      const tags=Array.isArray(sticker.categories)&&sticker.categories.length?sticker.categories:[sticker.category||'未分类'];
+      outgoing.push({senderType:'character',senderId:String(fallbackMember.contactId),senderNameSnapshot:fallbackMember.name||getName(fallbackMember.contactId),senderRoleSnapshot:fallbackMember.role||'',turnId:turn.id,kind:'sticker',attachmentId:sticker.attachmentId??null,remoteUrl:sticker.remoteUrl||'',stickerDisplayMode:sticker.stickerDisplayMode||'bubble',stickerId:String(sticker.id),stickerCategory:String(sticker.category||tags[0]||'未分类'),stickerCategories:tags.slice(),stickerPackageId:String(sticker.packageId||''),text:'[表情包：'+tags.join(' / ')+']'});
+     }
     }
    }
   }

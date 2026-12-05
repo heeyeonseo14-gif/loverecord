@@ -2428,14 +2428,18 @@ async function sendChatMessage(){
   // Always load the actual saved sticker collection before the one and only API call.
   let savedStickers=[];
   try{
-    if(aiStickerSyncEnabled&&typeof window.lrGetStickerItems==='function') savedStickers=await window.lrGetStickerItems();
+    // Read the canonical Sticker Center library. This includes built-in stickers,
+    // local uploads and DOCX-imported remote image links.
+    if(aiStickerSyncEnabled&&typeof window.LRStickerCenter?.getAiItems==='function') savedStickers=await window.LRStickerCenter.getAiItems();
+    if(aiStickerSyncEnabled&&(!Array.isArray(savedStickers)||!savedStickers.length)&&typeof window.lrGetStickerItems==='function') savedStickers=await window.lrGetStickerItems();
     if(aiStickerSyncEnabled&&(!Array.isArray(savedStickers)||!savedStickers.length)){
       const local=JSON.parse(localStorage.getItem('love-record-stickers-v1')||'[]');
       if(Array.isArray(local)&&local.length) savedStickers=local;
     }
   }catch(stickerReadError){console.warn('[LOVE RECORD] AI sticker library read failed',stickerReadError);}
   if(!Array.isArray(savedStickers)) savedStickers=[];
-  const stickerPrompt=aiStickerSyncEnabled?savedStickers.map(x=>`${x.id}（分类：${x.category}${x.name?'；名称：'+x.name:''}）`).join('；'):'';
+  const stickerTags=x=>[...new Set([...(Array.isArray(x?.categories)?x.categories:[]),x?.category].map(v=>String(v||'').trim()).filter(Boolean))];
+  const stickerPrompt=aiStickerSyncEnabled?savedStickers.map(x=>`${x.id}（分类：${stickerTags(x).join('、')||'未分类'}${x.name?'；名称：'+x.name:''}）`).join('；'):'';
   const worldBookPrompt=getWorldBookPromptContext();const system='你正在 LOVE RECORD 中扮演联系人「'+p.name+'」。身份：'+(p.role||'')+'。性格：'+(p.personality||'')+'。外貌：'+(p.appearance||'')+'。说话方式：'+(p.speech||'')+'。背景：'+(p.background||'')+'。角色规则：'+(p.instructions||'保持人物一致，自然聊天，不要替用户决定行动或情绪。')+'。请遵守下面世界书中的设定；当设定与一般默认知识冲突时，以用户的世界书为准。世界书内容：\n'+(worldBookPrompt||'暂无已保存世界书条目')+'。\n请像真实聊天对象一样自然回复，不要输出 JSON。若用户明确要求你替 TA 点外卖或买东西，且你愿意主动安排，请在回复末尾另起一行输出机器指令 [[LR_AI_ORDER:food|菜品关键词]] 或 [[LR_AI_ORDER:shop|商品关键词]]；关键词必须是你建议的具体商品名称。不要在未被要求或未明确表达下单意愿时输出指令。订单只是本地模拟、需用户确认地址，不要声称已真实付款或配送。\n用户上传的真实表情包库（只能使用以下 ID）：'+(aiStickerSyncEnabled?(stickerPrompt||'目前没有可用表情包'):'当前用户已关闭 AI 表情包同步')+'。'+(aiStickerSyncEnabled?'你可以像真实聊天一样自主决定是否发送表情包，但必须按当下情绪和语境选择；如要发送，必须在回复中输出独立机器标记 [[LR_STICKER:准确ID]]，ID 必须逐字来自上述清单。一次最多发一张。绝对不要输出「[表情包：…]」「发了一个表情包」等文字来代替标记，也不要编造清单外的表情包；若没有合适的，就不发。前端会把有效标记转换成用户上传的原图消息。':'不要发送或引用表情包。');
   const r=await fetchTimeout(state.apiBase.replace(/\/+$/,'')+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+state.apiKey,'Accept':'application/json'},body:JSON.stringify({model:state.apiModel,messages:[{role:'system',content:system},...recent],stream:false})},60000);
   const raw=await r.text();if(!r.ok)throw new Error('HTTP '+r.status+' · '+raw.slice(0,180));const data=JSON.parse(raw);let reply=extractAIText(data);if(!reply)throw new Error('没有收到有效回复');  const stickerMatches=aiStickerSyncEnabled?[...reply.matchAll(/\[\[LR_STICKER:([^\]]+)\]\]/gi)].map(m=>String(m[1]).trim()).slice(0,1):[];
@@ -2454,7 +2458,7 @@ async function sendChatMessage(){
     '无奈':['无奈','无语','叹气','无聊','helpless','bored'],
     '晚安':['晚安','睡觉','困了','goodnight','sleepy']
   };
-  const categoryNames=[...new Set([...Object.keys(stickerCategories),...savedStickers.map(x=>String(x.category||''))])].filter(Boolean);
+  const categoryNames=[...new Set([...Object.keys(stickerCategories),...savedStickers.flatMap(x=>stickerTags(x))])].filter(Boolean);
   const findCategory=(text)=>{
     const s=String(text||'').toLowerCase();
     // Explicit user category, e.g. 【平静】表情包, takes priority over a model's embellished description.
@@ -2481,28 +2485,39 @@ async function sendChatMessage(){
       if(byName)stickerMatches.push(String(byName.id));
     }
     if(!stickerMatches.length){
-      const matched=category?savedStickers.find(x=>String(x.category||'')===category):null;
+      const matched=category?savedStickers.find(x=>stickerTags(x).includes(category)):null;
       if(matched)stickerMatches.push(String(matched.id));
     }
     // If the user explicitly asks to test/send a sticker but the model invents a description or an unavailable category,
     // always send one real saved image rather than leaving a fake textual description. Prefer the detected category when present.
     if(!stickerMatches.length&&userAskedSticker){
-      const available=savedStickers.filter(x=>x&&x.id&&x.attachmentId!=null);
-      const preferred=available.find(x=>String(x.category||'')===category);
+      const available=savedStickers.filter(x=>x&&x.id&&(x.attachmentId!=null||x.builtIn||/^https:\/\//i.test(String(x.remoteUrl||''))));
+      const preferred=available.find(x=>stickerTags(x).includes(category));
       const chosen=preferred||available[0];
       if(chosen)stickerMatches.push(String(chosen.id));
     }
   }
   // Remove model-only sticker notation. If a real image was matched, also remove the textual fake-sticker narration.
   reply=reply.replace(/\[\[LR_STICKER:[^\]]+\]\]/gi,'')
-             .replace(/\[表情包[：:][^\n]*/gi,'')
+             .replace(/[\[【（(]\s*表情包\s*[：:][^\]】）)\n]*[\]】）)]?/gi,'')
              .replace(/【[^】]+\.(?:png|jpe?g|gif|webp|bmp)】/gi,'').trim();
   if(stickerMatches.length){
     reply=reply.replace(/[^。！？\n]*(?:表情包|贴图|贴纸|发来一张|发送了一张|发来一幅|配字|图片是|图片里)[^。！？\n]*[。！？]?/gi,'').trim();
     reply=reply.replace(/(?:配字|文字|字幕)\s*[：:]\s*[^。！？\n]+[。！？]?/gi,'').trim();
   }
   if(!stickerMatches.length&&naturalStickerMention&&!savedStickers.length)console.warn('[LOVE RECORD] AI referenced a sticker but the saved sticker library is empty.');
-  const orderMatch=reply.match(/\[\[LR_AI_ORDER:(food|shop)\|([^\]]+)\]\]/i);if(orderMatch&&window.LoveRecordLifeApps?.createAIOrder){reply=reply.replace(orderMatch[0],'').trim();const made=await window.LoveRecordLifeApps.createAIOrder(orderMatch[1].toLowerCase()==='food'?'food':'shop',activeChatContactId,[orderMatch[2].trim()]);if(made.ok){toast('请确认订单地址');}else{toast('暂未找到对应商品，请换个商品名称再试');}}else if(/(?:测试|试一下|测试一下).*(?:外卖|点餐|购物|买东西)|(?:外卖|点餐|购物|买东西).*(?:测试|试一下)/i.test(textValue)&&window.LoveRecordLifeApps?.createAITestOrder){const testKind=/(?:购物|买东西)/.test(textValue)&&!/(?:外卖|点餐)/.test(textValue)?'shop':'food';const made=await window.LoveRecordLifeApps.createAITestOrder(testKind,activeChatContactId);if(made.ok){toast('请确认订单地址');}else{toast('暂未找到可用商品，请检查商品目录');}}const latest=readChatThreads(),thread=latest[activeChatContactId]||[];if(reply)thread.push({role:'assistant',text:reply,at:Date.now()});if(stickerMatches.length){for(const sid of stickerMatches){const sticker=savedStickers.find(x=>String(x.id)===sid);if(sticker&&sticker.attachmentId!=null)thread.push({role:'assistant',kind:'sticker',attachmentId:sticker.attachmentId,stickerId:String(sticker.id),stickerCategory:sticker.category,text:'[表情包：'+sticker.category+']',at:Date.now()});}}latest[activeChatContactId]=thread;writeChatThreads(latest);if(reply)window.dispatchEvent(new CustomEvent('lr-chat-response-complete',{detail:{contactId:String(activeChatContactId)}}));
+  const orderMatch=reply.match(/\[\[LR_AI_ORDER:(food|shop)\|([^\]]+)\]\]/i);if(orderMatch&&window.LoveRecordLifeApps?.createAIOrder){reply=reply.replace(orderMatch[0],'').trim();const made=await window.LoveRecordLifeApps.createAIOrder(orderMatch[1].toLowerCase()==='food'?'food':'shop',activeChatContactId,[orderMatch[2].trim()]);if(made.ok){toast('请确认订单地址');}else{toast('暂未找到对应商品，请换个商品名称再试');}}else if(/(?:测试|试一下|测试一下).*(?:外卖|点餐|购物|买东西)|(?:外卖|点餐|购物|买东西).*(?:测试|试一下)/i.test(textValue)&&window.LoveRecordLifeApps?.createAITestOrder){const testKind=/(?:购物|买东西)/.test(textValue)&&!/(?:外卖|点餐)/.test(textValue)?'shop':'food';const made=await window.LoveRecordLifeApps.createAITestOrder(testKind,activeChatContactId);if(made.ok){toast('请确认订单地址');}else{toast('暂未找到可用商品，请检查商品目录');}}const latest=readChatThreads(),thread=latest[activeChatContactId]||[];if(reply)thread.push({role:'assistant',text:reply,at:Date.now()});if(stickerMatches.length){for(const sid of stickerMatches){
+    let sticker=null;
+    try{if(typeof window.LRStickerCenter?.prepareAiSticker==='function')sticker=await window.LRStickerCenter.prepareAiSticker(sid)}catch(error){console.warn('[LOVE RECORD] AI sticker preparation failed',error)}
+    if(!sticker)sticker=savedStickers.find(x=>String(x.id)===sid)||null;
+    if(sticker&&(sticker.attachmentId!=null||/^https:\/\//i.test(String(sticker.remoteUrl||''))))thread.push({
+      role:'assistant',kind:'sticker',attachmentId:sticker.attachmentId??null,remoteUrl:sticker.remoteUrl||'',
+      stickerId:String(sticker.id),stickerPackageId:sticker.packageId||'',
+      stickerCategories:stickerTags(sticker),stickerCategory:sticker.category||stickerTags(sticker)[0]||'未分类',
+      stickerDisplayMode:sticker.stickerDisplayMode||'bubble',
+      text:'[表情包：'+stickerTags(sticker).join(' / ')+']',at:Date.now()
+    });
+  }}latest[activeChatContactId]=thread;writeChatThreads(latest);if(reply)window.dispatchEvent(new CustomEvent('lr-chat-response-complete',{detail:{contactId:String(activeChatContactId)}}));
  }catch(err){toast('发送失败：'+(err.message||'API 错误'))}
  finally{aiBusy=false;send.disabled=false;send.textContent='发送';renderChat()}
 }
@@ -2991,7 +3006,7 @@ const homeIconBindings=[{id:'app-dream-fate',symbol:'✧'},{id:'app-weather',sym
  {id:'app-music',symbol:'♫'},{id:'app-appearance',symbol:'✧'},
  {id:'app-album-room',symbol:'✧'},{id:'app-games',symbol:'<svg class=\"lr-farm-icon\" viewBox=\"0 0 48 48\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M6.5 21.2 24 8.5l17.5 12.7\"/><path d=\"M11 19.5v20.2h26V19.5\"/><path d=\"M19 39.7V27h10v12.7\"/><path d=\"M15.5 25h2.8m11.4 0h2.8\"/><path d=\"M24 8.5V4.2\"/><path d=\"M22 7.4c-1.1-3.1-4.2-3.5-5.8-1.5 1.6 1.8 3.5 2.3 5.8 1.5Z\"/><path d=\"M26 7.4c1.1-3.1 4.2-3.5 5.8-1.5-1.6 1.8-3.5 2.3-5.8 1.5Z\"/></svg>'},{id:'app-checkin',symbol:'◉'},{id:'app-lr-store',symbol:'✧'}
 ];
-
+document.querySelector('[data-checkin-placeholder]')?.addEventListener('click',()=>{location.href='./checkin.html';});
 async function loadHomeCustomIcons(){
  for(const item of homeIconBindings){
   try{
@@ -3335,7 +3350,7 @@ if(loveIntro){
   <script src="./chat-save-fix.js?v=100"></script>
   <script src="./chat-bubble-split.js?v=18"></script>
   <script src="./chat-interaction-v9.js?v=30"></script>
-  <script src="./chat-interaction-v11.js?v=51"></script>
+  <script src="./chat-interaction-v11.js?v=52"></script>
   <script src="./chat-ux-v13.js?v=100"></script>
   
   <script src="./chat-css-unify.js?v=19"></script>
@@ -3570,8 +3585,6 @@ body.lr-external-app-open{overflow:hidden}
   activeUrl='';
  }
  document.addEventListener('click',function(event){
-  const checkin=event.target.closest('[data-checkin-placeholder],[data-drag-id="app-checkin"]');
-  if(checkin){event.preventDefault();event.stopImmediatePropagation();openApp('./checkin.html');return}
   const albumRoom=event.target.closest('[data-launch-album-room],[data-drag-id="app-album-room"]');
   if(albumRoom){event.preventDefault();event.stopImmediatePropagation();openApp('./album-room.html');return}
   const dreamFate=event.target.closest('[data-launch-dream-fate],[data-drag-id="app-dream-fate"]');
@@ -3656,9 +3669,9 @@ body.lr-user-app-open{overflow:hidden}
 </div>
 <script src="./lr-store-runtime.js?v=2"></script>
 <script src="./home-fixed-layout-v1.js?v=8"></script>
-<script src="./lr-group-chat-v1.js?v=30"></script>
+<script src="./lr-group-chat-v1.js?v=31"></script>
   <script src="./lr-call-system-v1.js?v=7"></script>
-<script src="./lr-sticker-center-v1.js?v=4"></script>
+<script src="./lr-sticker-center-v1.js?v=5"></script>
 <script src="./firebase-config.js?v=7"></script>
 <script src="./lr-background-v1.js?v=15"></script>
 <script src="./lr-messaging-enhancements-v1.js?v=4"></script>

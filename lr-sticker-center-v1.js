@@ -115,6 +115,7 @@
   async function imageUrl(itemOrId) {
     const item = itemOrId && typeof itemOrId === 'object' ? itemOrId : library.items.find(x => x.id === String(itemOrId));
     if (item && item.builtIn && item.assetKey && BUILTIN_ASSET_DATA[item.assetKey]) return 'data:image/png;base64,' + BUILTIN_ASSET_DATA[item.assetKey];
+    if (item && isSafeRemoteImageUrl(item.remoteUrl)) return item.remoteUrl;
     const id = item ? item.attachmentId : itemOrId;
     if (id == null) return '';
     const key = String(id);
@@ -128,6 +129,17 @@
   function cleanCategories(value) {
     const input = Array.isArray(value) ? value : (value ? [value] : []);
     return [...new Set(input.map(x => String(x || '').trim()).filter(x => x && x !== '全部' && x !== '最近使用'))];
+  }
+  function isSafeRemoteImageUrl(value) {
+    try {
+      const url = new URL(String(value || '').trim());
+      if (url.protocol !== 'https:') return false;
+      const host = url.hostname.toLowerCase();
+      const path = url.pathname.toLowerCase();
+      const hasImageExtension = /\.(?:png|jpe?g|gif|webp)(?:$|\/)/i.test(path);
+      const knownImageHost = host === 'i.postimg.cc' || host.endsWith('.postimg.cc');
+      return hasImageExtension || knownImageHost;
+    } catch (_) { return false; }
   }
   function normalizeItem(item) {
     const id = String(item.id || item.attachmentId || uid('sticker'));
@@ -143,6 +155,7 @@
       builtIn,
       assetKey,
       attachmentId: item.attachmentId,
+      remoteUrl: isSafeRemoteImageUrl(item.remoteUrl) ? String(item.remoteUrl).trim() : '',
       packageId: String(item.packageId || (builtIn ? BUILTIN_PACK_ID : 'sticker-pack-legacy')),
       categories,
       category: categories[0],
@@ -154,7 +167,7 @@
     return normalized;
   }
   function normalizeLibrary(source) {
-    const items = Array.isArray(source.items) ? source.items.map(normalizeItem).filter(x => x.attachmentId != null || (x.builtIn && x.assetKey && Object.prototype.hasOwnProperty.call(BUILTIN_ASSET_DATA, x.assetKey))) : [];
+    const items = Array.isArray(source.items) ? source.items.map(normalizeItem).filter(x => x.attachmentId != null || (x.builtIn && x.assetKey && Object.prototype.hasOwnProperty.call(BUILTIN_ASSET_DATA, x.assetKey)) || isSafeRemoteImageUrl(x.remoteUrl)) : [];
     const packages = Array.isArray(source.packages) ? source.packages.filter(x => x && x.id).map(x => ({ ...x, id: String(x.id), name: String(x.name || '未命名表情包').slice(0, 80), createdAt: Number(x.createdAt) || Date.now() })) : [];
     if (items.some(x => x.packageId === 'sticker-pack-legacy') && !packages.some(x => x.id === 'sticker-pack-legacy')) {
       packages.unshift({ id: 'sticker-pack-legacy', name: '原有收藏', sourceName: '旧版表情包收藏', createdAt: Date.now(), legacy: true });
@@ -250,7 +263,7 @@
     modal.innerHTML = `
       <section class="lrsc-sheet" role="dialog" aria-modal="true" aria-label="表情包中心">
         <header class="lrsc-head"><div><div class="lrsc-kicker">LOVE RECORD · STICKER CENTER</div><h2>表情包中心</h2><p id="lrscSummary">整理你喜欢的每一张表情</p></div><button type="button" class="lrsc-close" data-lrsc="close" aria-label="关闭">完成</button></header>
-        <div class="lrsc-toolbar"><button type="button" class="lrsc-primary" data-lrsc="zip">＋ 导入 ZIP</button><button type="button" data-lrsc="manage">管理</button></div>
+        <div class="lrsc-toolbar"><button type="button" class="lrsc-primary" data-lrsc="zip">＋ 导入 ZIP</button><button type="button" data-lrsc="docx">＋ 导入 DOCX</button><button type="button" data-lrsc="manage">管理</button></div>
         <div class="lrsc-ai-sync"><span><b>AI 自动使用表情包</b><small id="lrscAiSyncHint">开启后，角色可根据聊天语境自主发送收藏表情</small></span><button type="button" data-lrsc="ai-sync" id="lrscAiSyncToggle">已开启</button></div>
         <nav class="lrsc-tabs"><button type="button" data-lrsc-tab="stickers" class="active">全部表情</button><button type="button" data-lrsc-tab="packs">表情包包</button></nav>
         <div id="lrscCategoryBar" class="lrsc-categories"></div>
@@ -258,6 +271,7 @@
         <div id="lrscGrid" class="lrsc-grid"></div>
         <div id="lrscStatus" class="lrsc-status" role="status" aria-live="polite"></div>
         <input id="lrscZipInput" type="file" accept=".zip,application/zip,application/x-zip-compressed" hidden>
+        <input id="lrscDocxInput" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
         <input id="lrscImageInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
       </section>
       <div id="lrscCategoryEditor" class="lrsc-editor" hidden><section class="lrsc-editor-panel" role="dialog" aria-modal="true" aria-labelledby="lrscEditorTitle"><div class="lrsc-editor-head"><strong id="lrscEditorTitle">选择分类</strong><button type="button" data-lrsc="editor-close" aria-label="关闭分类选择">×</button></div><p>一张表情包可以同时属于多个分类。</p><div id="lrscEditorChoices" class="lrsc-editor-choices"></div><div class="lrsc-editor-actions"><button type="button" data-lrsc="editor-cancel">取消</button><button type="button" class="lrsc-primary" data-lrsc="editor-save">保存分类</button></div></section></div>`;
@@ -265,6 +279,7 @@
     addStyles();
     modal.addEventListener('click', onModalClick);
     $('lrscZipInput').addEventListener('change', onZipSelected);
+    $('lrscDocxInput').addEventListener('change', onDocxSelected);
     $('lrscImageInput').addEventListener('change', onImagesSelected);
   }
   function addStyles() {
@@ -306,6 +321,7 @@
     const action = btn.dataset.lrsc;
     if (action === 'close') close();
     else if (action === 'zip') $('lrscZipInput').click();
+    else if (action === 'docx') $('lrscDocxInput').click();
     else if (action === 'manage') { manageMode = !manageMode; btn.textContent = manageMode ? '完成管理' : '管理'; render(); }
     else if (action === 'ai-sync') { const enabled = !stickerSyncEnabled(); try { localStorage.setItem('love-record-ai-sticker-sync-v1', enabled ? '1' : '0'); updateAiSyncControl(); window.dispatchEvent(new CustomEvent('lr-sticker-sync-changed', { detail: { enabled } })); notify(enabled ? '已开启 AI 自动使用表情包' : '已关闭 AI 自动使用表情包'); } catch (_) { notify('设置保存失败，请检查浏览器储存空间'); } }
     else if (action === 'back-packages') { activePackageId = ''; activeView = 'packs'; render(); }
@@ -331,7 +347,7 @@
   async function renderCards() {
     const grid = $('lrscGrid'); if (!grid) return;
     const items = currentItems();
-    if (!items.length) { grid.innerHTML = `<div class="lrsc-empty">${library.items.length ? '这个分类暂时没有表情包。' : '还没有表情包。<br>点击「导入 ZIP」添加你的第一包表情 ♡'}</div>`; return; }
+    if (!items.length) { grid.innerHTML = `<div class="lrsc-empty">${library.items.length ? '这个分类暂时没有表情包。' : '还没有表情包。<br>点击「导入 ZIP」或「导入 DOCX」添加你的第一包表情 ♡'}</div>`; return; }
     grid.innerHTML = '';
     for (const item of items) {
       const card = document.createElement('article'); card.className = 'lrsc-card';
@@ -476,6 +492,7 @@
     const item = library.items.find(x => x.id === String(id));
     if (item && item.width && item.height) return { width: item.width, height: item.height };
     if (item && item.builtIn && item.attachmentId == null) return { width: 512, height: 512 };
+    if (item && isSafeRemoteImageUrl(item.remoteUrl)) return await new Promise(resolve => { const image = new Image(); image.onload = () => resolve({ width: image.naturalWidth || image.width, height: image.naturalHeight || image.height }); image.onerror = () => resolve({ width: 0, height: 0 }); image.src = item.remoteUrl; });
     const record = await getAttachment(item?.attachmentId ?? id);
     if (!record?.blob) return { width: 0, height: 0 };
     const url = URL.createObjectURL(record.blob);
@@ -493,14 +510,14 @@
       try { await ensureBuiltinAttachment(item); }
       catch (error) { notify('官方表情包发送失败：' + error.message); return; }
     }
-    if (item.attachmentId == null) return;
+    if (item.attachmentId == null && !isSafeRemoteImageUrl(item.remoteUrl)) return;
     const callback = sendCallback;
     if (typeof callback !== 'function' && typeof window.LRChatInteractionV11?.sendStickerForSingle !== 'function') { notify('聊天消息模块尚未就绪'); return; }
     let mode = 'bubble';
     try { const d = await getDimensions(item.id); mode = d.width && d.height && Math.max(d.width, d.height) <= 640 && d.width * d.height <= 409600 ? 'compact' : 'bubble'; } catch (_) {}
     await rememberUse(item);
     const message = {
-      role: 'user', kind: 'sticker', attachmentId: item.attachmentId, stickerId: item.id,
+      role: 'user', kind: 'sticker', attachmentId: item.attachmentId ?? null, remoteUrl: item.remoteUrl || '', stickerId: item.id,
       stickerPackageId: item.packageId, stickerCategories: item.categories.slice(), stickerCategory: item.category || item.categories[0] || '未分类',
       stickerDisplayMode: mode, text: '[表情包：' + (item.categories || []).join(' / ') + ']'
     };
@@ -606,6 +623,221 @@
     } catch (error) { console.error('[LOVE RECORD] ZIP import failed', error); setStatus(error.message || 'ZIP 导入失败'); notify('ZIP 导入失败：' + (error.message || '请检查压缩包')); }
     finally { importing = false; }
   }
+
+  function normalizeDocxPath(path) {
+    const parts = String(path || '').replace(/\\/g, '/').split('/');
+    const out = [];
+    for (const part of parts) {
+      if (!part || part === '.') continue;
+      if (part === '..') out.pop();
+      else out.push(part);
+    }
+    return out.join('/');
+  }
+  function docxRelationshipTarget(target) {
+    const value = String(target || '').trim();
+    if (/^https?:\/\//i.test(value)) return value;
+    if (value.startsWith('/')) return normalizeDocxPath(value.slice(1));
+    return normalizeDocxPath('word/' + value);
+  }
+  function cleanDocxLabel(text) {
+    return String(text || '')
+      .replace(/https?:\/\/[^\s<>"']+/gi, '')
+      .replace(/[\t\r\n]+/g, ' ')
+      .replace(/^[\s:：|｜·•—–-]+|[\s:：|｜·•—–-]+$/g, '')
+      .trim()
+      .slice(0, 100);
+  }
+  function extractDocxUrls(text) {
+    const matches = String(text || '').match(/https?:\/\/[^\s<>"'，。；、]+/gi) || [];
+    return [...new Set(matches.map(value => value.replace(/[),.;!?\]】））》」』]+$/g, '').trim()).filter(isSafeRemoteImageUrl))];
+  }
+  async function readDocxEntries(file) {
+    if (file.size > 40 * 1024 * 1024) throw new Error('DOCX 文件超过 40 MB，请先压缩图片或拆分文档');
+    const buffer = await file.arrayBuffer(), bytes = new Uint8Array(buffer), view = new DataView(buffer);
+    const min = Math.max(0, bytes.length - 65557);
+    let eocd = -1;
+    for (let i = bytes.length - 22; i >= min; i--) {
+      if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error('无法读取 DOCX 文件目录；请确认它是标准 .docx 文件，而不是旧版 .doc');
+    const disk = view.getUint16(eocd + 4, true), cdDisk = view.getUint16(eocd + 6, true);
+    const entries = view.getUint16(eocd + 10, true), cdOffset = view.getUint32(eocd + 16, true);
+    if (disk || cdDisk || entries === 0xffff || cdOffset === 0xffffffff) throw new Error('暂不支持分卷或 ZIP64 格式的 DOCX');
+    const decoder = new TextDecoder('utf-8'), extracted = new Map();
+    let offset = cdOffset, total = 0;
+    for (let i = 0; i < entries; i++) {
+      if (offset + 46 > bytes.length || view.getUint32(offset, true) !== 0x02014b50) throw new Error('DOCX 压缩包目录不完整');
+      const flags = view.getUint16(offset + 8, true), method = view.getUint16(offset + 10, true);
+      const crc = view.getUint32(offset + 16, true), compressedSize = view.getUint32(offset + 20, true);
+      const uncompressedSize = view.getUint32(offset + 24, true), nameLength = view.getUint16(offset + 28, true);
+      const extraLength = view.getUint16(offset + 30, true), commentLength = view.getUint16(offset + 32, true);
+      const localOffset = view.getUint32(offset + 42, true);
+      const name = decoder.decode(bytes.subarray(offset + 46, offset + 46 + nameLength));
+      offset += 46 + nameLength + extraLength + commentLength;
+      const isTarget = name === 'word/document.xml' || name === 'word/_rels/document.xml.rels' || /^word\/media\/[^/]+\.(?:png|jpe?g|gif|webp)$/i.test(name);
+      if (!isTarget || (flags & 1) || uncompressedSize > 25 * 1024 * 1024 || (compressedSize && uncompressedSize / compressedSize > 250)) continue;
+      if (method !== 0 && method !== 8) continue;
+      if (localOffset + 30 > bytes.length || view.getUint32(localOffset, true) !== 0x04034b50) continue;
+      const localNameLength = view.getUint16(localOffset + 26, true), localExtraLength = view.getUint16(localOffset + 28, true);
+      const start = localOffset + 30 + localNameLength + localExtraLength, end = start + compressedSize;
+      if (start < 0 || end > bytes.length) continue;
+      const compressed = bytes.subarray(start, end);
+      let content;
+      if (method === 0) content = compressed.slice();
+      else content = await inflateRaw(compressed);
+      if (uncompressedSize && content.length !== uncompressedSize) continue;
+      if (crc32(content) !== crc) continue;
+      total += content.length;
+      if (total > 100 * 1024 * 1024) throw new Error('DOCX 解压后的内容超过 100 MB，请拆分文档');
+      extracted.set(name, content);
+    }
+    if (!extracted.has('word/document.xml')) throw new Error('DOCX 中缺少 Word 正文，请检查文件是否损坏');
+    return extracted;
+  }
+  async function extractDocxStickerRecords(file) {
+    const entries = await readDocxEntries(file);
+    const decoder = new TextDecoder('utf-8');
+    const documentXml = new DOMParser().parseFromString(decoder.decode(entries.get('word/document.xml')), 'application/xml');
+    if (documentXml.getElementsByTagName('parsererror').length) throw new Error('无法解析 DOCX 正文 XML');
+    const relsXml = entries.has('word/_rels/document.xml.rels')
+      ? new DOMParser().parseFromString(decoder.decode(entries.get('word/_rels/document.xml.rels')), 'application/xml')
+      : null;
+    if (relsXml && relsXml.getElementsByTagName('parsererror').length) throw new Error('无法解析 DOCX 图片关系表');
+    const relationships = new Map();
+    if (relsXml) {
+      [...relsXml.getElementsByTagName('*')].filter(node => node.localName === 'Relationship').forEach(node => {
+        const id = node.getAttribute('Id') || '';
+        const target = node.getAttribute('Target') || '';
+        const mode = node.getAttribute('TargetMode') || '';
+        if (id && target) relationships.set(id, { target, mode, resolved: mode === 'External' ? target : docxRelationshipTarget(target) });
+      });
+    }
+    const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+    const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+    const A = 'http://schemas.openxmlformats.org/drawingml/2006/main';
+    const paragraphs = [...documentXml.getElementsByTagNameNS(W, 'p')];
+    const records = [], usedMedia = new Set(), usedUrls = new Set();
+    for (const paragraph of paragraphs) {
+      const text = [...paragraph.getElementsByTagNameNS(W, 't')].map(node => node.textContent || '').join('');
+      const relationIds = new Set();
+      [...paragraph.getElementsByTagNameNS('*', 'hyperlink')].forEach(node => {
+        const id = node.getAttributeNS(R, 'id') || node.getAttribute('r:id');
+        if (id) relationIds.add(id);
+      });
+      const imageNodes = [...paragraph.getElementsByTagNameNS(A, 'blip')];
+      imageNodes.forEach(node => {
+        const id = node.getAttributeNS(R, 'embed') || node.getAttribute('r:embed') || node.getAttributeNS(R, 'link') || node.getAttribute('r:link');
+        if (id) relationIds.add(id);
+      });
+      const relations = [...relationIds].map(id => relationships.get(id)).filter(Boolean);
+      const label = cleanDocxLabel(text);
+      const embedded = [];
+      const remote = [];
+      for (const relation of relations) {
+        if (relation.mode === 'External' || /^https?:\/\//i.test(relation.resolved)) {
+          if (isSafeRemoteImageUrl(relation.resolved)) remote.push(relation.resolved);
+        } else if (entries.has(relation.resolved)) {
+          embedded.push(relation.resolved);
+        }
+      }
+      // Some Word files store the URL as ordinary visible text rather than a hyperlink relationship.
+      extractDocxUrls(text).forEach(url => remote.push(url));
+      let localIndex = 0;
+      for (const path of [...new Set(embedded)]) {
+        const content = entries.get(path);
+        const mime = addImageSignature(content);
+        if (!mime || usedMedia.has(path)) continue;
+        usedMedia.add(path);
+        const filename = path.split('/').pop() || ('sticker-' + (records.length + 1) + '.png');
+        const name = label || filename.replace(/\.[^.]+$/, '');
+        records.push({ name: name.slice(0, 100), file: new File([content], filename, { type: mime, lastModified: Date.now() }) });
+        localIndex++;
+      }
+      if (!localIndex) {
+        for (const url of [...new Set(remote)]) {
+          if (usedUrls.has(url)) continue;
+          usedUrls.add(url);
+          const filename = url.split('/').pop().split(/[?#]/)[0] || '';
+          let decodedName = filename.replace(/\.[^.]+$/, '');
+          try { decodedName = decodeURIComponent(decodedName); } catch (_) {}
+          const name = label || decodedName.slice(0, 100) || ('表情包 ' + (records.length + 1));
+          records.push({ name, remoteUrl: url });
+        }
+      }
+      if (records.length > 300) throw new Error('一个 DOCX 最多导入 300 张表情，请拆分文档');
+    }
+    // Include Word-embedded pictures even if the document's paragraph structure did not expose their relationship.
+    for (const [path, content] of entries) {
+      if (!/^word\/media\//i.test(path) || usedMedia.has(path)) continue;
+      const mime = addImageSignature(content);
+      if (!mime) continue;
+      usedMedia.add(path);
+      const filename = path.split('/').pop();
+      records.push({ name: filename.replace(/\.[^.]+$/, '').slice(0, 100), file: new File([content], filename, { type: mime, lastModified: Date.now() }) });
+      if (records.length > 300) throw new Error('一个 DOCX 最多导入 300 张表情，请拆分文档');
+    }
+    return records;
+  }
+  async function importDocxRecords(records, packageName, sourceName) {
+    const bridge = window.LRChatInteractionV11;
+    if (!bridge?.saveAttachment) throw new Error('聊天图片储存模块尚未加载，请刷新页面后重试');
+    const pack = { id: uid('sticker-pack'), name: String(packageName || '我的表情包').slice(0, 80), sourceName: String(sourceName || ''), createdAt: Date.now(), coverStickerId: '' };
+    library.packages.unshift(pack);
+    let saved = 0, failed = 0, localCount = 0, remoteCount = 0;
+    for (let i = 0; i < records.length; i++) {
+      const record = records[i];
+      setStatus(`正在导入表情 ${i + 1}/${records.length}…`);
+      try {
+        let item;
+        if (record.file instanceof File) {
+          const attachmentId = await bridge.saveAttachment(record.file);
+          item = { id: String(attachmentId), attachmentId, remoteUrl: '', mime: record.file.type, name: record.name || '表情包', categories: ['未分类'], category: '未分类', packageId: pack.id, createdAt: Date.now() };
+          localCount++;
+        } else if (isSafeRemoteImageUrl(record.remoteUrl)) {
+          item = { id: uid('sticker-url'), attachmentId: null, remoteUrl: record.remoteUrl, mime: 'image/*', name: record.name || '表情包', categories: ['未分类'], category: '未分类', packageId: pack.id, createdAt: Date.now() };
+          remoteCount++;
+        } else continue;
+        library.items.push(item);
+        saved++;
+        if (!pack.coverStickerId) pack.coverStickerId = item.id;
+      } catch (error) {
+        failed++;
+        console.warn('[LOVE RECORD] DOCX sticker import failed', record.name, error);
+      }
+    }
+    if (!saved) {
+      library.packages = library.packages.filter(item => item.id !== pack.id);
+      throw new Error('DOCX 中没有可导入的图片或 https 图片链接。支持 Word 内嵌 PNG/JPG/GIF/WEBP，以及每行「表情名称：图片 URL」的清单');
+    }
+    if (!await saveLibrary()) throw new Error('表情已经写入，但表情包清单保存失败；请检查浏览器空间后再试');
+    activeView = 'stickers'; activePackageId = pack.id; activeCategory = '全部'; manageMode = true;
+    await render();
+    const summary = `已导入 ${saved} 张：本地图片 ${localCount} 张，外链图片 ${remoteCount} 张${failed ? `，${failed} 张失败` : ''}。新图片默认归入「未分类」。`;
+    setStatus(summary);
+    notify(`表情包包已创建：${pack.name} · ${saved} 张`);
+  }
+  async function onDocxSelected(event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || importing) return;
+    importing = true; ensureModal(); setStatus('正在读取 Word 文档…');
+    try {
+      const records = await extractDocxStickerRecords(file);
+      if (!records.length) throw new Error('没有在 DOCX 中找到内嵌图片或 https 图片链接');
+      const defaultName = file.name.replace(/\.docx$/i, '').trim() || '我的表情包';
+      const packName = prompt('为这组表情包命名：', defaultName);
+      if (packName == null) { setStatus('已取消导入'); return; }
+      await importDocxRecords(records, packName.trim() || defaultName, file.name);
+    } catch (error) {
+      console.error('[LOVE RECORD] DOCX import failed', error);
+      setStatus(error.message || 'DOCX 导入失败');
+      notify('DOCX 导入失败：' + (error.message || '请检查 Word 文件'));
+    } finally {
+      importing = false;
+    }
+  }
+
   async function onImagesSelected(event) {
     const files = [...(event.target.files || [])]; event.target.value = ''; if (!files.length || importing) return;
     if (!activePackageId) { notify('请先打开一个表情包包，再添加图片'); return; }
@@ -630,5 +862,28 @@
     loadLibrary().then(() => { activeView = 'stickers'; activeCategory = '全部'; activePackageId = ''; manageMode = false; render(); modal.hidden = false; }).catch(error => { console.error('[LOVE RECORD] sticker center load failed', error); notify('表情包中心打开失败：' + error.message); });
   }
   function close() { if (modal) modal.hidden = true; sendCallback = null; closeCategoryEditor(); }
-  window.LRStickerCenter = { open, reload: loadLibrary };
+  async function getAiItems() {
+    await loadLibrary();
+    return library.items.map(item => ({ ...item, categories: Array.isArray(item.categories) ? item.categories.slice() : [item.category || '未分类'] }));
+  }
+  async function prepareAiSticker(id) {
+    await loadLibrary();
+    const item = library.items.find(entry => String(entry.id) === String(id));
+    if (!item) return null;
+    if (item.builtIn && item.attachmentId == null) await ensureBuiltinAttachment(item);
+    if (item.attachmentId == null && !isSafeRemoteImageUrl(item.remoteUrl)) return null;
+    let mode = 'bubble';
+    try {
+      const dimensions = await getDimensions(item.id);
+      if (dimensions.width && dimensions.height && Math.max(dimensions.width, dimensions.height) <= 640 && dimensions.width * dimensions.height <= 409600) mode = 'compact';
+    } catch (_) {}
+    await rememberUse(item);
+    return {
+      id: String(item.id), attachmentId: item.attachmentId ?? null, remoteUrl: item.remoteUrl || '',
+      packageId: item.packageId || '', categories: (item.categories || [item.category || '未分类']).slice(),
+      category: item.category || item.categories?.[0] || '未分类', name: item.name || '表情包',
+      stickerDisplayMode: mode
+    };
+  }
+  window.LRStickerCenter = { open, reload: loadLibrary, getAiItems, prepareAiSticker };
 })();

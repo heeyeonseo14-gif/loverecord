@@ -461,16 +461,18 @@
         if(marker){const amount=Number((marker[1]||marker[2]).replace(/,/g,''));if(Number.isFinite(amount)&&amount>0){msg.kind='transfer';msg.amount=amount.toFixed(2);msg.currency='￥';msg.note=msg.note||'给你的小心意';msg.text='转账 ￥'+msg.amount;normalizedTransfer=true;}}
       }
       const bubble=row.querySelector('.chat-bubble');if(!bubble)return;
-      if(msg.kind==='sticker'&&msg.attachmentId){
+      if(msg.kind==='sticker'&&(msg.attachmentId!=null||/^https:\/\//i.test(String(msg.remoteUrl||'')))){
         bubble.classList.add('lrsc-sticker-message');
         bubble.textContent='表情包加载中…';
-        attachmentUrl(msg.attachmentId).then(url=>{
+        const sourcePromise=/^https:\/\//i.test(String(msg.remoteUrl||''))?Promise.resolve(String(msg.remoteUrl)):attachmentUrl(msg.attachmentId);
+        sourcePromise.then(url=>{
           if(!url||!bubble.isConnected){if(bubble.isConnected)bubble.textContent='表情包无法读取';return;}
           const image=document.createElement('img');image.className='lr-sticker-image';image.alt='表情包';
           image.onload=()=>{
             const compact=msg.stickerDisplayMode ? msg.stickerDisplayMode==='compact' : (image.naturalWidth>0&&image.naturalHeight>0&&Math.max(image.naturalWidth,image.naturalHeight)<=640&&image.naturalWidth*image.naturalHeight<=409600);
             bubble.classList.toggle('lrsc-sticker-compact',compact);bubble.classList.toggle('lrsc-sticker-bubble',!compact);
           };
+          image.onerror=()=>{if(bubble.isConnected)bubble.textContent='表情包图片链接暂不可用';};
           image.src=url;bubble.replaceChildren(image);
         }).catch(()=>{bubble.textContent='表情包无法读取';});
       } else if(msg.kind==='image'&&msg.attachmentId){
