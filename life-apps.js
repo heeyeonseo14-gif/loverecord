@@ -7,6 +7,8 @@
  if(window.LoveRecordLifeApps?.__lrLifeMarketReady)return;
  const KEY='lr-life-market-data-v1';
  const money=n=>'￥'+Number(n||0).toFixed(2);
+ const CHINA_TIME_ZONE='Asia/Shanghai';
+ const CHINA_TIME_BASIS='Asia/Shanghai-v1';
  const foodItems=[
   {id:'f-pasta',name:'番茄牛肉意面',category:'主食',price:28,desc:'番茄慢炖牛肉酱，搭配意面',aliases:['意面','牛肉意面','番茄意面']},
   {id:'f-rice',name:'照烧鸡腿饭',category:'主食',price:24,desc:'照烧鸡腿、时蔬与米饭',aliases:['鸡腿饭','照烧饭']},
@@ -32,13 +34,70 @@
  const catalog={food:[...foodItems],shop:[...shopItems]};
  const categories={food:['全部','主食','轻食','小食','饮品','甜点'],shop:['全部','日用','文具','家居','护理','礼物','数码','食品']};
  let db=readDB(),mode='food',view='catalog',category='全部',query='',context={},placedBy='user',cart={food:{},shop:{}},modal=null,customFormOpen=false,progressTimer=null;
- function readDB(){try{const x=JSON.parse(localStorage.getItem(KEY)||'{}');return {address:String(x.address||''),recipient:String(x.recipient||''),phone:String(x.phone||''),orders:Array.isArray(x.orders)?x.orders:[],customProducts:Array.isArray(x.customProducts)?x.customProducts:[]}}catch(e){return {address:'',recipient:'',phone:'',orders:[],customProducts:[]}}}
+ function readDB(){try{const x=JSON.parse(localStorage.getItem(KEY)||'{}');const orders=Array.isArray(x.orders)?x.orders:[];let migrated=false;for(const order of orders){if(normalizeLegacyOrderNumber(order))migrated=true}const result={address:String(x.address||''),recipient:String(x.recipient||''),phone:String(x.phone||''),orders,customProducts:Array.isArray(x.customProducts)?x.customProducts:[]};if(migrated){try{localStorage.setItem(KEY,JSON.stringify(result))}catch(_){}}return result}catch(e){return {address:'',recipient:'',phone:'',orders:[],customProducts:[]}}}
  function syncCustomCatalog(){catalog.food=[...foodItems,...db.customProducts.filter(x=>x.kind==='food')];catalog.shop=[...shopItems,...db.customProducts.filter(x=>x.kind==='shop')]}
  syncCustomCatalog();
  function saveDB(){try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch(e){toast('生活集市储存空间不足，请清理浏览器空间');return false}}
  function toast(msg){try{if(typeof window.toast==='function')window.toast(msg);else if(window.LRApp?.toast)window.LRApp.toast(msg);else console.info('[LR Life Market]',msg)}catch(e){console.info('[LR Life Market]',msg)}}
  function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
  function id(){return 'lr-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7)}
+ // LOVE RECORD timestamps are intentionally pinned to China Standard Time, not the device locale.
+ function deviceTimeZone(){return CHINA_TIME_ZONE}
+ function timestampValue(value){if(typeof value==='number'&&Number.isFinite(value))return value;const n=Number(value);if(Number.isFinite(n)&&n>0)return n;const parsed=Date.parse(String(value||''));return Number.isFinite(parsed)?parsed:NaN}
+ function formatLocalDateTime(value){const n=timestampValue(value);if(!Number.isFinite(n))return '时间未知';return new Intl.DateTimeFormat('zh-CN',{timeZone:CHINA_TIME_ZONE,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(new Date(n))}
+ function localOrderDigits(value){const n=timestampValue(value),parts=new Intl.DateTimeFormat('en-GB',{timeZone:CHINA_TIME_ZONE,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(new Date(n));const map=Object.fromEntries(parts.filter(x=>x.type!=='literal').map(x=>[x.type,x.value]));return map.year+map.month+map.day+map.hour+map.minute+map.second}
+ function normalizeLegacyOrderNumber(order){
+  if(!order||order.orderNoTimeBasis===CHINA_TIME_BASIS)return false;
+  const digits=String(order.orderNo||'').replace(/^LR/i,'');
+  const suffix=/\d{2}$/.test(digits)?digits.slice(-2):String(Math.floor(Math.random()*100)).padStart(2,'0');
+  let epoch=timestampValue(order.createdAt);
+  if(!Number.isFinite(epoch)&&/^\d{12,14}\d{0,2}$/.test(digits)){
+   const stamp=digits.length>=14?digits.slice(0,14):digits.slice(0,12);
+   const utc=Date.UTC(Number(stamp.slice(0,4)),Number(stamp.slice(4,6))-1,Number(stamp.slice(6,8)),Number(stamp.slice(8,10)),Number(stamp.slice(10,12)),stamp.length===14?Number(stamp.slice(12,14)):0);
+   epoch=utc-8*60*60*1000;
+  }
+  if(!Number.isFinite(epoch))return false;
+  order.orderNo='LR'+localOrderDigits(epoch)+suffix;order.orderNoTimeBasis=CHINA_TIME_BASIS;return true;
+ }
+ function safeRecipientName(candidate,contactName=''){const chosen=String(candidate||'').trim(),charName=String(contactName||'').trim();if(chosen&&chosen!==charName)return chosen;const saved=String(db.recipient||'').trim();if(saved&&saved!==charName)return saved;return '我'}
+ function detectAcceptedOffer(history,currentText){
+  const list=Array.isArray(history)?history.slice(-40):[];let offer=null,offerIndex=-1;
+  const offerRe=/(?:要不要|想不想|要不|我(?:来|帮你|给你|替你|可以)|帮你|替你).{0,50}(?:点|叫|订|买|安排).{0,30}(?:外卖|点餐|吃|餐|东西|商品|购物|日用品|送|一份|一杯)?/i;
+  for(let i=0;i<list.length;i++){const m=list[i]||{},isChar=m.role==='assistant'||m.senderType==='character';const text=String(m.text||m.content||'');if(isChar&&offerRe.test(text)&&/(?:外卖|点餐|吃|餐|奶茶|咖啡|购物|买东西|商品|日用品|送过去|送到|一份|一杯)/i.test(text)){offer={text,kind:inferOrderKind(text),at:timestampValue(m.at??m.createdAt)};offerIndex=i}}
+  if(!offer)return null;
+  // Do not expire by wall-clock timestamp: older chat records may have timezone-shifted timestamps.
+  // The latest 40-message window plus intervening user replies/declines is the validity boundary.
+  const after=list.slice(offerIndex+1);
+  if(after.some(m=>m.kind==='order'||/\[\[LR_ORDER\|/.test(String(m.text||''))))return null;
+  const declined=/(?:不用了|不用啦|不用麻烦|别点了|别买了|我自己来|先不买|不需要了|算了吧|取消吧)/i;
+  if(declined.test(String(currentText||''))||after.some(m=>(m.role==='user'||m.senderType==='user')&&declined.test(String(m.text||''))))return null;
+  const kind=offer.kind==='shop'?'shop':'food';const productMatches=findProductsInText(kind,currentText);
+  const acceptedRe=/(?:真的可以|可以吗|可以啊|可以呀|可以的|我都行|我都可以|我都ok|都行|都可以|随便|好啊|好呀|好吧|好的|行啊|当然|听你的|按你说的|你决定|你选|你定|帮我点|帮我买|那就|就这个|不错|想吃|要这个|安排吧|来一份|你来挑|你帮我选|嗯嗯|^ok$)/i;
+  const afterUsers=after.filter(m=>m.role==='user'||m.senderType==='user');
+  if(afterUsers.some(m=>!acceptedRe.test(String(m.text||''))&&!findProductsInText(kind,m.text).length))return null;
+  const accepted=acceptedRe.test(String(currentText||''));
+  return accepted||productMatches.length?{kind,offerText:offer.text,products:productMatches.map(x=>x.name)}:null;
+ }
+ function getCatalogPrompt(kind){return (catalog[kind==='shop'?'shop':'food']||[]).map(p=>`- ${p.name}｜分类：${p.category}｜价格：￥${Number(p.price).toFixed(2)}｜介绍：${p.desc||'暂无'}｜可识别叫法：${(p.aliases||[]).join('、')||p.name}`).join('\n')}
+ function unlistedProductRequest(kind,text){
+  const value=String(text||'');
+  const patterns=kind==='shop'?
+   [/(?:想买|要买|买一个|买一件|买一份|给我买|帮我买|帮你买|替你买|我给你买|来一个|来一件|给我挑|帮我挑)(?:一份|一个|一件|一束|一些|一点)?\s*([^，。！？!?,\n]{2,26})/g,
+    /(?:我(?:给你|帮你|替你)|帮你|替你)(?:买|购)(?:了|一个|一件|一份)?\s*([^，。！？!?,\n]{2,26})/g]:
+   [/(?:想吃|要吃|吃点|吃个|点|叫|订|帮我点|给我点|帮你点|替你点|我给你点|我帮你点|帮我买|给我买|帮你买|替你买|我给你买|来)(?:一份|一碗|一杯|一个|一件|一束|份|个|杯|碗|束)?\s*([^，。！？!?,\n]{2,26})/g,
+    /(?:我(?:给你|帮你|替你)|帮你|替你)(?:点|叫|订)(?:了|一份|一碗|一杯|一个|个|杯|碗)?\s*([^，。！？!?,\n]{2,26})/g];
+  const generic=new Set(['外卖','吃的','饭','菜','早餐','午餐','晚餐','宵夜','点餐','东西','商品','购物','日用品','零食','饮料','餐品','外卖餐','吃饭','餐']);
+  for(const pattern of patterns){let m;while((m=pattern.exec(value))){let candidate=String(m[1]||'').trim();candidate=candidate.replace(/^(?:一份|一碗|一杯|一个|一件|一只|一束|一些|一点|份|只|个|件|束|外卖|购物|商品)/,'').replace(/^(?:热乎的|热热的|好吃的|清淡的|新鲜的|来点)/,'').replace(/(?:就好|就行|吧|呀|啊|呢|可以|谢谢|给我|替我).*$/,'').trim();if(!candidate||generic.has(candidate))continue;if(!findProduct(kind,candidate)&&!findProductsInText(kind,candidate).length)return candidate}}
+  return '';
+ }
+ function chooseCatalogProduct(kind,seed=''){
+  const list=catalog[kind==='shop'?'shop':'food']||[];if(!list.length)return [];
+  const source=String(seed||'')+'|'+String(Math.floor(Date.now()/60000));let hash=2166136261;
+  for(let i=0;i<source.length;i++){hash^=source.charCodeAt(i);hash=Math.imul(hash,16777619)}
+  const index=(hash>>>0)%list.length;return [list[index]];
+ }
+ function getCatalogNames(kind,limit=12){return (catalog[kind==='shop'?'shop':'food']||[]).slice(0,limit).map(x=>x.name)}
+
  function currentItems(){return catalog[mode]}
  function cartRows(kind=mode){return Object.entries(cart[kind]||{}).map(([pid,qty])=>{const p=catalog[kind].find(x=>x.id===pid);return p?{...p,qty:Number(qty)||0}:null}).filter(x=>x&&x.qty>0)}
  function cartTotal(kind=mode){return cartRows(kind).reduce((s,x)=>s+x.price*x.qty,0)}
@@ -83,10 +142,22 @@
   ${products.length?`<div class="lr-life-products">${products.map(p=>{const qty=Number(cart[mode][p.id]||0),custom=!!p.custom;return `<article class="lr-life-product" data-search="${esc(p.name+' '+p.desc+' '+p.category)}"><div class="lr-life-product-top">${iconSvg(mode==='food'?'food':'shop')}</div><h3>${esc(p.name)}</h3><p>${esc(p.desc||'自定义商品')}</p><div class="lr-life-product-bottom"><span class="lr-life-price">${money(p.price)}</span>${qty?`<div class="lr-life-stepper"><button type="button" data-life-qty="-1" data-life-id="${esc(p.id)}" aria-label="减少">−</button><span>${qty}</span><button type="button" data-life-qty="1" data-life-id="${esc(p.id)}" aria-label="增加">＋</button></div>`:`<button type="button" class="lr-life-add" data-life-add="${esc(p.id)}">加入</button>`}</div>${custom?`<button type="button" class="lr-life-custom-remove" data-life-remove-custom="${esc(p.id)}">移除自定义商品</button>`:''}</article>`}).join('')}</div><div class="lr-life-empty" id="lrLifeNoProducts" hidden>没有找到相关商品，试试其他关键词。</div>`:'<div class="lr-life-empty">没有找到相关商品，试试其他关键词。</div>'}
   ${rows.length?`<div class="lr-life-cartbar"><div><small>已选 ${cartCount()} 件 · ${mode==='food'?'外卖购物袋':'购物袋'}</small><strong>${money(total)}</strong></div><button type="button" class="lr-life-checkout-btn" data-life-checkout>去结算　›</button></div>`:''}`
  }
- function renderCheckout(){const rows=cartRows();if(!rows.length){view='catalog';return renderCatalog()}const subtotal=cartTotal();const fee=mode==='food'?4:5;const total=subtotal+fee;return `<button type="button" class="lr-life-back" data-life-back>‹ 返回继续选购</button><div class="lr-life-banner"><b>${mode==='food'?'确认外卖订单':'确认购物订单'}</b><p>请检查商品与收货信息。这里只创建模拟订单，不会扣款。</p></div><div class="lr-life-order-lines">${rows.map(x=>`<div class="lr-life-order-line"><span>${esc(x.name)} × ${x.qty}</span><b>${money(x.price*x.qty)}</b></div>`).join('')}<div class="lr-life-order-line"><span>${mode==='food'?'配送费':'运费'}</span><b>${money(fee)}</b></div><div class="lr-life-total"><span>合计</span><strong>${money(total)}</strong></div></div><form class="lr-life-form" id="lrLifeCheckoutForm"><div><label for="lrLifeRecipient">收货人</label><input id="lrLifeRecipient" name="recipient" maxlength="30" placeholder="怎么称呼你" value="${esc(db.recipient)}" required></div><div><label for="lrLifePhone">联系电话（选填）</label><input id="lrLifePhone" name="phone" maxlength="30" placeholder="联系电话" value="${esc(db.phone)}"></div><div><label for="lrLifeAddress">收货地址</label><textarea id="lrLifeAddress" name="address" maxlength="180" placeholder="请输入收货地址" required>${esc(db.address)}</textarea></div><div><label for="lrLifeNote">订单备注（选填）</label><input id="lrLifeNote" name="note" maxlength="100" placeholder="例如：少冰、放门口"></div><button class="lr-life-submit" type="submit">确认下单 · ${money(total)}</button></form>`}
+ function renderCheckout(){
+  const rows=cartRows();if(!rows.length){view='catalog';return renderCatalog()}
+  const subtotal=cartTotal(),fee=mode==='food'?4:5,total=subtotal+fee,aiOrder=placedBy==='ai';
+  const recipientValue=aiOrder?safeRecipientName(context.recipientName,context.contactName):db.recipient;
+  const arrangedBy=esc(context.contactName||'TA');
+  const title=aiOrder?(mode==='food'?arrangedBy+' 想请你吃一顿':arrangedBy+' 想给你准备一份好物'):(mode==='food'?'确认外卖订单':'确认购物订单');
+  const itemLines=rows.map(x=>`<div class="lr-life-order-line"><span>${esc(x.name)} × ${x.qty}</span>${aiOrder?'':'<b>'+money(x.price*x.qty)+'</b>'}</div>`).join('');
+  const totalBlock=aiOrder?`<div class="lr-life-total"><span>订单安排</span><strong>TA 请客 · 无需付款</strong></div>`:`<div class="lr-life-order-line"><span>${mode==='food'?'配送费':'运费'}</span><b>${money(fee)}</b></div><div class="lr-life-total"><span>合计</span><strong>${money(total)}</strong></div>`;
+  return `<button type="button" class="lr-life-back" data-life-back>‹ 返回继续选购</button>
+   <div class="lr-life-banner"><b>${title}</b><p>${aiOrder?'这份'+(mode==='food'?'外卖':'商品')+'由 '+arrangedBy+' 请客安排。你不用付款，只需确认收货人和地址，确认后系统就会模拟配送。':'请检查商品与收货信息。这里只创建模拟订单，不会扣款。'}</p></div>
+   <div class="lr-life-order-lines">${itemLines}${totalBlock}</div>
+   <form class="lr-life-form" id="lrLifeCheckoutForm"><div><label for="lrLifeRecipient">收货人</label><input id="lrLifeRecipient" name="recipient" maxlength="30" placeholder="怎么称呼你" value="${esc(recipientValue)}" required></div><div><label for="lrLifePhone">联系电话（选填）</label><input id="lrLifePhone" name="phone" maxlength="30" placeholder="联系电话" value="${esc(db.phone)}"></div><div><label for="lrLifeAddress">收货地址</label><textarea id="lrLifeAddress" name="address" maxlength="180" placeholder="请输入收货地址" required>${esc(db.address)}</textarea></div><div><label for="lrLifeNote">订单备注（选填）</label><input id="lrLifeNote" name="note" maxlength="100" placeholder="例如：少冰、放门口"></div><button class="lr-life-submit" type="submit">${aiOrder?'确认地址 · 开始模拟配送':'确认订单 · '+money(total)}</button></form>`
+ }
  function renderOrders(){
   if(!db.orders.length)return '<div class="lr-life-empty">'+iconSvg('bag')+'<br>还没有订单。<br>去点一份喜欢的外卖，或逛逛日常好物吧。</div>';
-  return `<div class="lr-life-orders">${db.orders.slice().sort((a,b)=>b.createdAt-a.createdAt).map(o=>{const step=Math.max(0,Math.min(4,Number(o.statusStep)||0)),pct=[0,25,50,75,100][step],steps=o.kind==='food'?['等待接单','商家备餐','骑手配送','已送达']:['订单确认','正在打包','运输途中','已送达'];return `<article class="lr-life-order"><div class="lr-life-order-head"><b>${o.kind==='food'?'外卖订单':'购物订单'} · ${esc(o.orderNo)}</b><span class="lr-life-status">${esc(o.status||'已创建（模拟）')}</span></div><p>${(o.items||[]).map(x=>esc(x.name)+' × '+Number(x.qty||1)).join('、')}<br>收货人：${esc(o.recipient||'')}<br>地址：${esc(o.address||'')}<br>${new Date(o.createdAt).toLocaleString()}</p>${o.simStatusEnabled?`<div class="lr-life-progress"><i style="width:${pct}%"></i></div><div class="lr-life-stage">${steps.join('　›　')}</div><div class="lr-life-order-notice">${step>=4?'已完成模拟送达，请查收。':'系统会自动模拟接单、准备、配送与送达进度。'}</div>`:`<div class="lr-life-order-notice">历史订单记录已保留；新订单会自动模拟配送进度。</div>`}<strong>合计 ${money(o.total)}</strong></article>`}).join('')}</div>`
+  return `<div class="lr-life-orders">${db.orders.slice().sort((a,b)=>b.createdAt-a.createdAt).map(o=>{const step=Math.max(0,Math.min(4,Number(o.statusStep)||0)),pct=[0,25,50,75,100][step],steps=o.kind==='food'?['等待接单','商家备餐','骑手配送','已送达']:['订单确认','正在打包','运输途中','已送达'];return `<article class="lr-life-order"><div class="lr-life-order-head"><b>${o.kind==='food'?'外卖订单':'购物订单'} · ${esc(o.orderNo)}</b><span class="lr-life-status">${esc(o.status||'已创建（模拟）')}</span></div><p>${(o.items||[]).map(x=>esc(x.name)+' × '+Number(x.qty||1)).join('、')}<br>收货人：${esc(o.recipient||'')}<br>地址：${esc(o.address||'')}<br>${esc(formatLocalDateTime(o.createdAt))}</p>${o.simStatusEnabled?`<div class="lr-life-progress"><i style="width:${pct}%"></i></div><div class="lr-life-stage">${steps.join('　›　')}</div><div class="lr-life-order-notice">${step>=4?'已完成模拟送达，请查收。':'系统会自动模拟接单、准备、配送与送达进度。'}</div>`:`<div class="lr-life-order-notice">历史订单记录已保留；新订单会自动模拟配送进度。</div>`}<strong>${o.placedBy==='ai'?'角色请客 · 无需付款':'合计 '+money(o.total)}</strong></article>`}).join('')}</div>`
  }
  function open(kind='food'){
   installStyle();ensureModal();
@@ -136,9 +207,9 @@
   const form=modal.querySelector('#lrLifeCheckoutForm');if(!form)return;const fd=new FormData(form),recipient=String(fd.get('recipient')||'').trim(),address=String(fd.get('address')||'').trim();
   if(!recipient||!address){toast('请填写收货人和收货地址');return}const rows=cartRows();if(!rows.length){toast('购物袋还是空的');return}
   const chatCtx=liveChatContext();db.recipient=recipient;db.phone=String(fd.get('phone')||'').trim();db.address=address;
-  const fee=mode==='food'?4:5,total=cartTotal()+fee,createdAt=Date.now();const order={id:id(),orderNo:'LR'+new Date(createdAt).toISOString().replace(/[-:TZ.]/g,'').slice(0,12)+Math.random().toString(10).slice(2,4),kind:mode,items:rows.map(x=>({id:x.id,name:x.name,qty:x.qty,price:x.price})),subtotal:cartTotal(),fee,total,recipient,phone:db.phone,address,note:String(fd.get('note')||'').trim(),createdAt,status:'已创建（模拟）',statusStep:0,simStatusEnabled:true,placedBy,senderName:context.contactName||'',contactId:String(chatCtx.contactId||context.contactId||''),groupId:String(chatCtx.groupId||''),chatContextType:chatCtx.chatContextType};
+  const fee=mode==='food'?4:5,referenceSubtotal=cartTotal(),referenceTotal=referenceSubtotal+fee,createdAt=Date.now(),aiTreat=placedBy==='ai';const order={id:id(),orderNo:'LR'+localOrderDigits(createdAt)+String(Math.floor(Math.random()*100)).padStart(2,'0'),orderNoTimeBasis:CHINA_TIME_BASIS,kind:mode,items:rows.map(x=>({id:x.id,name:x.name,qty:x.qty,price:x.price})),subtotal:aiTreat?0:referenceSubtotal,fee:aiTreat?0:fee,total:aiTreat?0:referenceTotal,referenceSubtotal,referenceTotal,recipient,phone:db.phone,address,note:String(fd.get('note')||'').trim(),createdAt,status:'已创建（模拟）',statusStep:0,simStatusEnabled:true,placedBy,arrangedBy:placedBy==='ai'?'character':'user',paymentRequired:false,paymentStatus:aiTreat?'not-required':'simulation-only',senderName:context.contactName||'',contactId:String(chatCtx.contactId||context.contactId||''),groupId:String(chatCtx.groupId||''),chatContextType:chatCtx.chatContextType};
   db.orders.push(order);db.orders=db.orders.slice(-80);if(!saveDB()){db.orders.pop();return}cart[mode]={};
-  const detail={orderId:order.id,orderKind:mode,placedBy,orderNo:order.orderNo,items:order.items,total,contactId:order.contactId,groupId:order.groupId,chatContextType:order.chatContextType,senderName:order.senderName,recipient:order.recipient,address:order.address};
+  const detail={orderId:order.id,orderKind:mode,placedBy,orderNo:order.orderNo,items:order.items,total:order.total,contactId:order.contactId,groupId:order.groupId,chatContextType:order.chatContextType,senderName:order.senderName,recipient:order.recipient,address:order.address};
   window.dispatchEvent(new CustomEvent('lr-life-order-created',{detail}));view='orders';render();toast('订单已创建（模拟），正在安排接单与配送');advanceOrderStatuses();
  }
  function modalDelegatedSubmit(){if(modal?.dataset.submitBound)return;const root=ensureModal();root.dataset.submitBound='1';root.addEventListener('submit',e=>{if(e.target?.id==='lrLifeCheckoutForm'){e.preventDefault();submitOrder()}else if(e.target?.id==='lrLifeCustomForm'){e.preventDefault();submitCustomProduct(e.target)}})}
@@ -146,8 +217,8 @@
 
  function normalizeProductText(value){return String(value||'').toLowerCase().replace(/[\s，,。.!！?？·\-_：:、“”‘’\/]/g,'')}
  function findProduct(kind,keyword){const raw=String(keyword||'').trim().toLowerCase();if(!raw)return null;const norm=normalizeProductText;const q=norm(raw),list=catalog[kind]||[];return list.find(p=>[p.name,...(p.aliases||[])].some(n=>norm(n)===q))||list.find(p=>[p.name,...(p.aliases||[])].some(n=>norm(n).includes(q)||q.includes(norm(n))))||null}
- function isOrderIntent(value){const text=String(value||'').trim();if(!text)return false;if(/(?:不要|别|不用|不需要|不想|没必要).{0,5}(?:点|叫|订|买|下单|购物)|(?:怎么点外卖|如何点外卖|点外卖教程|外卖怎么用)/i.test(text))return false;if(/(?:昨天|前天|上次|之前|刚才|刚刚|早些时候).{0,10}(?:点了|买了|叫了|订了|下单了|点过|买过|叫过|订过|点的|买的|叫的|订的)|(?:已经|已)(?:点了|买了|叫了|订了|下单)/i.test(text)&&!/(?:再|重新|再帮我|再给我|这次|现在).{0,5}(?:点|买|叫|订|下单)/i.test(text))return false;const stickerOnly=/(?:发|给我|来一张|来个|发送|用|展示).{0,5}(?:表情包|贴图|贴纸)/i.test(text)&&!/(?:外卖|点餐|买东西|购物|下单|帮我买)/i.test(text);if(stickerOnly)return false;const hasMarket=/(?:外卖|点餐|餐品|吃的|饭|菜|奶茶|咖啡|饮料|豆浆|果汁|零食|纸巾|抽纸|意面|寿司|沙拉|薯条|鸡翅|蛋糕|粥|面条|汉堡|披萨|香薰|笔记本|水杯|保温杯|护手霜|鲜花|花束|一束花|买花|送花|手机支架|耳机|礼物|日用品|衣服|鞋子|包包|家居|购物|买东西|商品|下单|订购|点一份|点个|点一杯|点杯|买一份|买一杯|买点|买个|买杯)/i.test(text);const hasAction=/(?:帮我|给我|替我|帮你|给你|替你|你去|你帮|点|叫|订|买|下单|安排|来一份|弄一份|购买)/i.test(text);return hasMarket&&hasAction}
- function inferOrderKind(value){const text=String(value||'');if(/(?:购物|买东西|商品|网购|礼物|日用品|衣服|鞋子|包包|家居|鲜花|花束|一束花|买花|送花|纸巾|抽纸|笔记本|香薰|水杯|保温杯|护手霜|鲜花|花束|手机支架|耳机)/i.test(text)&&!/(?:外卖|点餐|餐品|吃的|饭|菜|奶茶|咖啡|零食)/i.test(text))return 'shop';return 'food'}
+ function isOrderIntent(value){const text=String(value||'').trim();if(!text)return false;if(/(?:不要|别|不用|不需要|不想|没必要).{0,5}(?:点|叫|订|买|下单|购物)|(?:怎么点外卖|如何点外卖|点外卖教程|外卖怎么用)/i.test(text))return false;if(/(?:昨天|前天|上次|之前|刚才|刚刚|早些时候).{0,10}(?:点了|买了|叫了|订了|下单了|点过|买过|叫过|订过|点的|买的|叫的|订的)|(?:已经|已)(?:点了|买了|叫了|订了|下单)/i.test(text)&&!/(?:再|重新|再帮我|再给我|这次|现在).{0,5}(?:点|买|叫|订|下单)/i.test(text))return false;const stickerOnly=/(?:发|给我|来一张|来个|发送|用|展示).{0,5}(?:表情包|贴图|贴纸)/i.test(text)&&!/(?:外卖|点餐|买东西|购物|下单|帮我买)/i.test(text);if(stickerOnly)return false;const hasMarket=/(?:外卖|点餐|餐品|吃的|饭|菜|奶茶|咖啡|饮料|豆浆|果汁|零食|纸巾|抽纸|意面|寿司|沙拉|薯条|鸡翅|蛋糕|粥|面条|汉堡|披萨|香薰|笔记本|水杯|保温杯|护手霜|鲜花|花束|一束花|买花|送花|手机支架|耳机|礼物|日用品|衣服|鞋子|包包|家居|购物|买东西|商品|下单|订购|点一份|点个|点一杯|点杯|买一份|买一杯|买点|买个|买杯)/i.test(text)||findProductsInText('food',text).length>0||findProductsInText('shop',text).length>0;const hasAction=/(?:帮我|给我|替我|帮你|给你|替你|你去|你帮|点|叫|订|买|下单|安排|来一份|弄一份|购买)/i.test(text);return hasMarket&&hasAction}
+ function inferOrderKind(value){const text=String(value||''),shopHits=findProductsInText('shop',text),foodHits=findProductsInText('food',text);if(shopHits.length&&!foodHits.length)return 'shop';if(foodHits.length&&!shopHits.length)return 'food';if(/(?:购物|买东西|商品|网购|礼物|日用品|衣服|鞋子|包包|家居|鲜花|花束|一束花|买花|送花|纸巾|抽纸|笔记本|香薰|水杯|保温杯|护手霜|手机支架|耳机|抱枕)/i.test(text)&&!/(?:外卖|点餐|餐品|吃的|饭|菜|奶茶|咖啡|零食)/i.test(text))return 'shop';return 'food'}
  function findProductsInText(kind,value){const text=normalizeProductText(value);if(!text)return [];const list=(catalog[kind]||[]).slice().sort((a,b)=>Math.max(b.name.length,...(b.aliases||[]).map(x=>x.length))-Math.max(a.name.length,...(a.aliases||[]).map(x=>x.length)));const found=[];for(const product of list){const terms=[product.name,...(product.aliases||[])].map(normalizeProductText).filter(x=>x.length>=2);if(terms.some(term=>text.includes(term))&&!found.some(x=>x.id===product.id))found.push(product)}return found.slice(0,5)}
  async function createAIOrderForContext(kind,chatInfo={},keywords=[],options={}){
   const k=kind==='shop'?'shop':'food',info=typeof chatInfo==='string'?{chatContextType:'single',contactId:chatInfo}:({...chatInfo});
@@ -157,12 +228,13 @@
   const searchText=[...(Array.isArray(keywords)?keywords:[keywords]),options.fallbackText||''].filter(Boolean).join(' ');
   let matches=(Array.isArray(keywords)?keywords:[keywords]).map(x=>findProduct(k,x)).filter(Boolean);
   if(!matches.length&&searchText)matches=findProductsInText(k,searchText);
-  if(!matches.length&&options.allowDefault!==false)matches=[(catalog[k]||[])[0]].filter(Boolean);
+  if(!matches.length&&options.allowCatalogChoice===true)matches=chooseCatalogProduct(k,options.choiceSeed||info.contactId||info.groupId||info.contactName||'char');
+  if(!matches.length&&options.allowDefault===true&&options.explicitTest===true)matches=[(catalog[k]||[])[0]].filter(Boolean);
   if(!matches.length)return {ok:false,reason:'商品目录中没有匹配商品'};
-  context={...context,contactId,contactName:String(info.contactName||''),groupId,groupName:String(info.groupName||''),chatContextType,at:Date.now()};
+  context={...context,contactId,contactName:String(info.contactName||''),recipientName:String(info.recipientName||''),groupId,groupName:String(info.groupName||''),chatContextType,at:Date.now()};
   try{if(groupId){sessionStorage.setItem('lr-life-active-group',groupId);sessionStorage.removeItem('lr-life-active-contact')}else{sessionStorage.setItem('lr-life-active-contact',contactId);sessionStorage.removeItem('lr-life-active-group')}}catch(e){console.warn('[LOVE RECORD] AI order chat context session write failed',e)}
   try{localStorage.setItem('lr-life-chat-context-v1',JSON.stringify(context))}catch(e){console.warn('[LOVE RECORD] AI order chat context save failed',e)}
-  open(k);context={...context,contactId,contactName:String(info.contactName||''),groupId,groupName:String(info.groupName||''),chatContextType,at:Date.now()};
+  open(k);context={...context,contactId,contactName:String(info.contactName||''),recipientName:String(info.recipientName||''),groupId,groupName:String(info.groupName||''),chatContextType,at:Date.now()};
   try{if(groupId){sessionStorage.setItem('lr-life-active-group',groupId);sessionStorage.removeItem('lr-life-active-contact')}else{sessionStorage.setItem('lr-life-active-contact',contactId);sessionStorage.removeItem('lr-life-active-group')}}catch(e){}
   try{localStorage.setItem('lr-life-chat-context-v1',JSON.stringify(context))}catch(e){}
   placedBy='ai';cart[k]={};matches.slice(0,5).forEach(product=>cart[k][product.id]=(cart[k][product.id]||0)+1);view='checkout';render();toast('角色已为你选好商品，请检查地址并确认订单');return {ok:true,kind:k,items:matches.map(x=>x.name),contactId,groupId,chatContextType}
@@ -190,6 +262,6 @@
  window.addEventListener('pageshow',advanceOrderStatuses);
  // Backfill missing chat order cards from local orders created by the earlier build.
  window.setTimeout(()=>{for(const order of db.orders){if(!order.contactId&&!order.groupId)continue;const detail={orderId:order.id,orderKind:order.kind,placedBy:order.placedBy||'user',orderNo:order.orderNo,items:order.items||[],total:order.total,contactId:order.contactId||'',groupId:order.groupId||'',chatContextType:order.chatContextType||(order.groupId?'group':order.contactId?'single':'none'),senderName:order.senderName||'',recipient:order.recipient||'',address:order.address||''};window.dispatchEvent(new CustomEvent('lr-life-order-created',{detail}))}},900);
- window.LoveRecordLifeApps={...(window.LoveRecordLifeApps||{}),__lrLifeMarketReady:true,open,close,createAIOrder,createAITestOrder,createAIOrderForContext,isOrderIntent,inferOrderKind,findProductsInText,getCatalog:(kind)=>((catalog[kind==='shop'?'shop':'food']||[]).map(p=>({...p}))),getOrders:()=>db.orders.slice(),getCart:()=>({food:{...cart.food},shop:{...cart.shop}}),getCustomProducts:()=>db.customProducts.slice()};
+ window.LoveRecordLifeApps={...(window.LoveRecordLifeApps||{}),__lrLifeMarketReady:true,open,close,createAIOrder,createAITestOrder,createAIOrderForContext,isOrderIntent,inferOrderKind,findProductsInText,detectAcceptedOffer,getCatalogPrompt,unlistedProductRequest,formatLocalDateTime,localOrderDigits,normalizeLegacyOrderNumber,getCatalog:(kind)=>((catalog[kind==='shop'?'shop':'food']||[]).map(p=>({...p}))),getCatalogNames,chooseCatalogProduct,chinaTimeZone:CHINA_TIME_ZONE,getOrders:()=>db.orders.slice(),getCart:()=>({food:{...cart.food},shop:{...cart.shop}}),getCustomProducts:()=>db.customProducts.slice()};
  installStyle();
 })();
