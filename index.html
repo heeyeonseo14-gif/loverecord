@@ -257,6 +257,7 @@ h3{font-size:calc(15px * var(--ui-scale,1))}
 .common-friends-modal.show{display:flex!important;position:fixed!important;inset:0!important;z-index:2147483000!important;pointer-events:auto!important;touch-action:pan-y!important}
 .common-friends-modal.show .common-friends-sheet{position:relative!important;z-index:1!important;pointer-events:auto!important}
 .common-friends-modal .common-friend-option,.common-friends-modal .common-friend-option *{pointer-events:auto}
+.lr-life-chat-delivery-note{display:inline-block;max-width:88%;padding:9px 13px;border-radius:14px;background:rgba(242,235,247,.92);border:1px solid rgba(180,157,194,.22);color:#8b7399;font-size:11px;line-height:1.6;text-align:center;margin:4px auto;}
 </style>
 <style>
 .world-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}.world-tile{border:1px solid var(--line);background:linear-gradient(145deg,rgba(255,255,255,.9),rgba(246,239,249,.85));border-radius:21px;padding:17px;text-align:left;color:var(--ink);min-height:82px}.world-tile b{display:block;font-size:12px;letter-spacing:2px;font-weight:500}.world-tile span{display:block;font-size:12px;color:var(--muted);margin-top:7px}.module-modal{align-items:flex-end}.space-person-modal{align-items:stretch}.space-person-modal .module-sheet{height:100%;max-height:none;border-radius:0;margin:0;max-width:none;padding-top:20px}.module-sheet{max-height:91vh}.module-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.module-close{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:18px}.module-list{display:grid;gap:10px;margin-top:15px}.module-item{border:1px solid var(--line);border-radius:20px;padding:15px;background:rgba(255,255,255,.75)}.module-item-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.module-item h3{margin:0}.module-meta{font-size:11px;color:var(--muted);line-height:1.6;margin-top:6px}.mini-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:11px}.mini-btn{border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 11px;font-size:11px;color:var(--ink)}.mini-btn.danger{color:#9a6575}.module-empty{padding:28px 8px;text-align:center;color:var(--muted);font-size:13px}.check-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:9px}.check-pill{border:1px solid var(--line);border-radius:14px;padding:10px;background:#fff;font-size:12px}.check-pill input{width:auto;margin-right:7px}.forum-post{border:1px solid var(--line);border-radius:20px;padding:15px;background:#fff}.forum-post+.forum-post{margin-top:10px}.forum-author{font-size:11px;letter-spacing:1px;color:var(--muted)}.forum-title{font-size:15px;margin-top:7px;line-height:1.55}.forum-body{font-size:13px;line-height:1.75;margin-top:7px;white-space:pre-wrap}.forum-reply{margin-top:11px;padding-top:10px;border-top:1px solid var(--line);font-size:12px;line-height:1.7}.forum-open{width:100%;text-align:left;border:0;background:transparent;padding:0;color:inherit;cursor:pointer}
@@ -2414,7 +2415,8 @@ window.__LOVE_RECORD_GET_COMPANION_CONTEXT=(id)=>{
  return {person,worlds,longMemory,recentChat};
 };
 function renderChatMessageContent(value, role){
- const raw=String(value==null?'':value).replace(/【\s*消息(?:真实)?时间\s*[：:][^】]*】/g,'').replace(/\[\s*消息(?:真实)?时间\s*[：:][^\]]*\]/g,'').replace(/^\s*消息(?:真实)?时间\s*[：:][^\r\n]*$/gm,'').replace(/\n{3,}/g,'\n\n');
+ const original=String(value==null?'':value);const deliveryNotice=original.match(/^\[LR_DELIVERED:[^\]]+\]\s*(.*)$/s);if(deliveryNotice)return '<div class="lr-life-chat-delivery-note">'+esc(deliveryNotice[1])+'</div>';
+ const raw=original.replace(/【\s*消息(?:真实)?时间\s*[：:][^】]*】/g,'').replace(/\[\s*消息(?:真实)?时间\s*[：:][^\]]*\]/g,'').replace(/^\s*消息(?:真实)?时间\s*[：:][^\r\n]*$/gm,'').replace(/\n{3,}/g,'\n\n');
  const orderMatch=raw.match(/^\[\[\s*LR_ORDER\s*\|\s*(food|shop)\s*\|([^\]]*)\]\]$/i);
  if(orderMatch){
   const food=orderMatch[1].toLowerCase()==='food',kind=food?'外卖订单':'购物订单',parts=orderMatch[2].split('|').map(x=>x.trim());
@@ -2727,7 +2729,7 @@ async function sendChatMessage(){
     r=await fetchTimeout(state.apiBase.replace(/\/+$/,'')+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+state.apiKey,'Accept':'application/json'},body:JSON.stringify({model:state.apiModel,messages:requestMessages,stream:false})},60000);
     raw=await r.text();
   }
-  if(!r.ok)throw new Error('HTTP '+r.status+' · '+raw.slice(0,180));const data=JSON.parse(raw);let reply=extractAIText(data);if(!reply)throw new Error('没有收到有效回复');  const stickerMatches=aiStickerSyncEnabled?[...reply.matchAll(/\[\[LR_STICKER:([^\]]+)\]\]/gi)].map(m=>String(m[1]).trim()).slice(0,1):[];
+  if(!r.ok)throw new Error('HTTP '+r.status+' · '+raw.slice(0,180));const data=JSON.parse(raw);let reply=extractAIText(data);if(!reply)throw new Error('没有收到有效回复');const marketOrderIntent=/(?:点.{0,3}外卖|叫.{0,3}外卖|订.{0,3}外卖|点餐|帮我买|替我买|买东西|购物|下单|点一份)/i.test(textValue)&&!/(?:发|给我|来一张|发送|用).*(?:表情包|贴图|贴纸)/i.test(textValue);const stickerMatches=aiStickerSyncEnabled&&!marketOrderIntent?[...reply.matchAll(/\[\[LR_STICKER:([^\]]+)\]\]/gi)].map(m=>String(m[1]).trim()).slice(0,1):[];
   reply=reply.replace(/\[\[LR_STICKER:[^\]]+\]\]/gi,'').trim();
   // Robust fallback: models sometimes describe a sticker instead of returning the required ID marker.
   const stickerCategories={
@@ -2761,7 +2763,7 @@ async function sendChatMessage(){
   const filenameMatch=reply.match(/[【\[]([^】\]]+\.(?:png|jpe?g|gif|webp|bmp))】?\]/i)||reply.match(/【([^】]+\.(?:png|jpe?g|gif|webp|bmp))】/i);
   const naturalStickerMention=/(?:表情包|贴图|贴纸)/i.test(reply);
   const cueText=[textValue,reply,filenameMatch?filenameMatch[1]:''].join('\n');
-  if(aiStickerSyncEnabled&&!stickerMatches.length&&savedStickers.length&&(userAskedSticker||naturalStickerMention||/\[表情包[：:]/i.test(reply))){
+  if(aiStickerSyncEnabled&&!marketOrderIntent&&!stickerMatches.length&&savedStickers.length&&(userAskedSticker||naturalStickerMention||/\[表情包[：:]/i.test(reply))){
     let category=findCategory(textValue);
     if(!category)category=findCategory(reply);
     if(!category&&filenameMatch){
@@ -3499,18 +3501,35 @@ chatPicker.addEventListener('pointerup',e=>{const b=e.target.closest('#chatConfi
  document.querySelectorAll('#chat .chat-compose-plus').forEach((b,i)=>{if(i>0)b.remove()});
  // The unified action menu is injected by chat-interaction-v11.js; avoid rendering a second plus button.
 window.addEventListener('lr-life-order-created',e=>{
- const o=e.detail||{},ctx=(()=>{try{return JSON.parse(localStorage.getItem('lr-life-chat-context-v1')||'{}')}catch{return {}}})();
- const kind=o.orderKind==='food'?'food':'shop',placedBy=o.placedBy==='ai'?'ai':'user',names=(o.items||[]).map(x=>(x.name||'商品')+' × '+(x.qty||1)).join('、')||'订单已创建';
- const groupId=String(o.groupId||ctx.groupId||'');
+ const o=e.detail||{};
+ const ctx=(()=>{try{return JSON.parse(localStorage.getItem('lr-life-chat-context-v1')||'{}')}catch{return {}}})();
+ const kind=o.orderKind==='food'?'food':'shop',placedBy=o.placedBy==='ai'?'ai':'user';
+ const names=(o.items||[]).map(x=>(x.name||'商品')+' × '+(x.qty||1)).join('、')||'订单已创建';
+ // Prefer the order's frozen context. Never route a single-chat order into a stale group ID.
+ const groupId=String(o.groupId||(o.chatContextType==='group'?(ctx.groupId||''):''));
  if(groupId&&window.LRGroupChatActions?.appendMessage){
   const sender=String(o.senderName||o.senderNameSnapshot||(placedBy==='ai'?'角色':'我'));
-  window.LRGroupChatActions.appendMessage({senderType:placedBy==='ai'?'character':'user',senderId:String(o.contactId||'user'),senderNameSnapshot:sender,kind:'order',orderKind:kind,orderNo:String(o.orderNo||'订单已创建'),orderItems:o.items||[],orderTotal:Number(o.total)||0,text:(kind==='food'?'外卖订单：':'购物订单：')+names}).catch(err=>{console.error('[LOVE RECORD] group order message save failed',err);toast('订单已保存，但群聊卡片未能保存：'+(err.message||'请检查储存空间'))});
+  window.LRGroupChatActions.appendMessage({senderType:placedBy==='ai'?'character':'user',senderId:String(o.contactId||'user'),senderNameSnapshot:sender,kind:'order',orderId:String(o.orderId||''),orderKind:kind,orderNo:String(o.orderNo||'订单已创建'),orderItems:o.items||[],orderTotal:Number(o.total)||0,text:(kind==='food'?'外卖订单：':'购物订单：')+names}).catch(err=>{console.error('[LOVE RECORD] group order message save failed',err);toast('订单已保存，但群聊卡片未能保存：'+(err.message||'请检查储存空间'))});
   return;
  }
- const cid=String(o.contactId||ctx.contactId||'');const person=contactById(cid);if(!cid||!person)return;
- const threads=readChatThreads(),items=threads[cid]||[],activeMeta=chatMeta(cid)||{},selectedPersona=(state.selfPersonas||[]).find(x=>String(x.id)===String(activeMeta.personaId||'')),userLabel=String(selectedPersona?.nickname||selectedPersona?.name||state.name||'用户').trim()||'用户',sender=placedBy==='ai'?(person.name||'角色'):userLabel,recipient=placedBy==='ai'?userLabel:(person.name||'角色');
- items.push({role:placedBy==='ai'?'assistant':'user',text:'[[LR_ORDER|'+kind+'|'+sender+'|'+recipient+'|'+(o.orderNo||'订单已创建')+'|'+names+'|RMB '+(Number(o.total)||0).toFixed(2)+']]',at:Date.now()});threads[cid]=items;
- try{writeChatThreads(threads)}catch(err){console.error('[LOVE RECORD] order chat message save failed',err);toast('订单已保存，但聊天卡片未能保存，请检查储存空间');return}if(String(activeChatContactId)===cid)renderChat();
+ const cid=String(o.contactId||((o.chatContextType!=='group')?ctx.contactId||'':''));
+ const person=contactById(cid);if(!cid){console.info('[LOVE RECORD] order saved without an active chat context',o.orderNo);return}
+ const threads=readChatThreads(),items=threads[cid]||[];
+ if(items.some(m=>String(m.orderId||'')===String(o.orderId||'')||(String(m.text||'').includes(String(o.orderNo||'__NO_ORDER__'))))){return}
+ const activeMeta=chatMeta(cid)||{},selectedPersona=(state.selfPersonas||[]).find(x=>String(x.id)===String(activeMeta.personaId||''));
+ const userLabel=String(selectedPersona?.nickname||selectedPersona?.name||state.name||'用户').trim()||'用户';
+ const contactName=String(person?.name||o.senderName||ctx.contactName||'角色');const sender=placedBy==='ai'?contactName:userLabel,recipient=placedBy==='ai'?userLabel:contactName;
+ const cardText='[[LR_ORDER|'+kind+'|'+sender+'|'+recipient+'|'+(o.orderNo||'订单已创建')+'|'+names+'|RMB '+(Number(o.total)||0).toFixed(2)+']]';
+ items.push({role:placedBy==='ai'?'assistant':'user',kind:'order',orderId:String(o.orderId||''),text:cardText,at:Date.now()});threads[cid]=items;
+ try{writeChatThreads(threads)}catch(err){console.error('[LOVE RECORD] order chat message save failed',err);toast('订单已保存，但聊天卡片未能保存，请检查储存空间');return}
+ if(String(activeChatContactId)===cid)renderChat();
+});
+window.addEventListener('lr-life-order-delivered',e=>{
+ const o=e.detail||{},kind=o.orderKind==='food'?'外卖':'商品';
+ const msg=(kind==='外卖'?'外卖':'包裹')+'已送达：'+(o.items||[]).map(x=>x.name).filter(Boolean).join('、')+'。记得查收 ♡';
+ const groupId=String(o.groupId||'');
+ if(groupId&&window.LRGroupChatActions?.appendMessage){window.LRGroupChatActions.appendMessage({senderType:'system',senderId:'life-market',senderNameSnapshot:'生活集市',kind:'text',text:msg}).catch(err=>console.warn('[LOVE RECORD] delivery notice group sync failed',err));return}
+ const cid=String(o.contactId||'');if(!cid)return;const threads=readChatThreads(),items=threads[cid]||[];const marker='[LR_DELIVERED:'+String(o.orderId||o.orderNo||'')+']';if(items.some(m=>String(m.text||'').includes(marker)))return;items.push({role:'assistant',kind:'life-notice',text:marker+' '+msg,at:Date.now()});threads[cid]=items;try{writeChatThreads(threads);if(String(activeChatContactId)===cid)renderChat()}catch(err){console.warn('[LOVE RECORD] delivery notice chat sync failed',err)}
 });
 
 $('chatInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendChatMessage()}});
@@ -3657,7 +3676,7 @@ if(loveIntro){
   <script src="./chat-save-fix.js?v=100"></script>
   <script src="./chat-bubble-split.js?v=18"></script>
   <script src="./chat-interaction-v9.js?v=30"></script>
-  <script src="./chat-interaction-v11.js?v=53"></script>
+  <script src="./chat-interaction-v11.js?v=54"></script>
   <script src="./chat-ux-v13.js?v=100"></script>
   
   <script src="./chat-css-unify.js?v=19"></script>
@@ -3980,10 +3999,10 @@ body.lr-user-app-open{overflow:hidden}
  <div class="lr-user-app-top"><button class="lr-user-app-close" id="lrStoreUserAppClose" type="button" aria-label="关闭应用">‹</button><strong id="lrStoreUserAppTitle">应用</strong><span style="width:34px"></span></div>
  <iframe id="lrStoreUserAppIframe" title="LR 用户应用" sandbox="allow-scripts allow-forms"></iframe>
 </div>
-<script src="./life-apps.js?v=1"></script>
+<script src="./life-apps.js?v=2"></script>
 <script src="./lr-store-runtime.js?v=3"></script>
 <script src="./home-fixed-layout-v1.js?v=9"></script>
-<script src="./lr-group-chat-v1.js?v=33"></script>
+<script src="./lr-group-chat-v1.js?v=34"></script>
   <script src="./lr-call-system-v1.js?v=7"></script>
 <script src="./lr-sticker-center-v1.js?v=5"></script>
 <script src="./firebase-config.js?v=7"></script>

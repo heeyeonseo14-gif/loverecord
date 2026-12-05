@@ -327,8 +327,8 @@
       if(action==='foodie'||action==='market'){
         const cid=activeId();
         const person=(window.state&&Array.isArray(window.state.people)?window.state.people:[]).find(p=>String(p.id)===String(cid));
-        try{if(cid)sessionStorage.setItem('lr-life-active-contact',String(cid))}catch(e){console.warn('[LOVE RECORD] session context unavailable',e)}
-        try{if(cid)localStorage.setItem('lr-life-chat-context-v1',JSON.stringify({contactId:String(cid),contactName:person?.name||'',kind:'food',at:Date.now()}))}catch(e){console.warn('[LOVE RECORD] local context unavailable',e)}
+        try{if(cid){sessionStorage.setItem('lr-life-active-contact',String(cid));sessionStorage.removeItem('lr-life-active-group')}}catch(e){console.warn('[LOVE RECORD] session context unavailable',e)}
+        try{if(cid)localStorage.setItem('lr-life-chat-context-v1',JSON.stringify({contactId:String(cid),contactName:person?.name||'',groupId:'',groupName:'',chatContextType:'single',kind:'food',at:Date.now()}))}catch(e){console.warn('[LOVE RECORD] local context unavailable',e)}
         if(window.LoveRecordLifeApps&&typeof window.LoveRecordLifeApps.open==='function'){
           try{Promise.resolve(window.LoveRecordLifeApps.open('food')).catch(error=>{console.error('[LOVE RECORD] app open failed',error);toast('应用打开失败：'+(error?.message||'请检查应用数据'))})}
           catch(error){console.error('[LOVE RECORD] app open failed',error);toast('应用打开失败：'+(error?.message||'请稍后重试'))}
