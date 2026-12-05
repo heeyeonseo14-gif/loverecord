@@ -3381,22 +3381,28 @@ if(loveIntro){
 <script src="./farm-home-3d.js?v=28"></script>
 <style>
 
-/* Settings 2.0: category landing + independent subpages (scoped to #settings) */
-#settings .settings-home-menu{display:grid;gap:12px;margin:26px 0 18px}
-#settings .settings-entry{width:100%;min-height:82px;display:flex;align-items:center;gap:15px;padding:16px 17px;text-align:left;border:1px solid rgba(255,255,255,.94);border-radius:23px;background:rgba(255,255,255,.82);box-shadow:0 12px 30px rgba(77,57,88,.055);color:var(--ink)}
-#settings .settings-entry:active{transform:scale(.99)}
-#settings .settings-entry-icon{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;border-radius:15px;background:rgba(187,158,202,.13);border:1px solid rgba(255,255,255,.95)}
-#settings .settings-entry-icon svg{width:22px;height:22px;fill:none;stroke:#9b83aa;stroke-width:1.35;stroke-linecap:round;stroke-linejoin:round}
-#settings .settings-entry-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:5px}
-#settings .settings-entry-copy strong{font-size:12px;font-weight:500;letter-spacing:2px}
-#settings .settings-entry-copy small{font-size:11px;color:var(--muted);line-height:1.5}
-#settings .settings-entry-arrow{font-size:25px;font-weight:300;color:#a78db8;line-height:1}
-#settings .settings-subpage[hidden]{display:none!important}
+/* Settings 2.1: horizontal category rows + one-at-a-time detail pages (scoped to #settings) */
+#settings .settings-home-menu.settings-grid{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:11px;margin:22px 0 18px}
+#settings .settings-home-menu .settings-entry{position:relative;width:100%;min-height:82px;display:flex;flex-direction:row!important;align-items:center;justify-content:flex-start!important;gap:15px;padding:14px 17px;border:1px solid rgba(255,255,255,.94);border-radius:21px;background:rgba(255,255,255,.82);box-shadow:0 9px 24px rgba(77,57,88,.05);color:var(--ink);text-align:left;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);transition:transform .18s ease,background .18s ease,border-color .18s ease}
+#settings .settings-home-menu .settings-entry:active{transform:scale(.99)}
+#settings .settings-home-menu .settings-entry:focus-visible{outline:2px solid var(--lr-accent,#a78db8);outline-offset:3px}
+#settings .settings-home-menu .settings-entry-icon{width:44px;height:44px;flex:0 0 44px;display:grid;place-items:center;border-radius:15px;background:rgba(187,158,202,.13);border:1px solid rgba(255,255,255,.95)}
+#settings .settings-home-menu .settings-entry-icon svg{width:22px;height:22px;fill:none;stroke:#9b83aa;stroke-width:1.35;stroke-linecap:round;stroke-linejoin:round}
+#settings .settings-home-menu .settings-entry-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:5px}
+#settings .settings-home-menu .settings-entry-copy strong{font-size:12px;font-weight:500;letter-spacing:2px;line-height:1.4}
+#settings .settings-home-menu .settings-entry-copy small{font-size:11px;color:var(--muted);line-height:1.5}
+#settings .settings-home-menu .settings-entry-arrow{position:static;flex:0 0 auto;margin-left:auto;font-size:25px;font-weight:300;color:#a78db8;line-height:1}
+#settings .settings-home-menu[hidden],#settings .settings-subpage[hidden]{display:none!important}
+#settings .settings-subpage{width:100%;min-width:0;margin:0 0 24px;animation:lrSettingsIn .22s ease}
 #settings .settings-subpage:not([hidden]){display:block}
-#settings .settings-subpage-head{display:flex;align-items:center;gap:13px;margin:0 0 19px}
+#settings.settings-view-detail #settingsHomeMenu{display:none!important}
+#settings.settings-view-detail .settings-subpage[hidden]{display:none!important}
+#settings.settings-view-detail .settings-subpage:not([hidden]){display:block!important}
+#settings .settings-subpage-head{display:flex;align-items:center;gap:13px;margin:0 0 19px;padding-top:2px}
 #settings .settings-subpage-head h2{font-size:13px;font-weight:400;letter-spacing:2.5px;margin:4px 0 0}
-#settings .settings-back{width:38px;height:38px;flex:0 0 38px;border:1px solid rgba(255,255,255,.95);border-radius:50%;background:rgba(255,255,255,.86);color:#887596;font-size:25px;line-height:1}
+#settings .settings-back{width:40px;height:40px;flex:0 0 40px;border:1px solid rgba(255,255,255,.95);border-radius:50%;background:rgba(255,255,255,.86);color:#887596;font-size:25px;line-height:1}
 #settings .settings-future-note{font-size:11px;line-height:1.7;color:var(--muted);text-align:center;padding:18px 12px 8px}
+@media(max-width:370px){#settings .settings-home-menu .settings-entry{min-height:76px;padding:12px 13px;gap:12px}#settings .settings-home-menu .settings-entry-copy strong{font-size:11px;letter-spacing:1.5px}}
 .nav-inner{width:100%;max-width:600px;margin:0 auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
 .nav-btn{width:100%;min-width:0}
 .dock-icon-svg{width:21px;height:21px;display:block;fill:none;stroke:#a28bb3;stroke-width:1.35;stroke-linecap:round;stroke-linejoin:round}
@@ -3444,43 +3450,66 @@ document.addEventListener('click',function(e){
   const menu=root.querySelector('#settingsHomeMenu');
   const note=root.querySelector('#settingsFutureNote');
   const pages=Array.from(root.querySelectorAll('.settings-subpage'));
-  function showHome(){
-    pages.forEach(page=>page.hidden=true);
-    const guide=root.querySelector('#lrUseGuide');
+  const intro=root.querySelector('#settingsIntro');
+  const eyebrow=root.querySelector('#settingsEyebrow');
+  const title=root.querySelector('#settingsMainTitle');
+  const guide=root.querySelector('#lrUseGuide');
+  let lastEntry=null;
+
+  function scrollSettingsTop(){
+    root.scrollIntoView({block:'start',behavior:'auto'});
+    window.scrollTo({top:0,behavior:'auto'});
+  }
+  function showHome(restoreFocus=false){
+    root.dataset.settingsView='home';
+    root.classList.remove('settings-view-detail');
+    pages.forEach(page=>{
+      page.hidden=true;
+      page.setAttribute('aria-hidden','true');
+      page.classList.remove('is-active');
+    });
     if(guide) guide.hidden=false;
-    if(menu) menu.hidden=false;
+    if(menu){menu.hidden=false;menu.setAttribute('aria-hidden','false');}
     if(note) note.hidden=false;
-    const intro=root.querySelector('#settingsIntro');
-    const eyebrow=root.querySelector('#settingsEyebrow');
-    const title=root.querySelector('#settingsMainTitle');
     if(intro) intro.hidden=false;
     if(eyebrow) eyebrow.hidden=false;
     if(title) title.hidden=false;
-    root.scrollIntoView({block:'start',behavior:'auto'});
+    scrollSettingsTop();
+    if(restoreFocus && lastEntry) lastEntry.focus({preventScroll:true});
   }
   function showPage(page){
     if(!page || !pages.includes(page)) return;
-    const guide=root.querySelector('#lrUseGuide');
+    lastEntry=root.querySelector('[data-settings-open="'+page.id+'"]');
+    root.dataset.settingsView='detail';
+    root.classList.add('settings-view-detail');
     if(guide) guide.hidden=true;
-    pages.forEach(item=>item.hidden=item!==page);
-    if(menu) menu.hidden=true;
+    pages.forEach(item=>{
+      const active=item===page;
+      item.hidden=!active;
+      item.setAttribute('aria-hidden',String(!active));
+      item.classList.toggle('is-active',active);
+    });
+    if(menu){menu.hidden=true;menu.setAttribute('aria-hidden','true');}
     if(note) note.hidden=true;
-    const intro=root.querySelector('#settingsIntro');
-    const eyebrow=root.querySelector('#settingsEyebrow');
-    const title=root.querySelector('#settingsMainTitle');
     if(intro) intro.hidden=true;
     if(eyebrow) eyebrow.hidden=true;
     if(title) title.hidden=true;
-    root.scrollIntoView({block:'start',behavior:'auto'});
+    scrollSettingsTop();
+    const back=page.querySelector('[data-settings-back]');
+    if(back) back.focus({preventScroll:true});
   }
   root.addEventListener('click',function(event){
     const entry=event.target.closest('[data-settings-open]');
     if(entry && root.contains(entry)){
+      event.preventDefault();
       showPage(document.getElementById(entry.dataset.settingsOpen));
       return;
     }
     const back=event.target.closest('[data-settings-back]');
-    if(back && root.contains(back)) showHome();
+    if(back && root.contains(back)){
+      event.preventDefault();
+      showHome(true);
+    }
   });
   showHome();
 })();
