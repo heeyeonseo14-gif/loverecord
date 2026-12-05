@@ -54,7 +54,7 @@ async function remove(store,key){const db=await openDB();return new Promise((res
 function releaseObjectUrls(){for(const url of objectUrls)try{URL.revokeObjectURL(url)}catch{}objectUrls=[]}
 function srcFor(asset){if(!asset)return'';if(asset.blob instanceof Blob){const u=URL.createObjectURL(asset.blob);objectUrls.push(u);return u}return String(asset.url||'')}
 async function imageTag(assetId,cls=''){const asset=await getOne(STORE.assets,assetId);const src=srcFor(asset);return src?`<img class="${cls}" src="${esc(src)}" alt="" loading="lazy">`:'<div class="ar-cover-placeholder">✦</div>'}
-function randomConcept(type,avoid=''){const list=CONCEPTS[type]||CONCEPTS.standard;let available=list.filter(x=>x[0]!==avoid);if(!available.length)available=list;const choice=available[Math.floor(Math.random()*available.length)];return {title:choice[0],description:choice[1]}}
+function randomConcept(type,avoid=''){const list=CONCEPTS[type]||CONCEPTS.standard;let available=list.filter(x=>x[0]!==avoid);if(!available.length)available=list;const choice=available[Math.floor(Math.random()*available.length)];return {title:choice[0],description:choice[1],outfit:''}}
 function setTab(next){tab=next;document.querySelectorAll('.ar-tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));render().catch(e=>notify('读取失败：'+e.message))}
 function personById(id){return people.find(p=>String(p.id)===String(id))||null}
 function personAvatar(p){let meta={};try{meta=host().chatMeta?.(String(p?.id||''))||{}}catch{}return meta.avatar||p?.avatar||p?.avatarUrl||p?.image||p?.photo||''}
@@ -68,13 +68,22 @@ async function callImage(api,prompt,referenceBlobs=[],outputSize='1024x1536'){co
  else{response=await fetch(base+'/images/generations',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+api.key},body:JSON.stringify({model:api.model||undefined,prompt,n:1,size:outputSize})})}
  const raw=await response.text();if(!response.ok)throw new Error('生图 API HTTP '+response.status+'：'+raw.slice(0,220));let data;try{data=JSON.parse(raw).data?.[0]}catch{throw new Error('生图 API 返回格式不是有效 JSON')};if(data?.b64_json){const binary=atob(data.b64_json),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);return new Blob([bytes],{type:'image/png'})}if(data?.url){try{return await toBlob(data.url)}catch(e){throw new Error('图片已返回，但浏览器无法读取图片文件以保存专辑或延伸参考：'+e.message+'。请确认生图中转站返回的图片链接允许跨域读取，或改用 b64_json 返回模式。')}}throw new Error('生图 API 没有返回图片 data[0].url 或 data[0].b64_json')}
 function characterPrompt(person,assets){return [assets.prompt,`角色姓名：${person?.name||'LOVE RECORD 联系人'}。必须保持同一人物的身份、五官、发型与外貌特征，不得擅自改变人物。`].filter(Boolean).join('\n\n')}
-function albumKey(personId,type,conceptName){return [String(personId),type,String(conceptName)].join('::')}
+function albumKey(personId,type,conceptName,conceptDescription='',outfitDescription=''){
+ const base=[String(personId),type,String(conceptName)].join('::');
+ const builtin=(CONCEPTS[type]||[]).find(x=>x[0]===String(conceptName));
+ const description=String(conceptDescription||'').trim(),outfit=String(outfitDescription||'').trim();
+ // Keep legacy IDs for untouched built-in concepts so existing albums remain reusable.
+ if(!outfit&&builtin&&description===builtin[1])return base;
+ return base+'::custom::'+description+'::'+outfit;
+}
 function stableId(key){let h=2166136261;for(let i=0;i<key.length;i++){h^=key.charCodeAt(i);h=Math.imul(h,16777619)}return 'album-'+(h>>>0).toString(36)}
-async function findAlbum(personId,type,conceptName){const key=albumKey(personId,type,conceptName);return getOne(STORE.albums,stableId(key))}
-function generationPrompts(type,conceptName,conceptDescription,person,assets,assignedCardDefs=CARD_DEFS){
+async function findAlbum(personId,type,conceptName,conceptDescription='',outfitDescription=''){const key=albumKey(personId,type,conceptName,conceptDescription,outfitDescription);return getOne(STORE.albums,stableId(key))}
+function generationPrompts(type,conceptName,conceptDescription,person,assets,assignedCardDefs=CARD_DEFS,outfitDescription=''){
  const identity=characterPrompt(person,assets);
  const base=`专辑主题「${conceptName}」：${conceptDescription}。全套视觉保持同一套色彩、造型与摄影美学。高品质亚洲流行音乐专辑视觉，细腻真实摄影。不要拼贴、不要分屏、不要水印、不要可读文字、不要 Logo。`;
- const cover=[identity,base,'生成一张正式唱片专辑封面主视觉。单人主角，完整且精致的纵向 3:4 构图，封面级打光，画面具有专辑主视觉的辨识度。'].filter(Boolean).join('\n\n');
+ const outfit=String(outfitDescription||'').trim();
+ const outfitRule=outfit?`CHAR 本张专辑专属服装设定（用户自定义，优先遵循）：${outfit}。从专辑封面、全部写真到全部小卡，必须保持这套服装的核心款式、主色、材质与关键配饰一致；不得擅自换装、改变服装主题或加入冲突单品。允许服装随姿势自然产生褶皱与动态，但整体造型必须一致。`:`CHAR 本张专辑服装设定：请根据专辑主题「${conceptName}」设计一套完整、精致且适合角色气质的专属造型，并让封面、全部写真与全部小卡保持相同的核心款式、主色、材质与关键配饰，不得无故换装。`;
+ const cover=[identity,base,outfitRule,'生成一张正式唱片专辑封面主视觉。单人主角，完整且精致的纵向 3:4 构图，封面级打光，画面具有专辑主视觉的辨识度。'].filter(Boolean).join('\n\n');
  const photoBase=base+' 写真必须为横向 4:3 landscape 构图，画面宽度大于高度，像高品质唱片写真集的横版内页。';
  const photoScenes=[
   '第一组：柔和的半身肖像，人物自然看向镜头以外，突出服装质感与人物神态。',
@@ -90,7 +99,7 @@ function generationPrompts(type,conceptName,conceptDescription,person,assets,ass
  ];
  const photos=Array.from({length:TYPES[type]?.photos||4},(_,index)=>{
   const scene=photoScenes[index]||`第 ${index+1} 组：在相同主题下采用不同姿势、镜头距离和环境细节，避免重复已有写真。`;
-  const prompt=[identity,photoBase,`生成这张专辑内页写真的第 ${index+1} 张独立照片。${scene}必须是横向 4:3（宽:高=4:3）画幅，主体与关键细节完整位于画面内，不要竖版构图。必须与封面及其他写真有明显区别，人物身份与外貌保持一致。这是一张完整单张照片，不要排版拼贴。`].join('\n\n');
+  const prompt=[identity,photoBase,outfitRule,`生成这张专辑内页写真的第 ${index+1} 张独立照片。${scene}必须是横向 4:3（宽:高=4:3）画幅，主体与关键细节完整位于画面内，不要竖版构图。必须与封面及其他写真有明显区别，人物身份、外貌与指定服装保持一致。这是一张完整单张照片，不要排版拼贴。`].join('\n\n');
   return {index,scene,prompt,editorial:editorialFor(conceptName,'photo',index),status:'pending',assetId:'',previewAssetId:''};
  });
  const cardScenes={
@@ -104,7 +113,7 @@ function generationPrompts(type,conceptName,conceptDescription,person,assets,ass
   const rarityName=RARITIES.find(x=>x.key===rarity)?.label||'普通';
   const scene=cardScenes[rarity]||cardScenes.common;
   const hiddenExtra=rarity==='hidden'?'采用具有唯一性的场景与服装细节，绝不可与封面或其他小卡重复；画面要有隐藏典藏、最终揭晓的压轴感。':'保持精致、自然且与本专辑统一的视觉。';
-  const prompt=[identity,base,`生成收藏小卡 CARD ${def.suffix} 的独立卡面照片。卡片稀有度：${rarityName}。${scene}${hiddenExtra}人物为主体，适合裁切成 3:4 直式收藏卡，姿势及镜头与封面不同。卡面设计精致、留白适度，不要生成文字、编号或 Logo（编号会由应用显示）。`].join('\n\n');
+  const prompt=[identity,base,outfitRule,`生成收藏小卡 CARD ${def.suffix} 的独立卡面照片。卡片稀有度：${rarityName}。${scene}${hiddenExtra}人物为主体，适合裁切成 3:4 直式收藏卡，姿势及镜头与封面不同。必须遵循用户指定服装设定并与本专辑其他素材保持一致。卡面设计精致、留白适度，不要生成文字、编号或 Logo（编号会由应用显示）。`].join('\n\n');
   return {...def,rarity,name:rarityName+'卡',scene,prompt,editorial:editorialFor(conceptName,'card',0,rarity),rarityAssigned:true,status:'pending',assetId:'',previewAssetId:'',cardId:''};
  });
  return {cover,photos,cards};
@@ -118,7 +127,7 @@ async function ensurePromptItems(album,person,assets){
   const rarity=alreadyGenerated?(old.rarity||stored?.rarity||randomRarity()):(old.rarityAssigned?(old.rarity||randomRarity()):randomRarity());
   return {...def,rarity,rarityAssigned:true};
  });
- const pack=generationPrompts(album.type,album.concept,album.conceptDescription,person,assets,assignedDefs);
+ const pack=generationPrompts(album.type,album.concept,album.conceptDescription,person,assets,assignedDefs,album.outfitDescription||'');
  album.coverEditorial=album.coverEditorial||editorialFor(album.concept,'cover');
  album.photoItems=pack.photos.map((fresh,i)=>{
   const old=oldPhotos[i]||{};const legacyId=album.photoAssetIds?.[i]||'';const assetId=old.assetId||legacyId||'';const generated=!!(assetId||old.previewAssetId);
@@ -129,17 +138,24 @@ async function ensurePromptItems(album,person,assets){
   const card=savedCards.find(x=>x.albumId===album.id&&x.suffix===fresh.suffix);
   const cardId=old.cardId||card?.id||'';const assetId=old.assetId||card?.assetId||'';const generated=!!(cardId||assetId||old.previewAssetId||card);
   const rarity=generated?(old.rarity||card?.rarity||fresh.rarity):fresh.rarity;
-  const freshForRarity=rarity===fresh.rarity?fresh:generationPrompts(album.type,album.concept,album.conceptDescription,person,assets,[{suffix:fresh.suffix,rarity}]).cards[0];
+  const freshForRarity=rarity===fresh.rarity?fresh:generationPrompts(album.type,album.concept,album.conceptDescription,person,assets,[{suffix:fresh.suffix,rarity}],album.outfitDescription||'').cards[0];
   return {...freshForRarity,...old,rarity,name:RARITIES.find(x=>x.key===rarity)?.label+'卡',rarityAssigned:true,cardId,assetId,previewAssetId:old.previewAssetId||'',status:(cardId&&assetId)?'saved':(old.previewAssetId?'preview':'pending'),scene:generated?(old.scene||card?.scene||freshForRarity.scene):freshForRarity.scene,prompt:generated?(old.prompt||freshForRarity.prompt):freshForRarity.prompt,editorial:old.editorial||card?.editorial||freshForRarity.editorial};
  });
- album.promptVersion=3;
+ album.promptVersion=4;
 }
 async function makeOrResumeAlbum(){
  if(busy)return;
- const person=personById(selectedPersonId);if(!person){notify('请先选择一位 LOVE RECORD 联系人');return}if(!concept){notify('请先选择专辑概念');return}
- const key=albumKey(person.id,selectedType,concept.title),id=stableId(key);let album=await getOne(STORE.albums,id);
+ const person=personById(selectedPersonId);if(!person){notify('请先选择一位 LOVE RECORD 联系人');return}
+ const title=String($('arConceptTitle')?.value??concept?.title??'').trim();
+ let description=String($('arConceptDescription')?.value??concept?.description??'').trim();
+ const outfitDescription=String($('arOutfitDescription')?.value??concept?.outfit??'').trim();
+ if(!title){notify('请填写专辑概念名称。');return}
+ if(!description)description=`围绕「${title}」自由延展专辑视觉，结合角色气质、场景氛围与本次服装设定进行创作。`;
+ concept={...(concept||{}),title,description,outfit:outfitDescription,custom:true};
+ const key=albumKey(person.id,selectedType,title,description,outfitDescription),id=stableId(key);let album=await getOne(STORE.albums,id);
  if(album?.generationState==='generating'){notify('专辑封面正在生成中，请稍候。');return}
- if(!album){album={id,key,personId:String(person.id),personName:String(person.name||'联系人'),type:selectedType,concept:concept.title,conceptDescription:concept.description,createdAt:Date.now(),updatedAt:Date.now(),generationState:'draft',coverAssetId:'',photoAssetIds:[],cardIds:[],photoItems:[],cardItems:[],failureMessage:''};await put(STORE.albums,album)}
+ if(!album){album={id,key,personId:String(person.id),personName:String(person.name||'联系人'),type:selectedType,concept:title,conceptDescription:description,outfitDescription,createdAt:Date.now(),updatedAt:Date.now(),generationState:'draft',coverAssetId:'',photoAssetIds:[],cardIds:[],photoItems:[],cardItems:[],failureMessage:''};await put(STORE.albums,album)}
+ else{album.conceptDescription=description;album.outfitDescription=outfitDescription;await updateAlbum(album)}
  const personAssets=await readCharacterAssets(person.id);
  await ensurePromptItems(album,person,personAssets);await updateAlbum(album);
  if(!album.coverAssetId){
@@ -147,17 +163,17 @@ async function makeOrResumeAlbum(){
   busy=true;const btn=$('arBuildButton');if(btn)btn.disabled=true;
   try{
    let reference=null;if(personAssets.reference)reference=await toBlob(personAssets.reference);
-   const promptPack=generationPrompts(album.type,album.concept,album.conceptDescription,person,personAssets);
-   album.coverPrompt=promptPack.cover;album.generationState='generating';album.failureMessage='';await updateAlbum(album);
+   const promptPack=generationPrompts(album.type,album.concept,album.conceptDescription,person,personAssets,CARD_DEFS,album.outfitDescription||'');
+   album.coverPrompt=promptPack.cover;album.promptSettings={concept:album.concept,description:album.conceptDescription,outfit:album.outfitDescription||''};album.generationState='generating';album.failureMessage='';await updateAlbum(album);
    setProgress(0,1,'正在生成专辑封面 · 本步骤仅调用生图 API 1 次');
    const blob=await callImage(api,promptPack.cover,reference?[reference]:[]);
    album.coverAssetId=await saveAsset(album.id,'cover',0,blob);album.generationState='prepared';album.coverCompletedAt=Date.now();
    await ensurePromptItems(album,person,personAssets);await updateAlbum(album);
-   notify('专辑封面已保存，写真与小卡提示词也准备好了。');
+   notify('专辑封面已生成；自定义概念与服装设定已应用到写真和小卡 Prompt。');
   }catch(e){album.generationState='failed';album.failureMessage=e.message||String(e);await updateAlbum(album);notify('封面生成失败：'+album.failureMessage);return}
   finally{busy=false;if(btn&&btn.isConnected)btn.disabled=false}
  }else{
-  if(!album.coverPrompt){const pack=generationPrompts(album.type,album.concept,album.conceptDescription,person,personAssets);album.coverPrompt=pack.cover}
+  if(!album.coverPrompt){const pack=generationPrompts(album.type,album.concept,album.conceptDescription,person,personAssets,CARD_DEFS,album.outfitDescription||'');album.coverPrompt=pack.cover}
   album.generationState=album.cardIds?.length?'ready':'prepared';await updateAlbum(album);
  }
  activeBuildAlbumId=album.id;tab='store';await render();
@@ -237,19 +253,55 @@ function promptItemHtml(kind,item,index){
 }
 async function renderStudio(){
  const album=await getOne(STORE.albums,activeBuildAlbumId);if(!album)return '<div class="ar-empty"><b>没有找到这张专辑</b></div>';
- if(album.promptVersion<3||!Array.isArray(album.photoItems)||album.photoItems.length!==(TYPES[album.type]?.photos||4)||!Array.isArray(album.cardItems)||album.cardItems.length!==CARD_DEFS.length){
+ if(album.promptVersion<4||!Array.isArray(album.photoItems)||album.photoItems.length!==(TYPES[album.type]?.photos||4)||!Array.isArray(album.cardItems)||album.cardItems.length!==CARD_DEFS.length){
   const person=personById(album.personId)||{id:album.personId,name:album.personName};const assets=await readCharacterAssets(album.personId);await ensurePromptItems(album,person,assets);await updateAlbum(album);
  }
  const cover=await imageTag(album.coverAssetId,'ar-studio-cover');let photos='',cards='';
  for(let i=0;i<(album.photoItems||[]).length;i++)photos+=await promptItemHtml('photo',album.photoItems[i],i);
  for(let i=0;i<(album.cardItems||[]).length;i++)cards+=await promptItemHtml('card',album.cardItems[i],i);
  const savedCards=(album.cardItems||[]).filter(x=>x.status==='saved').length,savedPhotos=(album.photoItems||[]).filter(x=>x.status==='saved').length;
- return `<div class="ar-studio"><button class="ar-outline ar-studio-back" id="arStudioBack" type="button">‹ 返回专辑商店</button><section class="ar-card ar-studio-cover-panel">${cover}<div><span class="ar-kicker">ALBUM COVER · SAVED</span><h2>${esc(album.personName)} · ${esc(album.concept)}</h2><p>${esc(TYPES[album.type]?.label||'虚拟专辑')} · 封面已生成并保存</p><div class="ar-editorial ar-cover-editorial"><span>${esc(album.coverEditorial?.label||'专辑题辞')}</span><p>「${esc(album.coverEditorial?.quote||'')}」</p><small>${esc(album.coverEditorial?.body||'')}</small></div><div class="ar-cover-download"><button class="ar-outline" data-download-asset="${esc(album.coverAssetId)}" data-filename="LR_ALBUM_COVER_${esc(album.personName)}_${esc(album.concept)}">下载封面到手机</button></div><p class="ar-muted">写真与小卡的文字 Prompt 已准备完成。点开每一项查看场景，再决定是否单独调用生图 API。除了封面外，不会自动生成任何图片。</p><div class="ar-studio-summary">已保存写真 ${savedPhotos}/${album.photoItems?.length||0} · 已保存小卡 ${savedCards}/${album.cardItems?.length||0}</div></div></section><div class="ar-section-head"><div><h2>专辑写真</h2><p>每张写真独立生成、预览与保存，不需要一次全部生成。</p></div></div><div class="ar-prompt-list">${photos}</div><div class="ar-section-head"><div><h2>收藏小卡</h2><p>小卡卡面只在你点击生成时调用 API；重复抽中已保存的小卡会直接复用原图。</p></div></div><div class="ar-prompt-list">${cards}</div><div class="ar-studio-finish"><p>至少保存一款小卡后，即可把这张专辑加入「我的专辑」并开始拆封。写真和其他小卡之后也可以继续补齐。</p><button class="ar-primary" id="arFinishAlbum" type="button" ${savedCards?'':'disabled'}>完成并加入我的专辑</button>${album.generationState==='ready'?`<button class="ar-outline" data-action="repurchase" data-id="${esc(album.id)}" type="button">重复购买这张专辑</button>`:''}</div></div>`;
+ return `<div class="ar-studio"><button class="ar-outline ar-studio-back" id="arStudioBack" type="button">‹ 返回专辑商店</button><section class="ar-card ar-studio-cover-panel">${cover}<div><span class="ar-kicker">ALBUM COVER · SAVED</span><h2>${esc(album.personName)} · ${esc(album.concept)}</h2><p>${esc(TYPES[album.type]?.label||'虚拟专辑')} · 封面已生成并保存</p><div class="ar-editorial ar-cover-editorial"><span>${esc(album.coverEditorial?.label||'专辑题辞')}</span><p>「${esc(album.coverEditorial?.quote||'')}」</p><small>${esc(album.coverEditorial?.body||'')}</small></div>${album.outfitDescription?`<p class="ar-muted">本次服装设定：${esc(album.outfitDescription)}</p>`:''}<details class="ar-scene-details ar-cover-prompt-details"><summary>查看专辑封面生图 Prompt</summary><pre>${esc(album.coverPrompt||'')}</pre></details><div class="ar-cover-download"><button class="ar-outline" data-download-asset="${esc(album.coverAssetId)}" data-filename="LR_ALBUM_COVER_${esc(album.personName)}_${esc(album.concept)}">下载封面到手机</button></div><p class="ar-muted">写真与小卡的文字 Prompt 已准备完成。点开每一项查看场景，再决定是否单独调用生图 API。除了封面外，不会自动生成任何图片。</p><div class="ar-studio-summary">已保存写真 ${savedPhotos}/${album.photoItems?.length||0} · 已保存小卡 ${savedCards}/${album.cardItems?.length||0}</div></div></section><div class="ar-section-head"><div><h2>专辑写真</h2><p>每张写真独立生成、预览与保存，不需要一次全部生成。</p></div></div><div class="ar-prompt-list">${photos}</div><div class="ar-section-head"><div><h2>收藏小卡</h2><p>小卡卡面只在你点击生成时调用 API；重复抽中已保存的小卡会直接复用原图。</p></div></div><div class="ar-prompt-list">${cards}</div><div class="ar-studio-finish"><p>至少保存一款小卡后，即可把这张专辑加入「我的专辑」并开始拆封。写真和其他小卡之后也可以继续补齐。</p><button class="ar-primary" id="arFinishAlbum" type="button" ${savedCards?'':'disabled'}>完成并加入我的专辑</button>${album.generationState==='ready'?`<button class="ar-outline" data-action="repurchase" data-id="${esc(album.id)}" type="button">重复购买这张专辑</button>`:''}</div></div>`;
 }
-async function renderStore(){const type=TYPES[selectedType],p=personById(selectedPersonId);const charOptions=people.map(x=>`<option value="${esc(x.id)}" ${String(x.id)===String(selectedPersonId)?'selected':''}>${esc(x.name||'未命名联系人')}</option>`).join('');let existing=null;if(p&&concept)existing=await findAlbum(p.id,selectedType,concept.title);let cover='';if(existing?.coverAssetId)cover=await imageTag(existing.coverAssetId,'ar-cover');const products=(await getAll(STORE.albums)).filter(a=>a.coverAssetId).sort((a,b)=>b.createdAt-a.createdAt).slice(0,8);let productHtml='';for(const a of products){const im=await imageTag(a.coverAssetId,'ar-cover');const copies=(await getAll(STORE.copies)).filter(c=>c.albumId===a.id).length;productHtml+=`<article class="ar-card ar-product">${im}<h3>${esc(a.concept)} · ${esc(a.personName)}</h3><p>${esc(TYPES[a.type]?.label||a.type)} · 已拥有 ${copies} 张<br>${a.generationState==='ready'?'可拆封': '素材制作中'}</p><div class="ar-product-actions"><button class="ar-mini-button" data-download-asset="${esc(a.coverAssetId)}" data-filename="LR_ALBUM_COVER_${esc(a.personName)}_${esc(a.concept)}" type="button">下载封面到手机</button><button class="ar-mini-button" data-action="edit-album" data-id="${esc(a.id)}" type="button">管理素材</button><button class="ar-mini-button" data-action="repurchase" data-id="${esc(a.id)}" type="button" ${a.generationState==='ready'?'':'disabled'}>重复购买此专辑</button></div></article>`}
- const savedPhotos=existing?.photoItems?.filter(x=>x.status==='saved').length||existing?.photoAssetIds?.length||0,savedCards=existing?.cardItems?.filter(x=>x.status==='saved').length||existing?.cardIds?.length||0;
- const buttonText=existing?.coverAssetId?'进入专辑制作台':'生成专辑封面（1 次生图调用）';const desc=existing?.coverAssetId?`封面已保存 · 写真 ${savedPhotos}/${type.photos} · 小卡 ${savedCards}/${CARD_DEFS.length}。进入制作台可逐张预览 Prompt、选择是否生成并保存。`:'确认主题后只生成 1 张专辑封面，同时准备所有写真与小卡的文字 Prompt；不会自动生成写真或小卡。';
- const avatar=personAvatar(p);return `<div class="ar-section-head"><div><h2>选择一张专辑</h2><p>每日免费拆封不限次数 · 不消耗金币或积分</p></div></div><section class="ar-card ar-builder"><label class="ar-label" for="arCharacterSelect">选择 LOVE RECORD 联系人</label><div class="ar-character-row">${avatar?`<img class="ar-char-avatar" src="${esc(avatar)}" alt="">`:'<div class="ar-char-avatar"></div>'}<select class="ar-select ar-character-select" id="arCharacterSelect"><option value="">请选择联系人</option>${charOptions}</select></div><div class="ar-section-head"><div><h2>专辑类型</h2><p>四种专辑类型均可选择</p></div></div><div class="ar-type-grid">${Object.entries(TYPES).map(([key,v])=>`<button class="ar-type ${key===selectedType?'selected':''}" data-type="${key}" type="button"><span class="ar-type-code">${v.code}</span><b>${v.label}</b><small>${v.description}<br>${v.photos} 张写真 · ${CARD_DEFS.length} 款小卡</small></button>`).join('')}</div><div class="ar-concept"><div class="ar-concept-top"><span class="ar-label" style="margin:0">本次推荐概念</span><button class="ar-outline" id="arChangeConcept" type="button">↻ 更换概念</button></div><div class="ar-concept-name">${esc(concept?.title||'')}</div><p class="ar-concept-desc">${esc(concept?.description||'')}</p></div>${cover?`<div style="width:92px;margin:0 auto 10px">${cover}</div>`:''}<p class="ar-cost-note">${esc(desc)}<br>重复购买复用已有专辑素材；重复小卡复用已保存卡面，不会再次生图。</p><button class="ar-primary" id="arBuildButton" type="button">${buttonText}</button><div class="ar-status" id="arStatus"></div></section><div class="ar-section-head"><div><h2>已制作的专辑</h2><p>再次购买可得到不同的随机抽卡结果</p></div></div>${productHtml?`<div class="ar-products">${productHtml}</div>`:`<div class="ar-empty"><b>收藏室还空着</b><p>选择一位 CHAR 和喜欢的概念，制作第一张专辑吧。</p></div>`}`}
+async function renderStore(){
+ const type=TYPES[selectedType],p=personById(selectedPersonId);
+ const charOptions=people.map(x=>`<option value="${esc(x.id)}" ${String(x.id)===String(selectedPersonId)?'selected':''}>${esc(x.name||'未命名联系人')}</option>`).join('');
+ let existing=null;
+ if(p&&concept)existing=await findAlbum(p.id,selectedType,concept.title,concept.description,concept.outfit||'');
+ let cover='';if(existing?.coverAssetId)cover=await imageTag(existing.coverAssetId,'ar-cover');
+ const allAlbums=await getAll(STORE.albums),products=allAlbums.filter(a=>a.coverAssetId).sort((a,b)=>b.createdAt-a.createdAt).slice(0,8);
+ let productHtml='';
+ for(const a of products){
+  const im=await imageTag(a.coverAssetId,'ar-cover'),copies=(await getAll(STORE.copies)).filter(c=>c.albumId===a.id).length;
+  productHtml+=`<article class="ar-card ar-product">${im}<h3>${esc(a.concept)} · ${esc(a.personName)}</h3><p>${esc(TYPES[a.type]?.label||a.type)} · 已拥有 ${copies} 张<br>${a.generationState==='ready'?'可拆封':'素材制作中'}</p><div class="ar-product-actions"><button class="ar-mini-button" data-download-asset="${esc(a.coverAssetId)}" data-filename="LR_ALBUM_COVER_${esc(a.personName)}_${esc(a.concept)}" type="button">下载封面到手机</button><button class="ar-mini-button" data-action="edit-album" data-id="${esc(a.id)}" type="button">管理素材</button><button class="ar-mini-button" data-action="repurchase" data-id="${esc(a.id)}" type="button" ${a.generationState==='ready'?'':'disabled'}>重复购买此专辑</button></div></article>`;
+ }
+ const savedPhotos=existing?.photoItems?.filter(x=>x.status==='saved').length||existing?.photoAssetIds?.length||0;
+ const savedCards=existing?.cardItems?.filter(x=>x.status==='saved').length||existing?.cardIds?.length||0;
+ const buttonText=existing?.coverAssetId?'进入专辑制作台':'生成专辑封面（1 次生图调用）';
+ const desc=existing?.coverAssetId?`封面已保存 · 写真 ${savedPhotos}/${type.photos} · 小卡 ${savedCards}/${CARD_DEFS.length}。进入制作台可逐张预览 Prompt、选择是否生成并保存。`:'确认设定后只生成 1 张专辑封面，同时准备所有写真与小卡的文字 Prompt；不会自动生成写真或小卡。';
+ const avatar=personAvatar(p);
+ return `<div class="ar-section-head"><div><h2>选择一张专辑</h2><p>每日免费拆封不限次数 · 不消耗金币或积分</p></div></div>
+ <section class="ar-card ar-builder">
+  <label class="ar-label" for="arCharacterSelect">选择 LOVE RECORD 联系人</label>
+  <div class="ar-character-row">${avatar?`<img class="ar-char-avatar" src="${esc(avatar)}" alt="">`:'<div class="ar-char-avatar"></div>'}<select class="ar-select ar-character-select" id="arCharacterSelect"><option value="">请选择联系人</option>${charOptions}</select></div>
+  <div class="ar-section-head"><div><h2>专辑类型</h2><p>四种专辑类型均可选择</p></div></div>
+  <div class="ar-type-grid">${Object.entries(TYPES).map(([key,v])=>`<button class="ar-type ${key===selectedType?'selected':''}" data-type="${key}" type="button"><span class="ar-type-code">${v.code}</span><b>${v.label}</b><small>${v.description}<br>${v.photos} 张写真 · ${CARD_DEFS.length} 款小卡</small></button>`).join('')}</div>
+  <div class="ar-concept ar-concept-editor">
+   <div class="ar-concept-top"><span class="ar-label" style="margin:0">系统推荐概念 · 可自定义</span><button class="ar-outline" id="arChangeConcept" type="button">↻ 更换推荐</button></div>
+   <label class="ar-field-label" for="arConceptTitle">专辑概念名称</label>
+   <input class="ar-concept-input" id="arConceptTitle" type="text" maxlength="48" value="${esc(concept?.title||'')}" placeholder="例如：月光下的私人花园">
+   <label class="ar-field-label" for="arConceptDescription">专辑主题与场景描述</label>
+   <textarea class="ar-concept-textarea" id="arConceptDescription" rows="3" maxlength="1200" placeholder="描述你想要的主题、场景、色彩、光线、情绪与摄影风格……">${esc(concept?.description||'')}</textarea>
+   <label class="ar-field-label" for="arOutfitDescription">CHAR 本次服装设定</label>
+   <textarea class="ar-concept-textarea" id="arOutfitDescription" rows="3" maxlength="1000" placeholder="例如：黑色长款皮质风衣、内搭黑色高领针织、银色细链配饰；整套专辑保持这套造型，不要擅自换装。">${esc(concept?.outfit||'')}</textarea>
+   <p class="ar-concept-hint">服装设定会统一写入专辑封面、全部写真和小卡的生图 Prompt。留空时，系统会根据主题为 CHAR 设计统一造型。你可以先修改概念与服装，再生成专辑封面。</p>
+  </div>
+  ${cover?`<div style="width:92px;margin:0 auto 10px">${cover}</div>`:''}
+  <p class="ar-cost-note">${esc(desc)}<br>重复购买复用已有专辑素材；重复小卡复用已保存卡面，不会再次生图。</p>
+  <button class="ar-primary" id="arBuildButton" type="button">${buttonText}</button><div class="ar-status" id="arStatus"></div>
+ </section>
+ <div class="ar-section-head"><div><h2>已制作的专辑</h2><p>再次购买可得到不同的随机抽卡结果</p></div></div>
+ ${productHtml?`<div class="ar-products">${productHtml}</div>`:`<div class="ar-empty"><b>收藏室还空着</b><p>选择一位 CHAR、自定义概念与服装，制作第一张专辑吧。</p></div>`}`;
+}
 async function renderAlbums(){const [copies,albums,pulls]=await Promise.all([getAll(STORE.copies),getAll(STORE.albums),getAll(STORE.pulls)]);copies.sort((a,b)=>b.createdAt-a.createdAt);if(!copies.length)return `<div class="ar-section-head"><div><h2>我的专辑</h2><p>每一张专辑都是独立的拆封记录</p></div></div><div class="ar-empty"><b>还没有专辑</b><p>先在专辑商店制作一张喜欢的专辑。每日拆封次数不限。</p></div>`;let html='';for(const c of copies){const a=albums.find(x=>x.id===c.albumId);if(!a)continue;const image=await imageTag(a.coverAssetId,'');const pull=pulls.find(x=>x.copyId===c.id);const card=pull?await getOne(STORE.cards,pull.cardId):null;const duplicate=pull?.duplicate?'<span class="ar-rarity special">重复小卡</span>':'';html+=`<article class="ar-card ar-copy">${image}<div><h3>${esc(a.personName)} · ${esc(a.concept)}</h3>${a.coverEditorial?.quote?`<p class="ar-gallery-quote">「${esc(a.coverEditorial.quote)}」</p>`:''}<p>${esc(TYPES[a.type]?.label||a.type)} · ${new Date(c.createdAt).toLocaleDateString('zh-CN')}<br>${c.status==='opened'?`已拆封 · CARD ${esc(card?.suffix||'')} · ${esc(rarityLabel(card?.rarity))} ${duplicate}`:'未拆封 · 等待揭晓小卡'}</p><div class="ar-copy-actions"><button data-download-asset="${esc(a.coverAssetId)}" data-filename="LR_ALBUM_COVER_${esc(a.personName)}_${esc(a.concept)}" type="button">下载封面</button>${c.status==='sealed'?`<button class="main" data-action="open-copy" data-id="${esc(c.id)}" type="button">拆封专辑</button>`:`<button data-action="edit-album" data-id="${esc(a.id)}" type="button">管理素材</button>`}</div></div></article>`}return `<div class="ar-section-head"><div><h2>我的专辑</h2><p>${copies.filter(x=>x.status==='sealed').length} 张未拆封 · ${copies.filter(x=>x.status==='opened').length} 张已拆封</p></div></div><div class="ar-copy-list">${html}</div>`}
 async function renderPhotos(){const albums=(await getAll(STORE.albums)).filter(a=>a.coverAssetId).sort((a,b)=>b.createdAt-a.createdAt);let items=[];for(const a of albums){if(Array.isArray(a.photoItems)){for(let i=0;i<a.photoItems.length;i++){const item=a.photoItems[i];if(item?.status==='saved'&&item.assetId)items.push({album:a,assetId:item.assetId,index:i,editorial:item.editorial})}}else for(let i=0;i<(a.photoAssetIds||[]).length;i++)if(a.photoAssetIds[i])items.push({album:a,assetId:a.photoAssetIds[i],index:i})}if(!items.length)return `<div class="ar-section-head"><div><h2>写真收藏</h2><p>所有已生成的专辑内页写真 · 横向 4:3 画幅</p></div></div><div class="ar-empty"><b>还没有写真</b><p>制作专辑后，写真会自动进入这里。重复购买不会重复生成写真。</p></div>`;let html='';for(const item of items){const asset=await normalizePhotoAsset(item.assetId);const im=asset?await imageTag(item.assetId,'ar-asset-photo'):'';html+=`<article class="ar-card ar-gallery-item">${im}<div><b>${esc(item.album.personName)} · ${esc(item.album.concept)}</b><small>PHOTO ${String(item.index+1).padStart(2,'0')} · ${esc(TYPES[item.album.type].label)}</small>${item.editorial?.quote?`<p class="ar-gallery-quote">「${esc(item.editorial.quote)}」</p>`:''}<button class="ar-outline ar-download-button" data-download-asset="${esc(item.assetId)}" data-filename="LR_PHOTO_${esc(item.album.personName)}_${esc(item.album.concept)}_${String(item.index+1).padStart(2,'0')}">下载到手机</button></div></article>`}return `<div class="ar-section-head"><div><h2>写真收藏</h2><p>共 ${items.length} 张独立写真 · 横向 4:3 画幅，每张均可下载到手机</p></div></div><div class="ar-gallery">${html}</div>`}
 async function renderCards(){const pulls=await getAll(STORE.pulls);if(!pulls.length)return `<div class="ar-section-head"><div><h2>小卡收藏册</h2><p>重复获得的同一张小卡会累计数量，不会重新生图</p></div></div><div class="ar-empty"><b>还没有小卡</b><p>拆封专辑，揭晓第一张收藏小卡吧。</p></div>`;const counts=new Map();for(const p of pulls){const current=counts.get(p.cardId)||{count:0,firstAt:p.acquiredAt||Date.now()};current.count++;current.firstAt=Math.min(current.firstAt,p.acquiredAt||current.firstAt);counts.set(p.cardId,current)}let html='';for(const [cardId,summary] of counts){const count=summary.count;const card=await getOne(STORE.cards,cardId);if(!card)continue;const album=await getOne(STORE.albums,card.albumId);const im=await imageTag(card.assetId,'');html+=`<article class="ar-card ar-card-item">${im}<span class="ar-count">× ${count}</span><b>CARD ${esc(card.suffix)} <span class="ar-rarity ${esc(card.rarity)}">${esc(rarityLabel(card.rarity))}</span></b><small>${esc(album?.personName||'')} · ${esc(album?.concept||'')} · ${esc(TYPES[album?.type]?.label||'')}<br>首次获得：${new Date(summary.firstAt).toLocaleDateString('zh-CN')}</small>${card.editorial?.quote?`<p class="ar-gallery-quote">「${esc(card.editorial.quote)}」</p>`:''}<button class="ar-outline ar-download-button" data-download-asset="${esc(card.assetId)}" data-filename="LR_CARD_${esc(album?.personName||'CHAR')}_${esc(album?.concept||'ALBUM')}_${esc(card.suffix)}">下载到手机</button></article>`}return `<div class="ar-section-head"><div><h2>小卡收藏册</h2><p>已收藏 ${pulls.length} 张 · ${counts.size} 款不同卡面 · 每张卡均可下载</p></div></div><div class="ar-cardbook">${html}</div>`}
@@ -268,10 +320,11 @@ async function revealCard(){const u=activeUnbox;if(!u)return;const cards=[];for(
 async function handleUnbox(action){const u=activeUnbox;if(!u)return;if(action==='peel')u.stage=1;else if(action==='open'){u.stage=2;u.photoIndex=0}else if(action==='next'){if(u.photoIndex+1<u.photos.length)u.photoIndex++;else u.stage=3}else if(action==='reveal'){try{await revealCard()}catch(e){notify('小卡揭晓失败：'+e.message);return}return}else if(action==='finish'){activeUnbox=null;$('arOpenModal').hidden=true;await setTab('albums');notify('小卡已放入收藏册。')}renderUnbox()}
 async function repurchase(albumId){const album=await getOne(STORE.albums,albumId);if(!album||album.generationState!=='ready')return;await createCopy(album);notify('重复购买成功：复用已有封面、写真和小卡素材。');await setTab('albums')}
 async function viewAlbum(albumId){const album=await getOne(STORE.albums,albumId);if(!album)return;const photos=album.photoAssetIds.length,cards=album.cardIds.length;alert(`${album.personName} · ${album.concept}\n${TYPES[album.type].label}\n封面：1 张\n写真：${photos} 张\n小卡：${cards} 款\n\n本专辑素材已保存在本机，可在写真收藏和小卡收藏册中查看。`)}
-async function init(){people=await getPeople();if(people.length)selectedPersonId=String(people[0].id);const albums=await getAll(STORE.albums);for(const album of albums){if(album.generationState==='generating'){album.generationState='failed';album.failureMessage='上次生成未能正常结束，已保留完成的素材，可以从中断位置继续。';await updateAlbum(album)}if(album.promptVersion<3){const person=personById(album.personId)||{id:album.personId,name:album.personName};const assets=await readCharacterAssets(album.personId);await ensurePromptItems(album,person,assets);await updateAlbum(album)}}concept=randomConcept(selectedType);await render();if(!people.length)notify('暂时没有读取到联系人，请确认聊天联系人资料已加载。')}
+async function init(){people=await getPeople();if(people.length)selectedPersonId=String(people[0].id);const albums=await getAll(STORE.albums);for(const album of albums){if(album.generationState==='generating'){album.generationState='failed';album.failureMessage='上次生成未能正常结束，已保留完成的素材，可以从中断位置继续。';await updateAlbum(album)}if(album.promptVersion<4){const person=personById(album.personId)||{id:album.personId,name:album.personName};const assets=await readCharacterAssets(album.personId);await ensurePromptItems(album,person,assets);await updateAlbum(album)}}concept=randomConcept(selectedType);await render();if(!people.length)notify('暂时没有读取到联系人，请确认聊天联系人资料已加载。')}
 $('arClose').addEventListener('click',()=>{if(window.parent&&window.parent!==window)window.parent.postMessage({type:'LR_CLOSE_EXTERNAL_APP'},location.origin);else location.href='./index.html'});
 $('arOddsOpen').addEventListener('click',openOdds);$('arOddsModal').addEventListener('click',e=>{if(e.target.closest('[data-close-odds]'))$('arOddsModal').hidden=true});$('arOpenModal').addEventListener('click',e=>{if(e.target.closest('[data-close-open]')){if(activeUnbox?.stage===4)notify('小卡已保存到收藏册。');activeUnbox=null;$('arOpenModal').hidden=true;render().catch(()=>{})}});
 document.addEventListener('click',async e=>{const download=e.target.closest('[data-download-asset]');if(download){await downloadAsset(download.dataset.downloadAsset,download.dataset.filename||'LOVE_RECORD_ALBUM');return}const tabButton=e.target.closest('[data-tab]');if(tabButton){await setTab(tabButton.dataset.tab);return}const typeButton=e.target.closest('[data-type]');if(typeButton){selectedType=typeButton.dataset.type;concept=randomConcept(selectedType);await render();return}if(e.target.closest('#arChangeConcept')){concept=randomConcept(selectedType,concept?.title);await render();return}if(e.target.closest('#arBuildButton')){try{await buildOrBuy()}catch(err){notify(err.message||String(err))}return}if(e.target.closest('#arStudioBack')){activeBuildAlbumId='';await render();return}if(e.target.closest('#arFinishAlbum')){await finishAlbum();return}const generate=e.target.closest('[data-generate-kind]');if(generate){await generateOneImage(generate.dataset.generateKind,Number(generate.dataset.index));return}const save=e.target.closest('[data-save-kind]');if(save){await saveOneImage(save.dataset.saveKind,Number(save.dataset.index));return}const action=e.target.closest('[data-action]');if(action){const id=action.dataset.id;if(action.dataset.action==='repurchase')await repurchase(id);else if(action.dataset.action==='edit-album'){activeBuildAlbumId=id;tab='store';await render()}else if(action.dataset.action==='open-copy')await openCopy(id);else if(action.dataset.action==='view-album')await viewAlbum(id);return}const unbox=e.target.closest('[data-unbox]');if(unbox){await handleUnbox(unbox.dataset.unbox);return}});
+$('arView').addEventListener('input',e=>{if(!concept)return;if(e.target.id==='arConceptTitle')concept={...concept,title:e.target.value};else if(e.target.id==='arConceptDescription')concept={...concept,description:e.target.value};else if(e.target.id==='arOutfitDescription')concept={...concept,outfit:e.target.value}});
 $('arView').addEventListener('change',async e=>{if(e.target.id==='arCharacterSelect'){selectedPersonId=e.target.value;await render()}});
 init().catch(e=>{$('arView').innerHTML=`<div class="ar-empty"><b>收藏室暂时无法打开</b><p class="ar-error">${esc(e.message||String(e))}</p></div>`});
 })();
