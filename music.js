@@ -2,7 +2,22 @@
 (()=>{'use strict';
 const DB='love-record-music-v1',STORE='tracks',META='meta';
 const SOURCES=['netease','joox','bilibili'];
-const MUSIC_API='https://music-api.gdstudio.xyz/api.php';
+// GD Studio's international site/API and compatible fallback hosts.
+// The full international site is music.gdstudio.xyz; the older API subdomain
+// remains as a compatibility route, and the .org host is a last-resort direct route.
+const MUSIC_API_ENDPOINTS=[
+ {label:'GD Studio 官方 API',base:'https://music-api.gdstudio.xyz/api.php'},
+ {label:'GD Studio 国际站直连',base:'https://music.gdstudio.xyz/api.php'},
+ {label:'GD Studio .org 备用直连',base:'https://music.gdstudio.org/api.php'}
+];
+// If the provider omits CORS headers, public read-only proxies can relay the
+// JSON response. Only public search terms / track IDs are sent; no LR data or
+// API credentials are included.
+const MUSIC_API_PROXIES=[
+ {label:'AllOrigins 跨域中转',wrap:url=>'https://api.allorigins.win/raw?url='+encodeURIComponent(url)},
+ {label:'Corsproxy 跨域中转',wrap:url=>'https://corsproxy.io/?url='+encodeURIComponent(url)}
+];
+let musicApiUnavailableUntil=0,musicApiLastFailure='';
 let db,audio,tracks=[],current=null,queue=[],history=[],objectUrl=null,onlineResults=[],coverData='',lyricsLines=[],activeLyricIndex=-1,togetherIds=[],playRequestId=0;
 const $=id=>document.getElementById(id);
 function req(r){return new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
@@ -99,59 +114,130 @@ function renderLocal(){
   row.append(play,meta,remove);list.append(row);
  });
 }
-function normalizeList(data,source){let a=Array.isArray(data)?data:(data?.data?.list||data?.data?.songs||data?.data?.result||data?.list||data?.songs||data?.result||data?.data||[]);if(!Array.isArray(a)&&a&&typeof a==='object')a=Object.values(a);return (Array.isArray(a)?a:[]).map((x,i)=>({id:String(x.id??x.song_id??x.songmid??x.mid??x.hash??x.rid??i),title:String(x.name??x.title??x.songname??x.songName??x.SongName??'未知歌曲'),artist:String(x.artist??x.singer??x.author??x.artists?.map?.(v=>v.name).join(' / ')??x.SingerName??''),album:String(x.album??x.album_name??x.AlbumName??''),source:x.source||source,url:x.url||x.music_url||x.play_url||'',cover:x.pic||x.cover||x.pic_url||'',kind:'online'})).filter(x=>x.title!=='未知歌曲')}
-async function apiJson(url,{timeoutMs=12000,retries=1}={}){
- let lastError=null;
- for(let attempt=0;attempt<=retries;attempt++){
-  const controller=new AbortController();
-  const timeout=setTimeout(()=>controller.abort(),timeoutMs);
-  try{
-   const response=await fetch(url,{method:'GET',mode:'cors',headers:{'Accept':'application/json'},signal:controller.signal,cache:'no-store'});
-   const text=await response.text();
-   if(!response.ok){
-    const retryable=[408,429,500,502,503,504].includes(response.status);
-    if(retryable&&attempt<retries){await new Promise(r=>setTimeout(r,500*(attempt+1)));continue}
-    throw new Error(response.status===429?'音乐服务请求过于频繁，请稍后再试（服务有访问频率限制）':'音乐服务暂时不可用（HTTP '+response.status+'）');
-   }
-   try{return JSON.parse(text)}catch{
-    if(/^https?:\/\//i.test(text.trim()))return text.trim();
-    throw new Error('音乐服务返回的数据格式无法识别');
-   }
-  }catch(error){
-   lastError=error.name==='AbortError'
-    ?new Error('连接音乐服务超时，请检查网络后重试')
-    :error instanceof TypeError
-      ?new Error('无法连接音乐服务。可能是第三方服务暂时不可用，或当前网络限制了跨域请求')
-      :error;
-   if(attempt<retries&&(error.name==='AbortError'||error instanceof TypeError)){
-    await new Promise(r=>setTimeout(r,500*(attempt+1)));
-    continue;
-   }
-   throw lastError;
-  }finally{clearTimeout(timeout)}
- }
- throw lastError||new Error('音乐服务请求失败');
+function artistText(value){
+ if(Array.isArray(value))return value.map(x=>typeof x==='string'?x:(x?.name||x?.artistName||x?.title||'')).filter(Boolean).join(' / ');
+ if(value&&typeof value==='object')return String(value.name||value.artistName||value.title||'');
+ return String(value||'');
 }
+function albumText(value){return value&&typeof value==='object'?String(value.name||value.title||value.album_name||''):String(value||'')}
+function normalizeList(data,source){
+ let a=Array.isArray(data)?data:(data?.data?.list||data?.data?.songs||data?.data?.result||data?.data?.items||data?.list||data?.songs||data?.result||data?.items||(Array.isArray(data?.data)?data.data:null)||data?.data||[]);
+ if(!Array.isArray(a)&&a&&typeof a==='object'){
+  if(a.id||a.track_id||a.name||a.title)a=[a];
+  else a=Object.values(a).filter(x=>x&&typeof x==='object');
+ }
+ return (Array.isArray(a)?a:[]).map((x,i)=>({
+  id:String(x.id??x.track_id??x.song_id??x.songmid??x.mid??x.hash??x.rid??i),
+  title:String(x.name??x.title??x.songname??x.songName??x.SongName??'未知歌曲'),
+  artist:artistText(x.artist??x.singer??x.author??x.artists??x.artist_list??x.SingerName),
+  album:albumText(x.album??x.album_name??x.AlbumName),
+  source:x.source||source,
+  url:x.url||x.music_url||x.play_url||'',
+  cover:x.pic||x.cover||x.pic_url||x.cover_url||'',
+  kind:'online'
+ })).filter(x=>x.title!=='未知歌曲');
+}
+function buildMusicApiUrl(base,params){const u=new URL(base);Object.entries(params||{}).forEach(([k,v])=>{if(v!==undefined&&v!==null&&v!=='')u.searchParams.set(k,String(v))});return u.toString()}
+function isNetworkFetchError(error){return error instanceof TypeError||/failed to fetch|networkerror|load failed|跨域|cors/i.test(String(error?.message||''))}
+function parseMusicApiPayload(text){
+ const raw=String(text||'').trim();
+ try{return JSON.parse(raw)}catch(_){
+  if(/^https?:\/\//i.test(raw))return raw;
+  throw new Error('音乐服务返回的数据格式无法识别');
+ }
+}
+async function fetchMusicJson(url,{timeoutMs=7000,label='音乐 API'}={}){
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),timeoutMs);
+ try{
+  const response=await fetch(url,{method:'GET',mode:'cors',signal:controller.signal,cache:'no-store'});
+  if(!response.ok){const error=new Error(response.status===429?'GD Studio 请求频率已达到限制（5 分钟内最多约 50 次），请稍后再试':label+' HTTP '+response.status);error.status=response.status;throw error}
+  const text=await response.text();
+  try{return parseMusicApiPayload(text)}catch(error){error.code='INVALID_RESPONSE';throw error}
+ }finally{clearTimeout(timeout)}
+}
+function shouldTryRelay(error){return error?.status!==429&&(isNetworkFetchError(error)||error?.name==='AbortError'||error?.code==='INVALID_RESPONSE'||Number(error?.status)>=500)}
+async function apiJson(params,{timeoutMs=7000,validate=null}={}){
+ if(Date.now()<musicApiUnavailableUntil)throw new Error(musicApiLastFailure||'在线音乐服务暂时无法连接，请稍后重试');
+ // Always prefer the currently documented API endpoint, then the international
+ // site endpoint, and finally the .org direct endpoint. Do not let a previously
+ // successful backup permanently displace the full international API.
+ const errors=[];let relayAttempted=false;
+ for(const item of MUSIC_API_ENDPOINTS){
+  const url=buildMusicApiUrl(item.base,params);
+  try{
+   const data=await fetchMusicJson(url,{timeoutMs,label:item.label});
+   if(validate&&!validate(data))throw new Error(item.label+' 返回内容中没有可用数据');
+   musicApiUnavailableUntil=0;musicApiLastFailure='';
+   return data;
+  }catch(error){
+   if(error?.status===429)throw error;
+   errors.push(item.label+'：'+(error.message||String(error)));
+   if(!shouldTryRelay(error)||relayAttempted)continue;
+   relayAttempted=true;
+   // JSONP is not part of GD Studio's documented API. Use real JSON relays
+   // instead of adding an unsupported callback parameter to the provider URL.
+   for(const proxy of MUSIC_API_PROXIES){
+    try{
+     const data=await fetchMusicJson(proxy.wrap(url),{timeoutMs:6000,label:proxy.label});
+     if(validate&&!validate(data))throw new Error(proxy.label+' 返回内容中没有可用数据');
+     musicApiUnavailableUntil=0;musicApiLastFailure='';
+     return data;
+    }catch(proxyError){
+     if(proxyError?.status===429)errors.push(proxy.label+'：代理请求受限');
+     else errors.push(proxy.label+'：'+(proxyError.message||String(proxyError)));
+    }
+   }
+  }
+ }
+ const summary=errors.join('；');
+ musicApiLastFailure='在线音乐服务暂时无法连接。已尝试官方 API、国际站直连、备用直连及跨域中转，仍未取得有效数据。'+(summary?' 连接详情：'+summary:'');
+ musicApiUnavailableUntil=Date.now()+15000;
+ throw new Error(musicApiLastFailure);
+}
+function isSearchPayload(data){
+ if(Array.isArray(data))return true;
+ return Array.isArray(data?.data)||Array.isArray(data?.data?.list)||Array.isArray(data?.data?.songs)||Array.isArray(data?.data?.result)||Array.isArray(data?.list)||Array.isArray(data?.songs)||Array.isArray(data?.result)||Array.isArray(data?.items)||!!(data&&typeof data==='object'&&(data.id||data.track_id||data.name||data.title));
+}
+function extractPlayUrl(data){return data?.url||data?.data?.url||data?.data?.play_url||data?.music_url||data?.data?.music_url||(typeof data==='string'?data:'')}
+
 async function searchOnline(){
  const input=$('musicOnlineSearch'),keyword=input.value.trim();
  if(!keyword){toast('先输入歌名或歌手');return}
  const box=$('musicOnlineResults'),list=$('musicOnlineList'),btn=$('musicOnlineGo');
  box.hidden=false;list.innerHTML='<div class="music-empty">正在搜索音乐资源……</div>';$('musicOnlineCount').textContent='SEARCHING';btn.disabled=true;
- const selected=$('musicOnlineSource').value,sources=selected==='all'?SOURCES:[selected];
+ const selected=$('musicOnlineSource').value,sources=selected==='all'?SOURCES:[selected],batches=[];
  try{
-  const batches=await Promise.all(sources.map(async source=>{
-   const u=new URL(MUSIC_API);u.searchParams.set('types','search');u.searchParams.set('source',source);u.searchParams.set('name',keyword);u.searchParams.set('count','20');u.searchParams.set('pages','1');
-   try{return {source,items:normalizeList(await apiJson(u.toString()),source),error:null}}
-   catch(error){return {source,items:[],error}}
-  }));
+  // Search one provider at a time so an aggregate search does not burst the
+  // upstream API or unnecessarily trip its rolling request limit.
+  for(let i=0;i<sources.length;i++){
+   const source=sources[i];
+   try{
+    const data=await apiJson({types:'search',source,name:keyword,count:20,pages:1},{validate:isSearchPayload});
+    const items=normalizeList(data,source);
+    batches.push({source,items,error:null});
+   }catch(error){
+    batches.push({source,items:[],error});
+    if(error?.status===429){
+     for(let j=i+1;j<sources.length;j++)batches.push({source:sources[j],items:[],error});
+     break;
+    }
+   }
+   if(i<sources.length-1)await new Promise(resolve=>setTimeout(resolve,180));
+  }
   onlineResults=batches.flatMap(x=>x.items);
   const seen=new Set();onlineResults=onlineResults.filter(t=>{const k=t.source+':'+t.id;if(seen.has(k))return false;seen.add(k);return true});
   renderOnline();
+  const failed=batches.filter(x=>x.error);
   if(!onlineResults.length){
-   const failed=batches.filter(x=>x.error);
-   list.innerHTML=failed.length===sources.length
-    ?'<div class="music-empty">暂时连接不上在线音乐服务。请检查网络，稍后重试，或先播放本地上传的歌曲。<br><small>'+escapeHtml(failed[0].error.message)+'</small></div>'
-    :'<div class="music-empty">没有找到这首歌。可以换一个音乐来源或调整关键词。</div>';
+   if(failed.length===sources.length){
+    list.innerHTML='<div class="music-empty">暂时连接不上在线音乐服务。请稍后重试，或先播放本地上传的歌曲。<br><small>'+escapeHtml(failed[0].error.message)+'</small></div>';
+   }else if(failed.length){
+    list.innerHTML='<div class="music-empty">部分音乐来源暂时无法连接，其余来源没有找到匹配歌曲。可以稍后重试，或切换单一来源。<br><small>'+escapeHtml(failed[0].error.message)+'</small></div>';
+   }else{
+    list.innerHTML='<div class="music-empty">没有找到这首歌。可以换一个音乐来源或调整关键词。</div>';
+   }
+  }else if(failed.length){
+   const note=document.createElement('div');note.className='music-empty';note.textContent='部分音乐来源暂时无法连接，已显示其余来源的搜索结果。';list.append(note);
   }
  }catch(error){list.innerHTML='<div class="music-empty">搜索失败：'+escapeHtml(error.message)+'</div>'}
  finally{btn.disabled=false}
@@ -164,13 +250,12 @@ async function resolveOnline(t){
  if(!trackId)throw new Error('缺少歌曲编号，请重新搜索后再试');
  let lastError=null;
  for(const bitrate of ['320','192','128']){
-  const u=new URL(MUSIC_API);u.searchParams.set('types','url');u.searchParams.set('source',t.source||'netease');u.searchParams.set('id',trackId);u.searchParams.set('br',bitrate);
   try{
-   const data=await apiJson(u.toString());
-   const url=data?.url||data?.data?.url||data?.data?.play_url||data?.music_url||data?.data?.music_url||(typeof data==='string'?data:'');
+   const data=await apiJson({types:'url',source:t.source||'netease',id:trackId,br:bitrate},{validate:data=>!!extractPlayUrl(data)});
+   const url=extractPlayUrl(data);
    if(url&&/^https?:\/\//i.test(url))return url;
    lastError=new Error('该来源暂时没有可用的播放地址');
-  }catch(error){lastError=error;if(/无法连接音乐服务|连接音乐服务超时|请求过于频繁|暂时不可用|HTTP \d{3}/.test(error.message))throw error;}
+  }catch(error){lastError=error;if(error?.status===429||/^在线音乐服务暂时无法连接/.test(error.message||''))throw error;}
  }
  throw lastError||new Error('该来源暂时没有可用的播放地址');
 }
