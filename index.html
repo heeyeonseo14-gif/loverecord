@@ -2991,7 +2991,7 @@ const homeIconBindings=[{id:'app-dream-fate',symbol:'✧'},{id:'app-weather',sym
  {id:'app-music',symbol:'♫'},{id:'app-appearance',symbol:'✧'},
  {id:'app-album-room',symbol:'✧'},{id:'app-games',symbol:'<svg class=\"lr-farm-icon\" viewBox=\"0 0 48 48\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M6.5 21.2 24 8.5l17.5 12.7\"/><path d=\"M11 19.5v20.2h26V19.5\"/><path d=\"M19 39.7V27h10v12.7\"/><path d=\"M15.5 25h2.8m11.4 0h2.8\"/><path d=\"M24 8.5V4.2\"/><path d=\"M22 7.4c-1.1-3.1-4.2-3.5-5.8-1.5 1.6 1.8 3.5 2.3 5.8 1.5Z\"/><path d=\"M26 7.4c1.1-3.1 4.2-3.5 5.8-1.5-1.6 1.8-3.5 2.3-5.8 1.5Z\"/></svg>'},{id:'app-checkin',symbol:'◉'},{id:'app-lr-store',symbol:'✧'}
 ];
-document.querySelector('[data-checkin-placeholder]')?.addEventListener('click',()=>{location.href='./checkin.html';});
+
 async function loadHomeCustomIcons(){
  for(const item of homeIconBindings){
   try{
@@ -3570,6 +3570,8 @@ body.lr-external-app-open{overflow:hidden}
   activeUrl='';
  }
  document.addEventListener('click',function(event){
+  const checkin=event.target.closest('[data-checkin-placeholder],[data-drag-id="app-checkin"]');
+  if(checkin){event.preventDefault();event.stopImmediatePropagation();openApp('./checkin.html');return}
   const albumRoom=event.target.closest('[data-launch-album-room],[data-drag-id="app-album-room"]');
   if(albumRoom){event.preventDefault();event.stopImmediatePropagation();openApp('./album-room.html');return}
   const dreamFate=event.target.closest('[data-launch-dream-fate],[data-drag-id="app-dream-fate"]');

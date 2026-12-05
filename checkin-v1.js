@@ -205,7 +205,16 @@ const now=new Date();$('statusTime').textContent=now.toLocaleTimeString('zh-CN',
 document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.view)));
 document.querySelectorAll('[data-home]').forEach(b=>b.addEventListener('click',()=>show('home')));
 document.querySelectorAll('[data-contacts]').forEach(b=>b.addEventListener('click',()=>{renderContacts();show('contacts')}));
-$('backHome').addEventListener('click',()=>{try{sessionStorage.setItem('lr-skip-intro-once','1')}catch(e){}location.replace('./index.html')});
+$('backHome').addEventListener('click',()=>{
+ try{
+  if(window.parent&&window.parent!==window){
+   window.parent.postMessage({type:'LR_CLOSE_EXTERNAL_APP'},location.origin);
+   return;
+  }
+ }catch(e){}
+ try{sessionStorage.setItem('lr-skip-intro-once','1')}catch(e){}
+ window.location.assign('./index.html');
+});
 
 $('playMusic')?.addEventListener('click',()=>toast('此版本展示播放记录，尚未接入音频播放。'));
 

@@ -1,0 +1,11 @@
+LOVE RECORD LR16 · Check-in / Background Music Fix v78
+Base archive: loverecord-main (19).zip
+
+Changes:
+1. Check-in now opens inside the existing #lrPersistentAppFrame iframe instead of navigating the top-level page to checkin.html.
+2. The parent index document and its #lrGlobalAudio element remain alive while Check-in is open, so music playback is not stopped by a document unload.
+3. Check-in's home button now posts LR_CLOSE_EXTERNAL_APP to the parent frame bridge; the parent closes only the child iframe and reveals the existing homepage without reloading index.html.
+4. Direct standalone access to checkin.html retains a safe fallback navigation to index.html.
+5. Bumped checkin-v1.js query version to v12 and Service Worker cache to v186; index pre-cache URL bumped to v173.
+
+No music playback logic, music proxy configuration, API settings, check-in data model, or generated content logic was changed.
