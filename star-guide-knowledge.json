@@ -2,14 +2,14 @@
   "schemaVersion": "4",
   "product": "LOVE RECORD",
   "assistant": "星星",
-  "sourceBuild": "20261205-v76",
-  "sourceArchive": "loverecord-main (17).zip",
-  "lastVerifiedAgainst": "loverecord-main (17).zip：音乐模块、播放器、连接设置与当前公开 GD Studio API 文档",
+  "sourceBuild": "20261205-v77",
+  "sourceArchive": "loverecord-main (18).zip",
+  "lastVerifiedAgainst": "loverecord-main (18).zip：音乐模块、搜索与播放逻辑、内置共享代理配置和页面入口",
   "notice": "本知识库仅说明当前上传源码中可验证的功能和限制。入口位置、在线服务可用性与版本差异以用户当前页面为准；没有源码证据时，星星必须说明未知，不得补造已移除的功能。",
   "versions": [
     {
       "id": "20261116-v68",
-      "label": "20261205-v70（LR16 音乐修复版；基于 v69 全量升级包继续维护）",
+      "label": "20261205-v77（内置共享音乐服务；基于最新 v18 源码）",
       "status": "active",
       "modules": [
         {
@@ -653,14 +653,17 @@
             "音量",
             "随机播放",
             "循环播放",
-            "音乐服务连接",
+            "内置音乐服务",
             "Vercel",
             "音乐代理",
             "在线音乐代理",
             "music-api.gdstudio.xyz",
             "track_id",
             "HTTP 503",
-            "上游暂不可用"
+            "上游暂不可用",
+            "无需手动连接",
+            "共享音乐代理",
+            "LOVE RECORD 音乐服务"
           ],
           "facts": [
             "音乐应用支持搜索、收藏、播放和保存音乐。",
@@ -673,8 +676,6 @@
             "音乐页会从与主页相同的外观 IndexedDB 读取 homepage-background，因此主页背景照片变化后，重新进入音乐页会同步更新。",
             "进入音乐页面时，全局底部 Dock 会隐藏；离开音乐页面后会恢复。",
             "本地上传歌曲保存在本机音乐 IndexedDB，播放不依赖在线音乐 API。",
-            "当前版本的在线音乐搜索与播放地址需要先部署独立的 Vercel Node.js 音乐代理，再在音乐页点击「音乐服务连接」保存代理地址；未连接代理时在线搜索不会直连 GD Studio。",
-            "音乐服务连接地址保存在当前浏览器 localStorage；更换浏览器或设备时，需要在该设备上重新设置一次。",
             "当前官方公开音乐 API 文档指定的基础接口为 https://music-api.gdstudio.xyz/api.php；搜索使用 types=search，获取播放地址使用 types=url。该接口文档没有要求第三方客户端生成旧版 music.gdstudio.xyz 的时间签名。",
             "GD Studio 当前文档将搜索结果 id 标记为曲目 ID（track_id），并明确标记 url_id 为废弃字段；播放器获取播放地址时必须使用 id，不应优先使用 url_id。",
             "当前在线音乐请求经用户单独部署的 Vercel 音乐代理转发；代理调用 music-api.gdstudio.xyz 的公开 GET API，不再向旧站点请求 /time，也不再生成自制 MD5 签名。",
@@ -682,7 +683,11 @@
             "HTTP 503 表示 GD Studio 上游暂时无法提供服务，可能是维护或负载过高；它不是歌曲不存在，也不是 Vercel 健康检查成功就能解决的问题。",
             "音乐代理健康检查只验证 Vercel Function 能响应；上游诊断会实际调用 GD Studio 搜索 API。即使代理在线，上游 503 时在线歌曲搜索和播放仍会暂时失败。",
             "搜索返回空数组表示接口正常返回但当前关键词/来源没有匹配结果；HTTP 503 表示上游暂时不可用，两者不能混为一谈。",
-            "在线播放优先使用搜索结果中的 id（track_id），依次尝试标准音质 320、192、128，再尝试 740、999；实际可用音质仍由来源平台决定。"
+            "在线播放优先使用搜索结果中的 id（track_id），依次尝试标准音质 320、192、128，再尝试 740、999；实际可用音质仍由来源平台决定。",
+            "当前正式版已将 LOVE RECORD 共享 Vercel 音乐代理地址写入 music.js；所有用户安装同一版本后自动使用该服务，不需要自行部署 Vercel、填写代理地址或点击测试保存。",
+            "内置代理地址为 https://love-record-music-proxy.vercel.app/api/music。更换代理时由开发者更新 music.js 中的 MUSIC_PROXY_API 常量并发布新版本。",
+            "内置音乐服务会把在线搜索与播放地址请求转发到 GD Studio；代理服务由 LOVE RECORD 开发者统一维护，用户不需要单独连接。",
+            "共享代理不代表第三方音源永久可用；GD Studio 维护、503、来源限制或共享请求量达到服务方限制时，在线音乐可能暂时不可用，本地音乐不受影响。"
           ],
           "steps": [
             "打开音乐应用，可搜索在线歌曲或从本地音乐库选择歌曲。",
@@ -692,24 +697,23 @@
             "音乐页背景会跟随主页上传的背景照片；更换主页背景后重新进入音乐页即可同步。",
             "音乐页隐藏全局底部 Dock，返回其他页面后 Dock 会恢复。",
             "一起听可选择联系人并邀请参与；当前版本状态保存在本设备，跨设备实时同步仍需在线同步服务。",
-            "部署完成后打开 MUSIC 页面，点击「音乐服务连接」，粘贴 Vercel 项目域名并点击「测试并保存」。",
-            "如果歌曲能搜到但无法播放，先确认代理健康检查成功，再检查该歌曲的播放地址是否仍由第三方提供；当前播放器取播放地址时优先使用搜索结果 url_id。",
+            "如果歌曲能搜到但无法播放，先查看第三方播放地址是否可用；当前实现使用搜索结果中的 id（track_id），不依赖已废弃的 url_id。",
             "在线音乐通过单独的 GitHub 仓库 love-record-music-proxy 部署到 Vercel；代理项目根目录包含 api/music.js、package.json 和 README.md。",
             "代理应请求官方公开接口 https://music-api.gdstudio.xyz/api.php，不向 music.gdstudio.xyz/api.php 使用旧版时间签名。",
             "部署后，先访问 Vercel 项目的 /api/music?action=health 检查代理运行，再访问 /api/music?action=diagnose 检查 GD Studio 上游；健康检查成功不等于上游一定可用。",
-            "在 MUSIC 页面点击「音乐服务连接」，粘贴 Vercel 项目域名并测试保存；地址保存在当前浏览器。",
             "聚合搜索会顺序尝试网易云、JOOX 和哔哩哔哩。某个来源返回 503 时，继续尝试其余来源；若所有来源均不可用，应等待上游恢复。",
-            "搜索结果加入歌单或播放时，使用当前 API 返回的 id（track_id）获取播放地址，不使用已废弃的 url_id。"
+            "搜索结果加入歌单或播放时，使用当前 API 返回的 id（track_id）获取播放地址，不使用已废弃的 url_id。",
+            "打开音乐应用即可直接搜索在线歌曲；代理地址由 LOVE RECORD 内置，不需要每位用户单独连接或测试。"
           ],
           "cautions": [
             "第三方搜索结果、播放地址、版权、地区限制和服务可用性不由 LOVE RECORD 保证。",
             "在线音频由第三方提供，不由 LOVE RECORD 托管；本地上传音乐则保存在当前设备。",
-            "GitHub Pages 等纯静态托管无法替浏览器设置上游 Origin、Referer 等请求头；在线音乐代理必须部署在服务器端。",
             "Vercel 代理仅转发 GD Studio 的受限 search/url 请求，不会读取 LR 聊天、联系人、备份或 AI API Key；上游服务规则或可用性变化时，仍可能暂时无法搜索或播放。",
             "当前公开文档的 API 主机是 music-api.gdstudio.xyz；不要将旧网站 music.gdstudio.xyz 的签名调用与公开 API 混用。",
             "GD Studio 返回 HTTP 503 时属于上游暂时不可用；LOVE RECORD、GitHub 和 Vercel 不能修复第三方服务端故障。",
             "不要因为一次搜索返回 [] 就认定整套 API 不可用；[] 是空搜索结果，503 才是服务端暂时无法处理请求。",
-            "代理不会绕过 GD Studio 的频率限制；避免短时间反复搜索或连续请求多个高音质播放链接。"
+            "代理不会绕过 GD Studio 的频率限制；避免短时间反复搜索或连续请求多个高音质播放链接。",
+            "LOVE RECORD 使用开发者统一维护的共享在线音乐代理；用户无需设置，但第三方 GD Studio 的维护状态、地区限制与请求频率仍会影响在线音乐。"
           ],
           "manual_steps": [
             "点击搜索结果的播放按钮试听；若在线播放失败，尝试切换到网易云、JOOX 或哔哩哔哩来源，或稍后重试。",
@@ -719,13 +723,14 @@
             "当前音乐页不显示全局底部 Dock；离开音乐页后 Dock 自动恢复。",
             "一起听时选择联系人并邀请；当前状态保存在本设备，跨设备实时同步仍需在线同步服务。",
             "检查代理是否在线：访问 https://你的项目.vercel.app/api/music?action=health，页面应返回 ok:true。",
-            "搜索失败时查看页面展示的代理错误和 Vercel Function Logs；如果返回 HTTP 401/Invalid request，需核对 GD Studio 上游版本、签名、请求头和 url_id，不要误判为没有搜索结果。",
+            "搜索失败时查看页面展示的错误；若返回 HTTP 503，说明 GD Studio 上游暂时不可用，不要反复重建仓库或重新设置用户端地址。",
             "播放某首在线歌曲失败时，重新搜索该曲目；当前实现会优先以搜索结果 url_id 获取播放地址，并尝试多个音质。",
             "音乐在线接口使用 GD Studio 文档指定的 https://music-api.gdstudio.xyz/api.php。搜索参数为 types=search、source、name、count、pages；播放地址参数为 types=url、source、id、br。",
             "搜索结果中的 id 是 track_id，url_id 已废弃；播放地址请求必须使用 id。",
             "如需检查 Vercel 代理，访问项目 /api/music?action=health；这只检查代理本身。再访问 /api/music?action=diagnose 查看上游 API 是否可访问。",
             "如果诊断返回 HTTP 503，先不要重建仓库或反复部署；这是 GD Studio 上游服务暂不可用，稍后再试或切换到其他官方列出的稳定来源。",
-            "如果某个来源不可用，选择「聚合搜索」可按网易云、JOOX、哔哩哔哩顺序尝试其他来源；上游整体故障时，暂时使用本地上传歌曲。"
+            "如果某个来源不可用，选择「聚合搜索」可按网易云、JOOX、哔哩哔哩顺序尝试其他来源；上游整体故障时，暂时使用本地上传歌曲。",
+            "在线音乐服务已内置；普通用户无需填写代理 URL、连接或测试。在线搜索失败时，检查页面错误提示，若为第三方 503 则等待上游恢复或切换来源。"
           ],
           "source_files": [
             "index.html",
@@ -784,13 +789,14 @@
               ]
             },
             {
-              "q": "怎么连接 LOVE RECORD 的在线音乐服务？",
-              "a": "在线音乐需先部署项目中的 music-proxy 目录为 Vercel Node.js Function。部署时将 Root Directory 指向 music-proxy（若仓库根目录含 loverecord-main，则使用 loverecord-main/music-proxy）。部署成功后打开 MUSIC，点击「音乐服务连接」，粘贴 Vercel 项目域名并测试保存。地址只保存在当前浏览器，更换设备需要再设置一次。",
+              "q": "为什么现在不需要手动连接音乐服务？",
+              "a": "当前版本已将 LOVE RECORD 共享 Vercel 音乐代理地址内置在 music.js 中。打开音乐页面即可搜索和播放，不需要用户填写 Vercel 地址、测试或保存设置。代理由开发者统一维护；如果第三方 GD Studio 暂时返回 503，在线音乐会暂时不可用，但这不需要用户重新连接。",
               "keywords": [
-                "音乐服务连接",
+                "音乐服务",
+                "内置音乐服务",
+                "不用连接",
                 "Vercel",
-                "音乐代理",
-                "在线搜索连接"
+                "自动连接"
               ]
             },
             {
@@ -806,12 +812,13 @@
             },
             {
               "q": "音乐代理地址需要每台设备设置吗？",
-              "a": "代理服务部署一次即可共用同一个服务地址，但音乐页面把该地址保存在当前浏览器 localStorage，因此换浏览器或设备需要在新设备上输入一次并测试保存。",
+              "a": "不需要。LOVE RECORD 已将共享代理地址写入音乐代码，所有用户使用同一服务，无需在每台设备或浏览器设置地址。开发者如更换代理，只需更新 MUSIC_PROXY_API 常量并发布新版本。第三方音源仍可能受维护和请求频率限制影响。",
               "keywords": [
                 "音乐代理地址",
                 "换手机",
                 "换浏览器",
-                "localStorage"
+                "免设置",
+                "内置服务"
               ]
             },
             {

@@ -1,9 +1,10 @@
-/* LOVE RECORD MUSIC V6 · immersive player, synced LRC lyrics, listen together */
+/* LOVE RECORD MUSIC V7 · built-in shared music service · immersive player, synced LRC lyrics, listen together */
 (()=>{'use strict';
 const DB='love-record-music-v1',STORE='tracks',META='meta';
 const SOURCES=['netease','joox','bilibili'];
 const MUSIC_API='https://music-api.gdstudio.xyz/api.php';
-const MUSIC_PROXY_STORAGE_KEY='love-record-music-proxy-url-v1';
+// Shared LOVE RECORD music proxy. Change this single constant only when the developer migrates the service.
+const MUSIC_PROXY_API='https://love-record-music-proxy.vercel.app/api/music';
 let db,audio,tracks=[],current=null,queue=[],history=[],objectUrl=null,onlineResults=[],coverData='',lyricsLines=[],activeLyricIndex=-1,togetherIds=[],playRequestId=0;
 const $=id=>document.getElementById(id);
 function req(r){return new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
@@ -109,112 +110,48 @@ function normalizeList(data,source){
   return {id:trackId,remoteId:trackId,remoteUrlId:trackId,title:String(x.name??x.title??x.songname??x.songName??x.SongName??'未知歌曲'),artist:artists,album:String(x.album??x.album_name??x.AlbumName??''),source:x.source||source,url:x.url||x.music_url||x.play_url||'',cover:x.pic||x.cover||x.pic_url||'',kind:'online'};
  }).filter(x=>x.title!=='未知歌曲'&&x.id);
 }
-function getMusicProxyUrl(){
- try{return String(localStorage.getItem(MUSIC_PROXY_STORAGE_KEY)||'').trim()}catch{return ''}
-}
-function normalizeMusicProxyUrl(value){
- let raw=String(value||'').trim().replace(/\/+$/,'');
- if(!raw)return '';
- if(!/^https:\/\//i.test(raw))throw new Error('音乐代理地址必须使用 HTTPS');
- if(!/\/api\/music$/i.test(raw))raw+='/api/music';
- const parsed=new URL(raw);
- if(parsed.username||parsed.password)throw new Error('代理地址不能包含账号或密码');
- return parsed.toString().replace(/\/$/,'');
-}
-function updateMusicProxyStatus(message){
- const el=$('musicProxyStatus');if(!el)return;
- if(message){el.textContent=message;return}
- el.textContent=getMusicProxyUrl()?'服务地址已保存 · 点击可重新测试':'尚未连接音乐服务';
-}
-async function checkMusicProxy(endpoint,timeoutMs=30000){
- const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);
- const fetchJson=async url=>{
-  const response=await fetch(url,{method:'GET',mode:'cors',credentials:'omit',cache:'no-store',headers:{'Accept':'application/json'},signal:controller.signal});
-  const text=await response.text();let data={};try{data=JSON.parse(text)}catch{}
-  if(!response.ok||data.ok!==true)throw new Error(data.error||`代理返回 HTTP ${response.status}`);
-  return data;
- };
- try{
-  const healthUrl=new URL(endpoint);healthUrl.searchParams.set('action','health');
-  const health=await fetchJson(healthUrl.toString());
-  // Upstream diagnosis is informative, not a prerequisite for saving the proxy.
-  // GD Studio may temporarily return 503 while the user's Vercel proxy is healthy.
-  let diagnostic=null;
-  try{const diagnosticUrl=new URL(endpoint);diagnosticUrl.searchParams.set('action','diagnose');diagnostic=await fetchJson(diagnosticUrl.toString())}
-  catch(error){diagnostic={ok:false,error:error.message||'上游暂不可用'}}
-  return {...health,diagnostic};
- }catch(error){
-  if(error.name==='AbortError')throw new Error('连接测试超时');
-  if(error instanceof TypeError)throw new Error('无法连接代理地址，请确认 Vercel 部署已完成且地址正确');
-  throw error;
- }finally{clearTimeout(timer)}
-}
-function openMusicProxySettings(){
- const modal=$('musicProxyModal');if(!modal)return;
- const input=$('musicProxyUrlInput');if(input)input.value=getMusicProxyUrl().replace(/\/api\/music$/i,'');
- const status=$('musicProxyModalStatus');if(status)status.textContent='部署后粘贴 Vercel 项目域名即可，系统会自动补上 /api/music。';
- modal.hidden=false;document.body.classList.add('music-proxy-modal-open');
-}
-function closeMusicProxySettings(){
- const modal=$('musicProxyModal');if(modal)modal.hidden=true;
- document.body.classList.remove('music-proxy-modal-open');
-}
-async function saveMusicProxySettings(){
- const input=$('musicProxyUrlInput'),status=$('musicProxyModalStatus'),button=$('musicProxyTest');
- let endpoint;
- try{endpoint=normalizeMusicProxyUrl(input?.value||'')}catch(error){if(status)status.textContent=error.message;return}
- if(!endpoint){if(status)status.textContent='请先填写 Vercel 服务地址。';return}
- if(button){button.disabled=true;button.textContent='正在测试…'}
- if(status)status.textContent='正在连接转发服务，请稍候……';
- try{
-  const result=await checkMusicProxy(endpoint);
-  localStorage.setItem(MUSIC_PROXY_STORAGE_KEY,endpoint);
-  if(result.diagnostic?.ok){
-   updateMusicProxyStatus('代理已连接 · 上游搜索正常');
-   if(status)status.textContent='代理和 GD Studio 上游均已连通，地址已保存在当前浏览器。';
-   toast('音乐服务连接成功 ♡');
-  }else{
-   updateMusicProxyStatus('代理已保存 · 音乐上游暂不可用');
-   if(status)status.textContent='Vercel 代理已连接并保存；GD Studio 当前暂时不可用：'+(result.diagnostic?.error||'上游暂不可用')+'。服务恢复后可以直接使用，无需重新设置地址。';
-   toast('代理已保存，上游音乐服务暂不可用');
-  }
-  setTimeout(closeMusicProxySettings,1600);
- }catch(error){
-  if(status)status.textContent='连接失败：'+error.message+'。请确认 Vercel 已部署完成。';
- }finally{if(button){button.disabled=false;button.textContent='测试并保存'}}
-}
-function clearMusicProxySettings(){
- try{localStorage.removeItem(MUSIC_PROXY_STORAGE_KEY)}catch{}
- const input=$('musicProxyUrlInput');if(input)input.value='';
- updateMusicProxyStatus();
- const status=$('musicProxyModalStatus');if(status)status.textContent='已清除地址。重新连接后才能使用在线音乐。';
- toast('已清除音乐代理地址');
-}
-async function apiJson(url,{timeoutMs=15000,retries=0}={}){
- const endpoint=getMusicProxyUrl();
- if(!endpoint)throw new Error('在线音乐需要一次性连接服务：请点击「音乐服务连接」设置 Vercel 代理地址。');
+async function apiJson(url,{timeoutMs=20000,retries=1}={}){
  const original=new URL(url);
  const type=original.searchParams.get('types');
  const action=type==='search'?'search':type==='url'?'url':'';
  if(!action)throw new Error('不支持的音乐请求类型');
- const target=new URL(endpoint);
+ const target=new URL(MUSIC_PROXY_API);
  target.searchParams.set('action',action);
  for(const key of ['source','name','count','pages','id','br']){
   const value=original.searchParams.get(key);
   if(value!==null)target.searchParams.set(key,value);
  }
- const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);
- try{
-  const response=await fetch(target.toString(),{method:'GET',mode:'cors',credentials:'omit',cache:'no-store',headers:{'Accept':'application/json'},signal:controller.signal});
-  const text=await response.text();
-  let data;try{data=JSON.parse(text)}catch{if(/^https?:\/\//i.test(text.trim()))data=text.trim();else throw new Error('音乐代理返回的数据格式无法识别')}
-  if(!response.ok||data?.ok===false||data?.error){const detail=data?.error||data?.message||`音乐代理 HTTP ${response.status}`;throw new Error(typeof detail==='string'?detail:JSON.stringify(detail))}
-  return data?.data??data;
- }catch(error){
-  if(error.name==='AbortError')throw new Error('音乐代理请求超时，请稍后重试');
-  if(error instanceof TypeError)throw new Error('无法连接音乐代理，请在「音乐服务连接」中重新测试地址');
-  throw error;
- }finally{clearTimeout(timer)}
+ let lastError=null;
+ for(let attempt=0;attempt<=retries;attempt++){
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);
+  try{
+   const response=await fetch(target.toString(),{method:'GET',mode:'cors',credentials:'omit',cache:'no-store',headers:{'Accept':'application/json'},signal:controller.signal});
+   const text=await response.text();
+   let data;
+   try{data=JSON.parse(text)}catch{
+    const error=new Error('内置音乐服务返回的数据格式无法识别');error.status=response.status;throw error;
+   }
+   if(!response.ok||data?.ok===false||data?.error){
+    const detail=data?.error||data?.message||`音乐服务 HTTP ${response.status}`;
+    const error=new Error(typeof detail==='string'?detail:JSON.stringify(detail));
+    error.status=response.status;
+    error.upstreamStatus=Number(data?.upstreamStatus||0);
+    throw error;
+   }
+   return data?.data??data;
+  }catch(error){
+   if(error.name==='AbortError'){
+    lastError=new Error('内置音乐服务请求超时，请稍后重试');lastError.status=504;
+   }else if(error instanceof TypeError){
+    lastError=new Error('暂时无法连接 LOVE RECORD 内置音乐服务，请检查网络后重试');lastError.status=0;
+   }else lastError=error;
+   const status=Number(lastError.status||lastError.upstreamStatus||0);
+   const retryable=[0,502,503,504].includes(status);
+   if(attempt<retries&&retryable){await new Promise(resolve=>setTimeout(resolve,650*(attempt+1)));continue;}
+   throw lastError;
+  }finally{clearTimeout(timer)}
+ }
+ throw lastError||new Error('音乐服务暂时不可用，请稍后重试');
 }
 async function searchOnline(){
  const input=$('musicOnlineSearch'),keyword=input.value.trim();
@@ -229,7 +166,7 @@ async function searchOnline(){
    try{batches.push({source,items:normalizeList(await apiJson(u.toString()),source),error:null})}
    catch(error){
     batches.push({source,items:[],error});
-    if(/需要一次性连接服务|无法连接音乐代理|连接测试失败|音乐代理请求超时/.test(error.message))break;
+    if(/暂时无法连接 LOVE RECORD 内置音乐服务|内置音乐服务请求超时|请求过于频繁/.test(error.message))break;
    }
   }
   onlineResults=batches.flatMap(x=>x.items);
@@ -514,11 +451,6 @@ function init(){
  $('musicCoverChoose').onclick=()=>$('musicCoverFile').click();
  $('musicCoverFile').onchange=e=>{chooseVinylCover(e.target.files?.[0]);e.target.value=''};
  $('musicOnlineGo').onclick=searchOnline;$('musicOnlineSearch').addEventListener('keydown',e=>{if(e.key==='Enter')searchOnline()});
- const proxySettings=$('musicProxySettings');if(proxySettings)proxySettings.onclick=openMusicProxySettings;updateMusicProxyStatus();
- const proxyTest=$('musicProxyTest');if(proxyTest)proxyTest.onclick=saveMusicProxySettings;
- const proxyClear=$('musicProxyClear');if(proxyClear)proxyClear.onclick=clearMusicProxySettings;
- document.querySelectorAll('[data-music-proxy-close]').forEach(el=>el.addEventListener('click',closeMusicProxySettings));
- document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('musicProxyModal')?.hidden)closeMusicProxySettings()});
  $('musicAddSelected').onclick=addSelected;$('musicSelectAll').onchange=e=>document.querySelectorAll('.music-result-check').forEach(x=>x.checked=e.target.checked);
  $('musicBackToLibrary').onclick=showLibraryView;
  

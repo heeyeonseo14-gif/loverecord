@@ -1,0 +1,22 @@
+LOVE RECORD LR16 · MUSIC BUILT-IN SERVICE v77
+Base archive: loverecord-main (18).zip
+
+Changes
+- Hard-coded the tested shared endpoint in music.js as MUSIC_PROXY_API.
+- Removed user-facing proxy URL input, manual connection, test/save, and clear-address controls.
+- Removed the setup modal and its event handlers/styles.
+- Replaced the old connection row with a quiet built-in-service note.
+- Added one automatic retry for transient network/502/503/504 errors.
+- Kept the existing online search sources, playlist, playback and local IndexedDB audio flow.
+- Updated Star Assistant knowledge to tell users that setup is built in and managed by the developer.
+- Bumped music.js asset version to 107, service worker cache to v185, and SW registration URL to v23.
+
+Developer maintenance
+- Shared proxy endpoint: https://love-record-music-proxy.vercel.app/api/music
+- To migrate the proxy, developers change MUSIC_PROXY_API in music.js and publish a new LOVE RECORD build.
+- End users do not enter or test any proxy address.
+
+Limitations
+- This removes per-user setup; it cannot guarantee third-party GD Studio uptime or unlimited aggregate request capacity.
+- Vercel proxy remains shared by all users and must be monitored and rate-limited appropriately as adoption grows.
+- Syntax/structure checks do not replace a live multi-user load test.
