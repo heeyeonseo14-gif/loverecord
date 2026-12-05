@@ -101,3 +101,25 @@ GitHub Actions 使用公开仓库的标准 `ubuntu-latest` runner；标准 runne
 - 单聊和群聊设置中新增「自主发消息」：只在 LOVE RECORD 页面处于前台可见、设备联网时运行，间隔可选 1–30 分钟，默认 2 分钟，每轮默认 2–3 条。切换到其他手机应用、锁屏、关闭 PWA 或浏览器冻结页面后，前台计时会暂停；此时仍由云端后台活动和 FCM 通知负责。
 - 聊天联系人、群聊和桌面聊天入口会显示未读数字；当前正在查看的那一段对话不会累计未读。页面前台收到 FCM 时会触发消息同步并显示应用内提示。
 - Android 系统可能节流浏览器后台计时与通知，不能把前台 1–30 分钟选项当成锁屏后台定时器。
+
+
+## LR STORE · Spark 公共应用商店（v1）
+
+本版本使用现有 Firebase 项目与匿名 Authentication，在 Firestore 公共集合 `lrStoreApps` 中保存轻量目录，并在每个应用的 `packages/v{version}` 子集合保存对应版本应用包；不使用 Cloud Storage、Cloud Functions，也不要求升级 Blaze。
+
+### 一次性启用
+
+1. Firebase Console → Authentication → Sign-in method → 启用 **Anonymous（匿名）** 登录。
+2. Firebase Console → Firestore Database → Rules，将仓库根目录最新 `firestore.rules` 全部发布。该规则保留 `/users/{uid}` 私有数据隔离，并允许所有已登录用户读取已发布的 LR STORE 应用；每个匿名 UID 只能创建、更新或删除自己发布的应用。
+3. 部署最新 LOVE RECORD 文件并重新打开 LR STORE。页面会自动建立匿名身份并读取公共目录。
+4. 在「我的应用」中点击某个作品的「发布」，确认公开说明后即可立即上架；其他用户可在「应用」页搜索、查看并获取。
+
+### Spark 方案限制
+
+- 每个应用包限制为 **650 KB（UTF-8 JSON 字节数）**，以给 Firestore 文档元数据留出空间；超出时必须压缩图片或删减资源。
+- 目录信息存于 `lrStoreApps/{ownerUid}_{localAppId}`；每个版本的应用包单独存于 `lrStoreApps/{appId}/packages/v{version}`，列表页只读取轻量目录，不会一次性下载所有应用代码。
+- 当前公共目录最多读取最近 50 个公开应用；客户端按名称、介绍和分类搜索。
+- 上传即公开，没有人工审核流程。发布者必须确认不包含密码、API Key、私人聊天、个人资料或未获授权的内容。
+- 应用代码仍通过 LOVE RECORD 的隔离 iframe 运行；安装后用户数据保存在各自设备的 IndexedDB，不会回传给作者。
+- 当前匿名身份保存在浏览器的 Firebase Auth 持久化空间。清除浏览器站点数据可能导致匿名 UID 丢失，原发布者可能无法再更新或删除此前作品。正式开放大量用户前，建议增加账户绑定/恢复机制。
+- Spark 免费额度仍适用；公共目录读取和应用包下载会消耗 Firestore 读取与存储配额。超出 Spark 配额时请求可能被拒绝，需在 Firebase Console 监控使用量。

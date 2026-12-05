@@ -36,18 +36,18 @@
       <div class="hero"><div class="hero-kicker">CREATE · COLLECT · SHARE</div><h1>让你的手机，<br>拥有更多可能。</h1><p>自己制作应用，也可以探索其他创作者的作品。</p><div class="hero-actions"><button class="primary-btn" data-go-create>开始创建应用　＋</button></div></div>
       <section class="section"><div class="section-head"><div><div class="section-title">探索分类</div><div class="section-sub">找到适合你的应用灵感</div></div></div><div class="category-row" id="homeCategories"><button class="category-chip active" data-category="全部">全部</button><button class="category-chip" data-category="效率">效率</button><button class="category-chip" data-category="生活">生活</button><button class="category-chip" data-category="记录">记录</button><button class="category-chip" data-category="娱乐">娱乐</button><button class="category-chip" data-category="游戏">游戏</button><button class="category-chip" data-category="工具">工具</button></div></section>
       <section class="section"><div class="section-head"><div><div class="section-title">从灵感开始</div><div class="section-sub">用模板快速制作自己的应用</div></div><button class="text-link" data-go-create>自己创作　›</button></div><div class="template-grid" id="templateGrid"></div></section>
-      <section class="section"><div class="section-head"><div><div class="section-title">公共应用广场</div><div class="section-sub">来自 LR 用户的公开作品</div></div><span class="section-sub">即将开放</span></div><div class="notice-card"><div class="notice-icon">✧</div><div><strong>公共商店服务尚未连接</strong><p>当前版本可以在本机制作、安装和管理应用。要让所有 LR 用户共同浏览和下载作品，还需要接入共享应用目录、账号与发布审核服务。连接前不会显示虚构的用户作品或下载量。</p></div></div></section>
+      <section class="section"><div class="section-head"><div><div class="section-title">公共应用广场</div><div class="section-sub">来自 LOVE RECORD 创作者的公开作品</div></div><button class="text-link" data-top-tab="discover">探索全部　›</button></div><div id="homePublicApps" class="app-list"><div class="empty-state">正在连接公共应用广场…</div></div></section>
       <section class="section"><div class="section-head"><div><div class="section-title">我的创作</div><div class="section-sub">本机保存的应用作品</div></div><button class="text-link" data-go-my>查看全部　›</button></div><div id="homeMyApps" class="app-list"></div></section>
     </section>
 
     <section class="view" id="discoverView">
-      <section class="section"><div class="section-head"><div><div class="section-title" id="discoverTitle">应用灵感</div><div class="section-sub">本机模板和你创建的应用</div></div></div><div class="category-row" id="discoverCategories"><button class="category-chip active" data-category="全部">全部</button><button class="category-chip" data-category="效率">效率</button><button class="category-chip" data-category="生活">生活</button><button class="category-chip" data-category="记录">记录</button><button class="category-chip" data-category="娱乐">娱乐</button><button class="category-chip" data-category="游戏">游戏</button><button class="category-chip" data-category="工具">工具</button></div><div id="discoverResults" class="app-list" style="margin-top:14px"></div></section>
-      <div class="notice-card"><div class="notice-icon">☁</div><div><strong>公共目录暂不可用</strong><p>搜索结果目前仅来自本机作品与内置创作模板，不代表其他用户的公开应用。</p></div></div>
+      <section class="section"><div class="section-head"><div><div class="section-title" id="discoverTitle">应用灵感</div><div class="section-sub">公开作品、本机应用与创作模板</div></div></div><div class="category-row" id="discoverCategories"><button class="category-chip active" data-category="全部">全部</button><button class="category-chip" data-category="效率">效率</button><button class="category-chip" data-category="生活">生活</button><button class="category-chip" data-category="记录">记录</button><button class="category-chip" data-category="娱乐">娱乐</button><button class="category-chip" data-category="游戏">游戏</button><button class="category-chip" data-category="工具">工具</button></div><div id="discoverResults" class="app-list" style="margin-top:14px"></div></section>
+      
     </section>
 
     <section class="view" id="gamesView">
-      <section class="section"><div class="section-head"><div><div class="section-title">游戏灵感</div><div class="section-sub">从简单互动开始制作小游戏</div></div></div><div class="template-grid" id="gameTemplates"></div></section>
-      <div class="notice-card"><div class="notice-icon">♧</div><div><strong>玩家作品广场尚未连接</strong><p>这里暂时展示可用于创作的本机模板。公共游戏投稿和下载将在共享服务接入后开放。</p></div></div>
+      <section class="section"><div class="section-head"><div><div class="section-title">玩家作品广场</div><div class="section-sub">来自创作者公开分享的小游戏</div></div></div><div id="publicGameApps" class="app-list"></div></section>
+      <section class="section"><div class="section-head"><div><div class="section-title">游戏创作模板</div><div class="section-sub">从简单互动开始制作小游戏</div></div></div><div class="template-grid" id="gameTemplates"></div></section>
     </section>
 
     <section class="view" id="myView">
@@ -68,7 +68,7 @@
           <div id="visualEditor" style="margin-top:14px"><div class="section-sub">添加页面组件，并编辑每个组件的内容。</div><div class="component-tools" id="componentTools" style="margin-top:10px"><button type="button" class="component-add" data-add-component="title">＋ 标题</button><button type="button" class="component-add" data-add-component="text">＋ 文字</button><button type="button" class="component-add" data-add-component="input">＋ 单行输入</button><button type="button" class="component-add" data-add-component="textarea">＋ 多行输入</button><button type="button" class="component-add" data-add-component="button">＋ 按钮</button><button type="button" class="component-add" data-add-component="image">＋ 图片</button></div><div id="componentList" class="component-list"></div><div class="preview-box" style="margin-top:14px"><div class="preview-label">LIVE PREVIEW</div><div class="preview-frame" id="visualPreview"></div></div></div>
           <div id="codeEditor" class="hidden" style="margin-top:14px"><div class="code-help">代码模式适合熟悉 HTML / CSS / JavaScript 的用户。应用会在隔离沙盒中运行，不能访问 LOVE RECORD 的聊天、联系人或其他应用数据。需要保存自己的数据时，可以使用 <b>LRApp.getData()</b> 和 <b>LRApp.setData(data)</b>。</div><div class="code-grid" style="margin-top:12px"><div class="code-field"><label for="codeHTML">HTML</label><textarea id="codeHTML" spellcheck="false" placeholder="输入应用页面结构"></textarea></div><div class="code-field"><label for="codeCSS">CSS</label><textarea id="codeCSS" spellcheck="false" placeholder="输入应用样式"></textarea></div><div class="code-field"><label for="codeJS">JAVASCRIPT</label><textarea id="codeJS" spellcheck="false" placeholder="输入应用交互逻辑"></textarea></div><div class="code-field"><label>预览说明</label><div class="code-help">代码会在沙盒内运行。暂不开放网络请求、跨域访问、顶部窗口控制和外部脚本加载。保存后仍可回到这里编辑。</div></div></div></div>
         </section>
-        <section class="form-card"><h3>保存方式</h3><label style="display:flex;align-items:center;gap:9px;font-size:11px;color:#786f80"><input type="checkbox" id="autoInstall" checked style="width:16px;height:16px;accent-color:#a48bb8">保存后添加到手机主页</label><div class="section-sub" style="margin-top:8px">应用会先保存在本机「我的应用」中。公共发布功能尚未连接共享服务。</div></section>
+        <section class="form-card"><h3>保存方式</h3><label style="display:flex;align-items:center;gap:9px;font-size:11px;color:#786f80"><input type="checkbox" id="autoInstall" checked style="width:16px;height:16px;accent-color:#a48bb8">保存后添加到手机主页</label><div class="section-sub" style="margin-top:8px">作品先保存在本机。你可以在「我的应用」或应用详情中发布到公共商店；发布后所有用户都能立即下载。单个应用包上限 650 KB。</div></section>
         <div class="builder-actions"><button type="button" class="soft-btn" id="saveDraftBtn">保存作品</button><button type="submit" class="primary-btn" id="saveInstallBtn">保存并添加到主页</button></div>
       </form>
     </section>
@@ -78,6 +78,6 @@
 </div>
 <nav class="bottom-nav"><div class="bottom-nav-inner"><button class="active" data-nav="home"><b>⌂</b>首页</button><button data-nav="discover"><b>◌</b>应用</button><button data-nav="create"><b>＋</b>创建</button><button data-nav="my"><b>▦</b>我的</button></div></nav>
 <div class="toast" id="storeToast" role="status" aria-live="polite"></div>
-<script src="./lr-store.js?v=1"></script>
+<script src="./firebase-config.js?v=8"></script><script src="./lr-store.js?v=2"></script>
 <script src="./lr-global-accent-v1.js?v=1"></script><script src="./global-font.js?v=101" data-font-only="true"></script></body>
 </html>

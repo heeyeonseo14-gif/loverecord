@@ -2,14 +2,14 @@
   "schemaVersion": "4",
   "product": "LOVE RECORD",
   "assistant": "星星",
-  "sourceBuild": "20261205-v77",
-  "sourceArchive": "loverecord-main (18).zip",
-  "lastVerifiedAgainst": "loverecord-main (27).zip · Moments automation/comments/chat trigger update v84",
+  "sourceBuild": "20261205-v78",
+  "sourceArchive": "loverecord-main (28).zip",
+  "lastVerifiedAgainst": "loverecord-main (28).zip · LR STORE Spark public catalog and instant publishing upgrade",
   "notice": "本知识库仅说明当前上传源码中可验证的功能和限制。入口位置、在线服务可用性与版本差异以用户当前页面为准；没有源码证据时，星星必须说明未知，不得补造已移除的功能。",
   "versions": [
     {
       "id": "20261116-v68",
-      "label": "20261205-v77（内置共享音乐服务；基于最新 v18 源码）",
+      "label": "20261205-v78（LR STORE Spark 公共应用商店）",
       "status": "active",
       "modules": [
         {
@@ -49,16 +49,22 @@
             "拾忆、日记等工具可从聊天的更多功能入口进入；不应把所有工具都描述成主页桌面图标。",
             "LOVE RECORD 还包含联系人、自设、世界书、单聊与群聊、模拟通话、后台活动、表情包中心、备份与诊断等跨模块能力。",
             "部分应用调用主页当前活动 API；天气和城市查询使用 Open-Meteo 等外部天气/地名服务；部分计算在本机完成。具体调用方式以对应模块说明为准。",
-            "应用入口存在不等于其公共服务已开放；例如 LR STORE 的公共应用目录/作品广场在当前页面明确显示尚未连接。"
+            "LR STORE 支持本机制作、安装和管理应用；公共应用目录通过 Firebase Authentication 匿名身份与 Firestore 集合 lrStoreApps 共享。",
+            "LR STORE 当前采用 Spark Firestore 小型包方案：应用包上限 650 KB，目录最多读取最近 50 个公开应用；上传后立即公开，没有人工审核。",
+            "其他用户可浏览、搜索、下载并安装已发布应用；应用在各自设备的 IndexedDB 中运行，应用数据彼此独立。作者可更新已发布版本或下架；下架不会删除其他用户已安装的本地副本。"
           ],
           "steps": [
             "从首页应用入口进入对应应用；拾忆、日记等工具可从聊天更多功能进入。",
             "打开设置首页可进入星星助手；它位于 PERSONALIZATION 与 AI & API 之间。",
-            "描述问题时说明应用名称、页面位置、操作动作、预期结果和实际结果；必要时上传脱敏截图。"
+            "描述问题时说明应用名称、页面位置、操作动作、预期结果和实际结果；必要时上传脱敏截图。",
+            "进入 LR STORE → 我的应用 → 选择作品发布；发布后可在公共应用广场查看。其他用户可在应用页获取并安装。"
           ],
           "cautions": [
             "知识库以这次上传的源码为依据；如果用户的部署版本与源码快照不同，必须提示版本差异。",
-            "不要将本机功能、第三方在线服务和尚未连接的公共服务混为一谈。"
+            "不要将本机功能、第三方在线服务和尚未连接的公共服务混为一谈。",
+            "首次使用公共商店前，Firebase Authentication 必须启用 Anonymous，且最新 firestore.rules 必须已发布。",
+            "Spark 方案单个应用包上限 650 KB；上传即公开。不要发布密码、API Key、私人资料或未获授权的内容。",
+            "当前采用匿名 UID；清除浏览器站点数据可能丢失发布者身份，导致无法更新或下架原作品。"
           ],
           "manual_steps": [
             "主页入口：聊天、空间、社区、音乐、ALBUM ROOM、农场、美化、查岗、寻梦、天气、星盘、LR STORE。",
