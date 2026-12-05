@@ -652,7 +652,15 @@
             "网易云音乐",
             "音量",
             "随机播放",
-            "循环播放"
+            "循环播放",
+            "音乐服务连接",
+            "Vercel",
+            "音乐代理",
+            "在线音乐代理",
+            "url_id",
+            "HTTP 401",
+            "Invalid request",
+            "GD Studio签名"
           ],
           "facts": [
             "音乐应用支持搜索、收藏、播放和保存音乐。",
@@ -662,54 +670,53 @@
             "音乐播放器提供随机播放、上一首、播放/暂停、下一首、循环播放、音量和进度控制。",
             "一起听入口可邀请联系人进入听歌房间，但页面提示当前状态保存在本设备，跨设备实时同步仍需在线同步服务。",
             "本次版本的在线音乐搜索来源菜单为聚合搜索、网易云音乐、JOOX 和哔哩哔哩；来源可用性由第三方服务决定，服务方可能动态调整。",
-            "在线搜索与播放地址请求现在带有超时和一次重试；遇到网络/CORS失败、超时或服务限流时，会显示可理解的错误提示。",
-            "在线播放地址会依次尝试 320、192、128 音质；这只能尝试服务端提供的不同地址，不能保证第三方音源一定可播放。",
             "音乐页会从与主页相同的外观 IndexedDB 读取 homepage-background，因此主页背景照片变化后，重新进入音乐页会同步更新。",
             "进入音乐页面时，全局底部 Dock 会隐藏；离开音乐页面后会恢复。",
-            "本地上传歌曲保存在本机音乐 IndexedDB，播放不依赖在线音乐 API。"
+            "本地上传歌曲保存在本机音乐 IndexedDB，播放不依赖在线音乐 API。",
+            "当前版本的在线音乐搜索与播放地址需要先部署独立的 Vercel Node.js 音乐代理，再在音乐页点击「音乐服务连接」保存代理地址；未连接代理时在线搜索不会直连 GD Studio。",
+            "音乐服务连接地址保存在当前浏览器 localStorage；更换浏览器或设备时，需要在该设备上重新设置一次。",
+            "服务器代理负责向 GD Studio 获取服务器时间、生成 MD5 时间签名并发送上游请求头；浏览器只访问用户自己的代理地址。",
+            "GD Studio 搜索结果中的普通 id 用于识别歌曲，url_id 用于获取播放地址；当前播放器会优先使用 url_id，并在播放队列和当前播放状态中保留该字段。",
+            "播放地址获取按 999、740、320、192、128 音质顺序尝试；实际可用音质、音源地址和播放权限由第三方服务决定。"
           ],
           "steps": [
             "打开音乐应用，可搜索在线歌曲或从本地音乐库选择歌曲。",
-            "在线搜索可选择聚合搜索、网易云音乐、JOOX 或哔哩哔哩；如果某个来源暂时无结果，可切换来源或稍后重试。",
             "从本地音乐库播放上传的音频，不需要连接在线音乐 API。",
             "需要歌词时，可导入对应歌曲的 .LRC 文件。",
             "可使用随机播放、上一首、播放/暂停、下一首、循环播放、音量和进度控制。",
             "音乐页背景会跟随主页上传的背景照片；更换主页背景后重新进入音乐页即可同步。",
             "音乐页隐藏全局底部 Dock，返回其他页面后 Dock 会恢复。",
-            "一起听可选择联系人并邀请参与；当前版本状态保存在本设备，跨设备实时同步仍需在线同步服务。"
+            "一起听可选择联系人并邀请参与；当前版本状态保存在本设备，跨设备实时同步仍需在线同步服务。",
+            "首次使用在线音乐前，将项目中的 music-proxy 目录部署为 Vercel 项目；如果 Git 仓库根目录包含 loverecord-main 文件夹，Vercel Root Directory 选择 loverecord-main/music-proxy；如果仓库根目录就是应用文件目录，则选择 music-proxy。",
+            "部署完成后打开 MUSIC 页面，点击「音乐服务连接」，粘贴 Vercel 项目域名并点击「测试并保存」。",
+            "代理连接成功后，可选择聚合搜索、网易云音乐、JOOX 或哔哩哔哩搜索；聚合搜索按顺序请求三个来源。",
+            "如果歌曲能搜到但无法播放，先确认代理健康检查成功，再检查该歌曲的播放地址是否仍由第三方提供；当前播放器取播放地址时优先使用搜索结果 url_id。"
           ],
           "cautions": [
             "第三方搜索结果、播放地址、版权、地区限制和服务可用性不由 LOVE RECORD 保证。",
-            "GD Studio 官方 API 页面在 2026-09-16 列出的当时可用来源为 netease、joox、bilibili；来源列表可能动态变化，不能据此保证之后一直可用。",
-            "出现 Failed to fetch 通常意味着在线 API 请求无法完成，可能与服务端临时不可用或浏览器/网络跨域限制有关；不能仅凭该提示断定本地音乐库损坏。",
-            "在线音频由第三方提供，不由 LOVE RECORD 托管；本地上传音乐则保存在当前设备。"
+            "在线音频由第三方提供，不由 LOVE RECORD 托管；本地上传音乐则保存在当前设备。",
+            "GitHub Pages 等纯静态托管无法替浏览器设置上游 Origin、Referer 等请求头；在线音乐代理必须部署在服务器端。",
+            "Vercel 代理仅转发 GD Studio 的受限 search/url 请求，不会读取 LR 聊天、联系人、备份或 AI API Key；上游服务规则或可用性变化时，仍可能暂时无法搜索或播放。",
+            "音乐服务连接失败时，先打开代理健康检查 URL 并查看 Vercel Function Logs；不要把 HTTP 401 自动解释为关键词没有搜索结果。"
           ],
           "manual_steps": [
-            "打开音乐应用，在在线搜索框输入歌曲名或歌手，选择聚合搜索或具体来源。",
             "点击搜索结果的播放按钮试听；若在线播放失败，尝试切换到网易云、JOOX 或哔哩哔哩来源，或稍后重试。",
-            "如果出现网络连接失败或 Failed to fetch，检查网络后重试；也可能是第三方 API 服务或跨域访问暂时不可用。",
             "要排除在线服务问题，可通过「添加音乐」上传本地音频进行播放测试。",
             "播放页可使用播放控制、音量、进度、歌曲封面和 LRC 歌词功能。",
             "主页背景图更换后，重新进入音乐页即可同步同一张背景图。",
             "当前音乐页不显示全局底部 Dock；离开音乐页后 Dock 自动恢复。",
-            "一起听时选择联系人并邀请；当前状态保存在本设备，跨设备实时同步仍需在线同步服务。"
+            "一起听时选择联系人并邀请；当前状态保存在本设备，跨设备实时同步仍需在线同步服务。",
+            "首次连接在线音乐：部署 Vercel 音乐代理后，打开 MUSIC 页面并点击「音乐服务连接」，输入 Vercel 域名，执行「测试并保存」。",
+            "检查代理是否在线：访问 https://你的项目.vercel.app/api/music?action=health，页面应返回 ok:true。",
+            "搜索失败时查看页面展示的代理错误和 Vercel Function Logs；如果返回 HTTP 401/Invalid request，需核对 GD Studio 上游版本、签名、请求头和 url_id，不要误判为没有搜索结果。",
+            "播放某首在线歌曲失败时，重新搜索该曲目；当前实现会优先以搜索结果 url_id 获取播放地址，并尝试多个音质。"
           ],
           "source_files": [
             "index.html",
-            "music.js"
+            "music.js",
+            "music-proxy/api/music.js"
           ],
           "faq": [
-            {
-              "q": "在线歌曲出现 Failed to fetch，为什么播放不了？",
-              "a": "在线播放需要向第三方 GD Studio API 请求播放地址。当前版本会超时重试一次，并显示更明确的网络错误。如果仍失败，可能是第三方服务临时不可用或当前网络限制跨域请求；可切换网易云、JOOX、哔哩哔哩来源，稍后重试，或上传本地音频验证播放器本身。",
-              "keywords": [
-                "Failed to fetch",
-                "播放失败",
-                "在线歌曲",
-                "网络错误",
-                "跨域"
-              ]
-            },
             {
               "q": "为什么音乐搜索来源变少了？",
               "a": "当前菜单提供网易云、JOOX、哔哩哔哩和聚合搜索。第三方服务来源可用性会变化，旧版中的部分来源经常可能不可用，因此本次改为使用 GD Studio 官方页面在 2026-09-16 标记为当时可用的来源；服务方之后仍可能调整。",
@@ -757,6 +764,56 @@
                 "一起听",
                 "同步",
                 "跨设备"
+              ]
+            },
+            {
+              "q": "怎么连接 LOVE RECORD 的在线音乐服务？",
+              "a": "在线音乐需先部署项目中的 music-proxy 目录为 Vercel Node.js Function。部署时将 Root Directory 指向 music-proxy（若仓库根目录含 loverecord-main，则使用 loverecord-main/music-proxy）。部署成功后打开 MUSIC，点击「音乐服务连接」，粘贴 Vercel 项目域名并测试保存。地址只保存在当前浏览器，更换设备需要再设置一次。",
+              "keywords": [
+                "音乐服务连接",
+                "Vercel",
+                "音乐代理",
+                "在线搜索连接"
+              ]
+            },
+            {
+              "q": "为什么音乐搜索显示 HTTP 401 或 Invalid request？",
+              "a": "HTTP 401 表示 GD Studio 上游拒绝了请求，不等同于歌曲不存在。请先确认 MUSIC 页面已经连接 Vercel 代理，并访问代理健康检查地址确认 ok:true；随后查看 Vercel Function Logs 中的上游错误，核对 GD Studio 当前 API 版本、服务器时间签名、请求头和参数。",
+              "keywords": [
+                "HTTP 401",
+                "Invalid request",
+                "GD Studio",
+                "在线音乐报错"
+              ]
+            },
+            {
+              "q": "歌曲能搜出来，为什么还是播放不了？",
+              "a": "GD Studio 搜索结果包含普通 id 和 url_id；当前播放地址查询优先使用 url_id。请重新搜索并从最新结果加入歌单。如果仍失败，可能是该来源没有可用音质、播放链接已失效或第三方限制；可以换另一个来源或上传本地歌曲。",
+              "keywords": [
+                "url_id",
+                "歌曲搜到不能播",
+                "播放地址",
+                "在线播放失败"
+              ]
+            },
+            {
+              "q": "音乐代理地址需要每台设备设置吗？",
+              "a": "代理服务部署一次即可共用同一个服务地址，但音乐页面把该地址保存在当前浏览器 localStorage，因此换浏览器或设备需要在新设备上输入一次并测试保存。",
+              "keywords": [
+                "音乐代理地址",
+                "换手机",
+                "换浏览器",
+                "localStorage"
+              ]
+            },
+            {
+              "q": "连接音乐代理后，本地歌单会上传到服务器吗？",
+              "a": "不会。代理只接收音乐来源、搜索关键词或歌曲编号，并向 GD Studio 查询搜索结果或播放地址；本地上传的音频和本地歌单仍保存在当前设备的音乐 IndexedDB。",
+              "keywords": [
+                "音乐代理隐私",
+                "本地歌单",
+                "音乐上传",
+                "数据隐私"
               ]
             }
           ]
@@ -2690,19 +2747,5 @@
     "starAssistantSelf": "支持搜索分类问题库、文字提问、截图诊断和可选本地对话历史；复用全局活动 API。"
   },
   "runtimeVersionNote": "本次 LR16 音乐修复包的运行时默认版本标识为 20261205-v70；知识库已同步本次音乐模块变更。",
-  "assistantScope": "覆盖当前上传源码中可核验的主页应用、设置分类、聊天工具、数据操作、在线服务边界与常见故障；对源码无依据的问题必须说明无法确认。",
-  "musicApiRepairV73": {
-    "verifiedAgainst": "GD Studio API documentation and current third-party client implementation reviewed 2026-12-05",
-    "facts": [
-      "GD Studio newer API requests require an s signature calculated from the provider time prefix, host name, API version, and encoded keyword or track identifier.",
-      "The current integration uses https://music.gdstudio.xyz/api.php as the primary endpoint and https://music.gdstudio.org/api.php as the official fallback; each host gets its own time and signature.",
-      "Search results may expose url_id separately from id; preserve url_id and use it for playback URL resolution when provided.",
-      "The currently published documentation lists netease, joox, and bilibili as available sources and states a rate limit of no more than 50 requests per 5 minutes.",
-      "If both official hosts fail, the issue may be provider/network availability or browser cross-origin policy; the app must report the actual failure rather than claim zero search results."
-    ],
-    "cautions": [
-      "Do not use random public CORS proxies as a permanent music API dependency.",
-      "Do not claim online playback is verified until tested on the deployed phone/browser."
-    ]
-  }
+  "assistantScope": "覆盖当前上传源码中可核验的主页应用、设置分类、聊天工具、数据操作、在线服务边界与常见故障；对源码无依据的问题必须说明无法确认。"
 }
