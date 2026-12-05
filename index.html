@@ -1349,6 +1349,14 @@ body.music-open #music.active::before{content:"";position:fixed;inset:0;z-index:
 body.music-open #systemAppbar{background:rgba(247,244,249,.58)!important;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
 body.music-open.dark-mode #music.active::before{background-image:linear-gradient(rgba(25,25,25,.34),rgba(25,25,25,.34)),var(--lr-music-home-bg,none)}
 </style>
+<style id="lr-chat-sticker-render-v80">
+#chatMessages .lr-chat-sticker-row .lr-chat-sticker-bubble{min-width:0;max-width:min(58vw,230px);padding:8px!important;display:flex;flex-direction:column;align-items:center;gap:4px;overflow:visible}
+#chatMessages .lr-chat-sticker-row .lr-chat-sticker-bubble.is-sticker-image{background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important}
+#chatMessages .lr-chat-sticker-row .lr-sticker-image{display:block;width:auto;height:auto;max-width:min(58vw,220px);max-height:220px;object-fit:contain;border-radius:8px}
+#chatMessages .lr-chat-sticker-row .lrsc-sticker-compact .lr-sticker-image{max-width:min(42vw,150px);max-height:150px}
+#chatMessages .lr-chat-sticker-row .lr-chat-sticker-label{display:none}
+#chatMessages .lr-chat-sticker-row .lr-chat-sticker-loading,#chatMessages .lr-chat-sticker-row .lr-chat-sticker-error{font-size:12px;opacity:.7;padding:10px}
+</style>
 </head>
 <body class="launcher-open">
 <div id="loveIntro" class="love-intro" aria-label="LOVE RECORD" aria-hidden="true">
@@ -2313,6 +2321,12 @@ function splitChatNarrationSegments(value){
 }
 function renderChatMessageRows(m,p,meta,messageIndex){
  if(m.kind==='call-summary'){const c=m.callSummary||{};const type=c.mode==='video'?'视频通话':'语音通话',duration=(function(ms){const sec=Math.max(0,Math.floor((Number(ms)||0)/1000));return [Math.floor(sec/3600),Math.floor(sec%3600/60),sec%60].map(n=>String(n).padStart(2,'0')).join(':')})(c.durationMs);const title=c.status==='missed'?'未接来电':c.status==='declined'?'已拒绝':'已结束通话';return `<div class="lr-call-summary-row" data-lr-message-index="${Number.isInteger(messageIndex)?messageIndex:-1}"><article class="lr-call-summary-card"><span class="lr-call-summary-icon">${c.mode==='video'?'▣':'☎'}</span><span class="lr-call-summary-copy"><strong>${esc(title)}</strong><small>${esc(type)} · ${esc(duration)}</small></span></article></div>`;}
+ const stickerPlaceholder=String(m.text||'').trim().match(/^\[\s*表情包\s*[：:]\s*([^\]]+)\]$/);
+ if(m.kind==='sticker'||stickerPlaceholder){
+  const role=m.role==='user'?'user':'ai';
+  const label=stickerPlaceholder?stickerPlaceholder[1].trim():'表情包';
+  return `<div class="chat-message-row ${role} lr-chat-sticker-row" data-lr-message-index="${Number.isInteger(messageIndex)?messageIndex:-1}" data-lr-chat-sticker-index="${Number.isInteger(messageIndex)?messageIndex:-1}"><span class="chat-message-avatar">${role==='user'?'我':chatAvatarMarkup(p,true)}</span><div class="chat-bubble ${role} lr-chat-sticker-bubble"><span class="lr-chat-sticker-loading">正在读取表情包…</span><small class="lr-chat-sticker-label">${esc(label)}</small></div></div>`;
+ }
  const role=m.role==='user'?'user':'ai';const avatar=role==='user'?'我':chatAvatarMarkup(p,true);
  const avatarHtml=`<span class="chat-message-avatar">${avatar}</span>`;
  const narrationEnabled=meta?.narrationEnabled!==false;
@@ -2324,6 +2338,89 @@ function renderChatMessageRows(m,p,meta,messageIndex){
   }
   return `<div class="chat-message-row ${role}" data-lr-message-index="${Number.isInteger(messageIndex)?messageIndex:-1}">${avatarHtml}<div class="chat-bubble ${role}">${renderChatMessageContent(segment.text,role==='user'?'user':'assistant')}</div></div>`;
  }).join('');
+}
+async function hydrateSingleChatStickers(messages,contactId){
+ const root=$('chatMessages');
+ if(!root||!Array.isArray(messages))return;
+ const nodes=[...root.querySelectorAll('[data-lr-chat-sticker-index]')];
+ if(!nodes.length)return;
+ let library=[];
+ try{if(typeof window.LRStickerCenter?.getAiItems==='function')library=await window.LRStickerCenter.getAiItems()}catch(error){console.warn('[LOVE RECORD] chat sticker library read failed',error)}
+ const bridge=window.LRChatInteractionV11;
+ let changed=false;
+ for(const node of nodes){
+  if(!node.isConnected||String(activeChatContactId)!==String(contactId))continue;
+  const index=Number(node.dataset.lrChatStickerIndex),message=messages[index];
+  if(!message)continue;
+  const placeholder=String(message.text||'').trim().match(/^\[\s*表情包\s*[：:]\s*([^\]]+)\]$/);
+  const labels=placeholder?placeholder[1].split(/[、,，/／|｜]+/).map(x=>x.trim()).filter(Boolean):[];
+  let item=library.find(x=>message.stickerId!=null&&String(x.id)===String(message.stickerId));
+  if(!item&&message.stickerPackageId)item=library.find(x=>String(x.packageId)===String(message.stickerPackageId)&&message.stickerId!=null&&String(x.id)===String(message.stickerId));
+  if(!item&&labels.length){
+   const tagList=x=>[...(Array.isArray(x.categories)?x.categories:[]),x.category||''].map(v=>String(v||'').trim()).filter(Boolean);
+   item=library.find(x=>labels.every(label=>tagList(x).includes(label)))||library.find(x=>labels.some(label=>tagList(x).includes(label)));
+   // Older placeholder-only chat records had no stickerId. Recover one real library item
+   // rather than leaving the fake text marker on screen.
+   if(!item)item=library.find(x=>x.attachmentId!=null||x.builtIn||/^https:\/\/\//i.test(String(x.remoteUrl||'')));
+  }
+  if(!message.kind||message.kind!=='sticker'){
+   message.kind='sticker';changed=true;
+  }
+  if(item){
+   if(message.stickerId==null){message.stickerId=String(item.id);changed=true}
+   if(message.attachmentId==null&&item.attachmentId!=null){message.attachmentId=item.attachmentId;changed=true}
+   if(!message.remoteUrl&&item.remoteUrl){message.remoteUrl=item.remoteUrl;changed=true}
+   if(!message.stickerPackageId&&item.packageId){message.stickerPackageId=item.packageId;changed=true}
+   if(!message.stickerCategories&&item.categories){message.stickerCategories=item.categories.slice();changed=true}
+   if(message.attachmentId==null&&!message.remoteUrl&&item.builtIn&&typeof window.LRStickerCenter?.prepareAiSticker==='function'){
+    try{
+     const prepared=await window.LRStickerCenter.prepareAiSticker(item.id);
+     if(prepared){message.attachmentId=prepared.attachmentId??null;message.remoteUrl=prepared.remoteUrl||'';message.stickerDisplayMode=prepared.stickerDisplayMode||'bubble';message.stickerId=String(prepared.id);changed=true}
+    }catch(error){console.warn('[LOVE RECORD] built-in sticker materialization failed',error)}
+   }
+  }
+  let source='';
+  if(/^https:\/\/\//i.test(String(message.remoteUrl||'')))source=String(message.remoteUrl);
+  else if(message.attachmentId!=null&&bridge?.loadAttachmentDataUrl){
+   try{source=await bridge.loadAttachmentDataUrl(message.attachmentId)}catch(error){console.warn('[LOVE RECORD] sticker attachment read failed',error)}
+  }
+  if(!source&&message.stickerId&&item){
+   try{
+    const prepared=await window.LRStickerCenter?.prepareAiSticker?.(message.stickerId);
+    if(prepared){
+     if(prepared.attachmentId!=null)message.attachmentId=prepared.attachmentId;
+     if(prepared.remoteUrl)message.remoteUrl=prepared.remoteUrl;
+     source=prepared.remoteUrl|| (prepared.attachmentId!=null&&bridge?.loadAttachmentDataUrl?await bridge.loadAttachmentDataUrl(prepared.attachmentId):'');
+     changed=true;
+    }
+   }catch(error){console.warn('[LOVE RECORD] sticker restore failed',error)}
+  }
+  const bubble=node.querySelector('.lr-chat-sticker-bubble');
+  if(!bubble)continue;
+  if(!source){
+   bubble.innerHTML='<span class="lr-chat-sticker-error">表情包暂时无法读取</span>';
+   continue;
+  }
+  const image=document.createElement('img');
+  image.className='lr-sticker-image';
+  image.alt='表情包';
+  image.loading='lazy';
+  image.onload=()=>{
+   if(!bubble.isConnected)return;
+   const compact=message.stickerDisplayMode?message.stickerDisplayMode==='compact':(image.naturalWidth>0&&image.naturalHeight>0&&Math.max(image.naturalWidth,image.naturalHeight)<=640&&image.naturalWidth*image.naturalHeight<=409600);
+   bubble.classList.toggle('lrsc-sticker-compact',compact);
+   bubble.classList.toggle('lrsc-sticker-bubble',!compact);
+   bubble.classList.add('is-sticker-image');
+   const labelNode=bubble.querySelector('.lr-chat-sticker-label');if(labelNode)labelNode.hidden=true;
+  };
+  image.onerror=()=>{if(bubble.isConnected)bubble.innerHTML='<span class="lr-chat-sticker-error">表情包图片链接暂不可用</span>'};
+  image.src=source;
+  bubble.prepend(image);
+  const labelNode=bubble.querySelector('.lr-chat-sticker-label');if(labelNode)labelNode.hidden=true;
+ }
+ if(changed){
+  try{const all=readChatThreads();all[contactId]=messages;writeChatThreads(all)}catch(error){console.warn('[LOVE RECORD] sticker-message migration save failed',error)}
+ }
 }
 function renderChat(){
  const ids=readChatContacts().filter((id,i,a)=>a.indexOf(id)===i&&contactById(id));
@@ -2368,6 +2465,7 @@ function renderChat(){
  const threads=readChatThreads(),items=threads[activeChatContactId]||[];
  let previousAt=null;
  $('chatMessages').innerHTML=items.length?items.map((m,messageIndex)=>{const at=Number(m.at)||null;let divider='';if(at&&previousAt&&at-previousAt>=10*60*1000){const d=new Date(at);divider='<div class="lr-chat-time-divider"><span>'+d.toLocaleDateString('zh-CN',{month:'2-digit',day:'2-digit'})+' '+d.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false})+'</span></div>';}if(at)previousAt=at;return divider+renderChatMessageRows(m,p,meta,messageIndex);}).join(''):'<div class="chat-empty-inline">还没有消息，发送第一句话吧 ♡</div>';
+ hydrateSingleChatStickers(items,activeChatContactId).catch(error=>console.warn('[LOVE RECORD] sticker hydration failed',error));
  $('chatMessages').scrollTop=$('chatMessages').scrollHeight;
  $('chatHint').textContent=state.apiBase&&state.apiKey&&state.apiModel?'已连接 AI · 对话记录仅保存在本设备':'请先在设置中连接 API，连接后即可和联系人聊天。';
 }
@@ -2490,7 +2588,8 @@ async function sendChatMessage(){
     }
     // If the user explicitly asks to test/send a sticker but the model invents a description or an unavailable category,
     // always send one real saved image rather than leaving a fake textual description. Prefer the detected category when present.
-    if(!stickerMatches.length&&userAskedSticker){
+    const modelStickerPlaceholder=/\[\s*表情包\s*[：:]/i.test(reply);
+    if(!stickerMatches.length&&(userAskedSticker||modelStickerPlaceholder)){
       const available=savedStickers.filter(x=>x&&x.id&&(x.attachmentId!=null||x.builtIn||/^https:\/\//i.test(String(x.remoteUrl||''))));
       const preferred=available.find(x=>stickerTags(x).includes(category));
       const chosen=preferred||available[0];
