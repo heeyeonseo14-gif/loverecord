@@ -265,23 +265,55 @@ h3{font-size:calc(15px * var(--ui-scale,1))}
 .history-item{border:1px solid var(--line);border-radius:20px;padding:15px;background:#fff}.history-item+.history-item{margin-top:10px}.history-meta{font-size:11px;color:var(--muted);line-height:1.6}.history-title{font-size:15px;margin-top:5px}.history-preview{font-size:12px;line-height:1.7;margin-top:7px;color:var(--muted);white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.history-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px}.dark-mode .history-item{background:#211c24;color:#f4eef6;border-color:#3a323e}.choice[disabled]{opacity:.55;pointer-events:none}
 .our-history{margin-top:14px}.our-history-item{border:1px solid var(--line);border-radius:18px;background:#fff;overflow:hidden;margin-top:9px}.our-history-item summary{list-style:none;cursor:pointer;padding:14px 15px;font-size:13px;line-height:1.55}.our-history-item summary::-webkit-details-marker{display:none}.our-history-item summary:after{content:'＋';float:right;color:var(--muted);font-size:15px}.our-history-item[open] summary:after{content:'−'}.our-history-content{border-top:1px solid var(--line);padding:14px 15px}.history-bubble{font-size:13px;line-height:1.75;margin-top:9px;white-space:pre-wrap}.history-label{font-size:10px;letter-spacing:2px;color:var(--muted)}.history-rollback{margin-top:12px}.dark-mode .our-history-item{background:#211c24;color:#f4eef6;border-color:#3a323e}.dark-mode .our-history-item summary{color:#f4eef6}
 
-/* LOVE RECORD — entrance animation */
-.love-intro{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;overflow:hidden;background:radial-gradient(circle at 50% 42%,#efe2f5 0%,#dfc9e9 38%,#b99acb 100%);color:#3d2d43;animation:introOut .7s cubic-bezier(.4,0,.2,1) 2.1s forwards;pointer-events:auto}
-.love-intro::before,.love-intro::after{content:"";position:absolute;border-radius:50%;filter:blur(3px);opacity:.34;pointer-events:none}
-.love-intro::before{width:48vw;height:48vw;max-width:340px;max-height:340px;background:#fff;top:-12vw;right:-9vw;animation:introOrbA 3.2s ease-in-out infinite}
-.love-intro::after{width:58vw;height:58vw;max-width:400px;max-height:400px;background:#8e68a1;bottom:-20vw;left:-16vw;animation:introOrbB 3.8s ease-in-out infinite}
-.love-intro-inner{position:relative;z-index:1;text-align:center;padding:28px;transform:translateY(8px);opacity:0;animation:introIn 1.05s cubic-bezier(.2,.8,.2,1) .18s forwards}
-.love-intro-mark{width:7px;height:7px;border-radius:50%;margin:0 auto 23px;background:#fff;box-shadow:0 0 0 8px rgba(255,255,255,.2);animation:introPulse 1.8s ease-in-out .55s infinite}
-.love-intro-title{margin:0;font-family:Georgia,"Times New Roman",serif;font-size:clamp(31px,9vw,52px);font-weight:400;letter-spacing:7px;color:#33283a}
-.love-intro-line{width:0;height:1px;margin:20px auto 15px;background:rgba(51,40,58,.55);animation:introLine .8s ease-out .85s forwards}
-.love-intro-author{font-size:10px;letter-spacing:3px;color:rgba(51,40,58,.68);text-transform:none}
-@keyframes introIn{from{opacity:0;transform:translateY(18px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
-@keyframes introLine{from{width:0;opacity:0}to{width:58px;opacity:1}}
-@keyframes introPulse{0%,100%{transform:scale(1);box-shadow:0 0 0 8px rgba(255,255,255,.2)}50%{transform:scale(1.18);box-shadow:0 0 0 11px rgba(255,255,255,.13)}}
-@keyframes introOrbA{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(-12px,16px) scale(1.08)}}
-@keyframes introOrbB{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(18px,-12px) scale(1.06)}}
-@keyframes introOut{to{opacity:0;visibility:hidden;pointer-events:none}}
-@media(prefers-reduced-motion:reduce){.love-intro{animation:introOut .35s ease 1.1s forwards}.love-intro-inner{animation:introIn .35s ease .05s forwards}.love-intro-line{animation:introLine .25s ease .25s forwards}.love-intro-mark,.love-intro::before,.love-intro::after{animation:none}}
+/* LOVE RECORD · Signature opening film · 6.8s */
+.love-intro{
+  position:fixed;inset:0;z-index:99999;display:grid;place-items:center;overflow:hidden;isolation:isolate;
+  color:#493b54;background:
+    radial-gradient(ellipse at 50% 34%,rgba(255,255,255,.98) 0%,rgba(250,243,253,.96) 17%,rgba(235,219,244,.94) 45%,rgba(197,171,214,.98) 100%);
+  opacity:1;pointer-events:auto;animation:lri-scene 6.8s cubic-bezier(.42,0,.18,1) forwards;
+}
+.love-intro:before,.love-intro:after{content:"";position:absolute;inset:-20%;z-index:-2;pointer-events:none}
+.love-intro:before{background:radial-gradient(ellipse at 22% 24%,rgba(255,255,255,.88),transparent 30%),radial-gradient(ellipse at 82% 78%,rgba(164,125,190,.36),transparent 38%),radial-gradient(ellipse at 72% 15%,rgba(255,245,235,.62),transparent 28%);filter:blur(12px);animation:lri-aurora 7s ease-in-out both}
+.love-intro:after{inset:0;z-index:4;opacity:.25;background-image:radial-gradient(rgba(255,255,255,.85) .65px,transparent .8px);background-size:5px 5px;mask-image:linear-gradient(transparent,black 22%,black 80%,transparent);pointer-events:none}
+.love-intro-scene{position:relative;width:100%;height:100%;min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(30px + env(safe-area-inset-top)) 24px calc(34px + env(safe-area-inset-bottom));box-sizing:border-box;text-align:center;overflow:hidden}
+.lri-glow{position:absolute;width:min(82vw,390px);aspect-ratio:1;border-radius:50%;top:50%;left:50%;transform:translate(-50%,-57%);background:radial-gradient(circle,rgba(255,255,255,.92) 0%,rgba(250,241,255,.68) 25%,rgba(203,175,222,.18) 56%,transparent 72%);filter:blur(3px);opacity:0;animation:lri-glow-in 2.4s ease .1s forwards}
+.lri-orbit{position:absolute;top:50%;left:50%;width:min(84vw,370px);aspect-ratio:1;border:1px solid rgba(255,255,255,.64);border-radius:50%;transform:translate(-50%,-70%) scale(.72) rotate(-25deg);opacity:0;box-shadow:0 0 45px rgba(255,255,255,.24),inset 0 0 34px rgba(255,255,255,.18);animation:lri-orbit-in 5.9s cubic-bezier(.16,.78,.2,1) .25s forwards}
+.lri-orbit:before,.lri-orbit:after{content:"";position:absolute;border:1px solid rgba(255,255,255,.48);border-radius:50%;inset:13%;transform:rotate(58deg) scaleX(.56)}
+.lri-orbit:after{inset:24%;transform:rotate(-48deg) scaleX(.5);border-color:rgba(177,143,197,.36)}
+.lri-orbit-dot{position:absolute;width:7px;height:7px;top:13%;left:28%;border-radius:50%;background:#fff;box-shadow:0 0 14px 5px rgba(255,255,255,.8)}
+.lri-emblem-wrap{position:relative;width:clamp(92px,24vw,122px);height:clamp(92px,24vw,122px);margin:0 auto 31px;display:grid;place-items:center;opacity:0;transform:translateY(18px) scale(.7) rotate(-22deg);animation:lri-emblem-in 1.15s cubic-bezier(.17,.82,.2,1) .48s forwards}
+.lri-emblem-halo{position:absolute;inset:-15%;border-radius:50%;border:1px solid rgba(255,255,255,.65);box-shadow:0 0 36px rgba(255,255,255,.5),inset 0 0 25px rgba(255,255,255,.28);animation:lri-halo 3.8s ease-in-out 1.2s infinite}
+.lri-emblem-glass{position:relative;width:100%;height:100%;display:grid;place-items:center;border-radius:34%;border:1px solid rgba(255,255,255,.94);background:linear-gradient(145deg,rgba(255,255,255,.94),rgba(238,222,247,.7) 53%,rgba(199,169,218,.55));box-shadow:0 22px 52px rgba(112,81,133,.18),inset 0 2px 8px rgba(255,255,255,.96),inset 0 -10px 23px rgba(158,122,181,.12);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.lri-emblem-glass span{font:normal clamp(54px,14vw,76px)/1 Georgia,serif;color:#8e70a5;text-shadow:0 3px 18px rgba(255,255,255,.95);transform:translateY(-2px);animation:lri-star-turn 5.2s ease-in-out 1.1s infinite}
+.lri-emblem-glass:after{content:"";position:absolute;inset:9px;border:1px solid rgba(255,255,255,.56);border-radius:30%;pointer-events:none}
+.lri-copy{position:relative;z-index:2;width:min(100%,520px);opacity:0;transform:translateY(17px);animation:lri-copy-in 1.15s cubic-bezier(.2,.8,.2,1) 1.55s forwards}
+.lri-kicker{display:flex;justify-content:center;align-items:center;gap:11px;margin:0 0 17px;font:9px/1.4 Georgia,serif;letter-spacing:.34em;color:rgba(93,73,106,.65)}
+.lri-kicker:before,.lri-kicker:after{content:"";width:22px;height:1px;background:linear-gradient(90deg,transparent,rgba(149,117,169,.65))}
+.lri-kicker:after{transform:rotate(180deg)}
+.love-intro-title{display:flex;flex-direction:column;gap:2px;margin:0;color:#493951;font-family:Georgia,"Times New Roman",serif;font-weight:400;font-size:clamp(38px,10.5vw,58px);line-height:.98;letter-spacing:.17em;text-indent:.17em;text-shadow:0 5px 22px rgba(255,255,255,.7)}
+.love-intro-title span:last-child{font-size:.78em;letter-spacing:.31em;text-indent:.31em;color:#766080;margin-top:8px}
+.lri-rule{height:1px;width:0;margin:24px auto 17px;background:linear-gradient(90deg,transparent,rgba(135,104,153,.8),rgba(255,255,255,.96),rgba(135,104,153,.8),transparent);box-shadow:0 0 13px rgba(255,255,255,.8);animation:lri-rule 1.05s cubic-bezier(.2,.75,.25,1) 2.35s forwards}
+.lri-cn{font-family:inherit;font-size:clamp(14px,3.8vw,17px);letter-spacing:.24em;color:#66536f;margin:0;opacity:0;transform:translateY(9px);animation:lri-soft-in .9s ease 2.95s forwards}
+.lri-english{font:9px/1.5 Georgia,serif;letter-spacing:.31em;color:rgba(105,82,119,.64);margin:14px 0 0;opacity:0;animation:lri-soft-in .85s ease 3.55s forwards}
+.lri-bottom{position:absolute;bottom:calc(42px + env(safe-area-inset-bottom));left:0;right:0;display:flex;justify-content:center;align-items:center;gap:10px;color:rgba(105,82,119,.54);font:9px Georgia,serif;letter-spacing:.28em;opacity:0;animation:lri-soft-in .8s ease 4.35s forwards}
+.lri-bottom:before,.lri-bottom:after{content:"✧";font-size:10px;color:rgba(164,130,185,.72)}
+.lri-spark{position:absolute;z-index:1;width:4px;height:4px;border-radius:50%;background:#fff;box-shadow:0 0 13px 4px rgba(255,255,255,.9);opacity:0;animation:lri-sparkle 2.6s ease-in-out infinite}
+.lri-spark.s1{top:22%;left:18%;animation-delay:.2s}.lri-spark.s2{top:31%;right:17%;width:3px;height:3px;animation-delay:1s}.lri-spark.s3{bottom:27%;left:22%;width:3px;height:3px;animation-delay:1.7s}.lri-spark.s4{bottom:34%;right:20%;animation-delay:.7s}.lri-skip{position:absolute;z-index:8;top:calc(18px + env(safe-area-inset-top));right:19px;min-width:58px;min-height:33px;padding:6px 12px;border:1px solid rgba(255,255,255,.72);border-radius:999px;background:rgba(255,255,255,.28);color:rgba(91,72,105,.72);font:10px/1 system-ui,sans-serif;letter-spacing:.12em;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);opacity:0;animation:lri-soft-in .5s ease .8s forwards;cursor:pointer}
+.love-intro.is-skipped{animation:lri-skip .42s ease forwards!important;pointer-events:none!important}
+@keyframes lri-scene{0%{opacity:0}7%{opacity:1}88%{opacity:1}100%{opacity:0;visibility:hidden;pointer-events:none}}
+@keyframes lri-skip{to{opacity:0;visibility:hidden;transform:scale(1.02)}}
+@keyframes lri-aurora{0%{transform:scale(.92) rotate(-5deg);opacity:.35}38%{transform:scale(1.05) rotate(3deg);opacity:1}100%{transform:scale(1.12) rotate(0);opacity:.82}}
+@keyframes lri-glow-in{0%{opacity:0;transform:translate(-50%,-57%) scale(.72)}55%{opacity:.95;transform:translate(-50%,-57%) scale(1.04)}100%{opacity:.72;transform:translate(-50%,-57%) scale(1)}}
+@keyframes lri-orbit-in{0%{opacity:0;transform:translate(-50%,-70%) scale(.72) rotate(-25deg)}30%{opacity:.75}100%{opacity:.55;transform:translate(-50%,-70%) scale(1) rotate(16deg)}}
+@keyframes lri-emblem-in{0%{opacity:0;transform:translateY(18px) scale(.7) rotate(-22deg);filter:blur(8px)}70%{opacity:1;transform:translateY(-2px) scale(1.035) rotate(3deg);filter:blur(0)}100%{opacity:1;transform:translateY(0) scale(1) rotate(0);filter:blur(0)}}
+@keyframes lri-halo{0%,100%{transform:scale(1);opacity:.62}50%{transform:scale(1.08);opacity:1}}
+@keyframes lri-star-turn{0%,100%{transform:translateY(-2px) rotate(0) scale(1)}50%{transform:translateY(-2px) rotate(45deg) scale(1.08)}}
+@keyframes lri-copy-in{0%{opacity:0;transform:translateY(17px);filter:blur(5px)}100%{opacity:1;transform:translateY(0);filter:blur(0)}}
+@keyframes lri-rule{from{width:0;opacity:0}to{width:min(170px,42vw);opacity:1}}
+@keyframes lri-soft-in{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+@keyframes lri-sparkle{0%,100%{opacity:0;transform:scale(.3)}42%{opacity:.95;transform:scale(1.2)}68%{opacity:.25;transform:scale(.55)}}
+@media(max-height:680px){.lri-emblem-wrap{width:78px;height:78px;margin-bottom:20px}.lri-emblem-glass span{font-size:48px}.love-intro-title{font-size:clamp(34px,9vw,48px)}.lri-rule{margin:17px auto 13px}.lri-bottom{bottom:calc(24px + env(safe-area-inset-bottom))}}
+@media(prefers-reduced-motion:reduce){.love-intro{animation:lri-scene .95s ease forwards}.lri-glow,.lri-orbit,.lri-emblem-wrap,.lri-copy,.lri-cn,.lri-english,.lri-bottom,.lri-skip{opacity:1;transform:none;animation:none}.lri-spark,.lri-emblem-halo,.lri-emblem-glass span{animation:none}.lri-rule{width:min(170px,42vw);animation:none}}
 
 </style>
 <style>
@@ -1359,12 +1391,22 @@ body.music-open.dark-mode #music.active::before{background-image:linear-gradient
 </style>
 </head>
 <body class="launcher-open">
-<div id="loveIntro" class="love-intro" aria-label="LOVE RECORD" aria-hidden="true">
-  <div class="love-intro-inner">
-    <div class="love-intro-mark"></div>
-    <h1 class="love-intro-title">LOVE RECORD</h1>
-    <div class="love-intro-line"></div>
-    <div class="love-intro-author">Author by Lxing.</div>
+<div id="loveIntro" class="love-intro" aria-label="LOVE RECORD 开场动画" aria-hidden="false">
+  <button class="lri-skip" id="loveIntroSkip" type="button" aria-label="跳过开场动画">跳过　↗</button>
+  <div class="love-intro-scene">
+    <div class="lri-glow" aria-hidden="true"></div>
+    <div class="lri-orbit" aria-hidden="true"><span class="lri-orbit-dot"></span></div>
+    <span class="lri-spark s1" aria-hidden="true"></span><span class="lri-spark s2" aria-hidden="true"></span>
+    <span class="lri-spark s3" aria-hidden="true"></span><span class="lri-spark s4" aria-hidden="true"></span>
+    <div class="lri-emblem-wrap" aria-hidden="true"><div class="lri-emblem-halo"></div><div class="lri-emblem-glass"><span>✧</span></div></div>
+    <div class="lri-copy">
+      <div class="lri-kicker">A LITTLE WORLD OF YOUR OWN</div>
+      <h1 class="love-intro-title"><span>LOVE</span><span>RECORD</span></h1>
+      <div class="lri-rule"></div>
+      <p class="lri-cn">把故事，留在每一个瞬间。</p>
+      <p class="lri-english">CHAT · LIVE · CREATE · REMEMBER</p>
+    </div>
+    <div class="lri-bottom">YOUR WORLD · YOUR STORY</div>
   </div>
 </div>
  <div id="lr-home-background-fix-layer" aria-hidden="true"></div>
@@ -3505,7 +3547,25 @@ window.__LOVE_RECORD_GET_BACKGROUND_CONTEXT = async (options = {}) => {
 
 const loveIntro=document.getElementById('loveIntro');
 if(loveIntro){
-  window.setTimeout(()=>{loveIntro.setAttribute('aria-hidden','true')},2900);
+  const skipIntroOnce=document.documentElement.classList.contains('lr-skip-intro-once');
+  const reduceIntroMotion=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  let introFinishTimer=null;
+  const finishLoveIntro=(skip=false)=>{
+    if(introFinishTimer)window.clearTimeout(introFinishTimer);
+    loveIntro.setAttribute('aria-hidden','true');
+    if(skip){
+      loveIntro.classList.add('is-skipped');
+      window.setTimeout(()=>loveIntro.remove(),480);
+    }else{
+      loveIntro.style.display='none';
+    }
+  };
+  if(skipIntroOnce){loveIntro.style.display='none';loveIntro.setAttribute('aria-hidden','true');}
+  else{
+    document.getElementById('loveIntroSkip')?.addEventListener('click',()=>finishLoveIntro(true),{once:true});
+    document.addEventListener('keydown',event=>{if(event.key==='Escape'&&loveIntro.isConnected)finishLoveIntro(true)},{once:true});
+    introFinishTimer=window.setTimeout(()=>finishLoveIntro(false),reduceIntroMotion?1050:6850);
+  }
 }
 </script>
 
@@ -3789,7 +3849,7 @@ body.lr-external-app-open{overflow:hidden}
 
 
 
-  <script src="./welcome-tour-v1.js?v=1"></script>
+  <script src="./welcome-tour-v1.js?v=2"></script>
 <script src="./lr-full-backup-v1.js?v=5"></script>
 
 
@@ -3866,10 +3926,6 @@ input[type=range],input[type=checkbox],input[type=radio],select:focus{accent-col
 #settings .settings-entry-arrow,#settings .settings-section-kicker{color:var(--lr-accent)!important}
 .settings-accordion-mark{background:var(--lr-accent-soft)!important;color:var(--lr-accent)!important}
 .chatrow .btn.primary{background:var(--lr-accent)!important;border-color:var(--lr-accent)!important;color:#fff!important}
-.love-intro{background:radial-gradient(circle at 50% 42%,color-mix(in srgb,var(--lr-accent) 12%,white) 0%,color-mix(in srgb,var(--lr-accent) 58%,white) 48%,var(--lr-accent) 100%)!important}
-.love-intro::after{background:color-mix(in srgb,var(--lr-accent) 72%,#51445a)!important}
-.love-intro-mark{box-shadow:0 0 0 8px color-mix(in srgb,var(--lr-accent) 22%,transparent)!important}
-.love-intro-line{background:color-mix(in srgb,var(--lr-accent) 65%,#33283a)!important}
 /* Home app glyph tiles follow the chosen accent; user-uploaded artwork remains untouched. */
 #launcher .launcher-grid .launcher-app .app-icon:not(.has-custom-icon){color:var(--lr-accent)!important;background:radial-gradient(ellipse at 28% 12%,rgba(255,255,255,.98) 0%,rgba(255,255,255,.48) 25%,transparent 56%),linear-gradient(145deg,color-mix(in srgb,var(--lr-accent) 10%,white),color-mix(in srgb,var(--lr-accent) 27%,white))!important;border-color:var(--lr-accent-border)!important;box-shadow:0 9px 23px color-mix(in srgb,var(--lr-accent) 15%,transparent),inset 0 1px 0 rgba(255,255,255,.96)!important}
 #launcher .launcher-grid .launcher-app .app-icon.has-custom-icon{border-color:var(--lr-accent-border)!important}
