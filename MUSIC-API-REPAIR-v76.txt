@@ -1,0 +1,18 @@
+LOVE RECORD LR16 · MUSIC API REPAIR v76
+Base: user-uploaded loverecord-main (17).zip
+
+Confirmed corrections based on GD Studio's public API documentation:
+- Use https://music-api.gdstudio.xyz/api.php for search and URL lookup.
+- Do not call legacy https://music.gdstudio.xyz/api.php or generate the custom time signature for the documented public API.
+- Search result id is track_id; url_id is explicitly deprecated. Playback now uses id.
+- Preserve Vercel proxy for server-side forwarding and CORS isolation.
+- Retry transient 502/503/504 once with a short delay; preserve upstream status in error messages.
+- In aggregate mode, continue to the other stable sources if one source returns 5xx.
+- Proxy health check only checks the Vercel process. Diagnostic checks the real GD Studio API.
+- Connection settings save the proxy URL even if the external music provider is temporarily unavailable, and clearly communicate the distinction.
+- Cache version bumped and updated the music guide knowledge base.
+
+Validation:
+- JavaScript syntax checked for music.js and Vercel api/music.js.
+- Updated JSON knowledge base parsed successfully.
+- GD Studio upstream availability is external and could not be made available from the build environment; a 503 must be treated as an upstream outage, not claimed as repaired by local code.

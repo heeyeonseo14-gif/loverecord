@@ -2,9 +2,9 @@
   "schemaVersion": "4",
   "product": "LOVE RECORD",
   "assistant": "星星",
-  "sourceBuild": "20261205-v70",
-  "sourceArchive": "LOVE_RECORD-LR16-MUSIC-REPAIR-v70.zip",
-  "lastVerifiedAgainst": "2026-12-05 · LR16 v70 音乐修复源码复核",
+  "sourceBuild": "20261205-v76",
+  "sourceArchive": "loverecord-main (17).zip",
+  "lastVerifiedAgainst": "loverecord-main (17).zip：音乐模块、播放器、连接设置与当前公开 GD Studio API 文档",
   "notice": "本知识库仅说明当前上传源码中可验证的功能和限制。入口位置、在线服务可用性与版本差异以用户当前页面为准；没有源码证据时，星星必须说明未知，不得补造已移除的功能。",
   "versions": [
     {
@@ -657,10 +657,10 @@
             "Vercel",
             "音乐代理",
             "在线音乐代理",
-            "url_id",
-            "HTTP 401",
-            "Invalid request",
-            "GD Studio签名"
+            "music-api.gdstudio.xyz",
+            "track_id",
+            "HTTP 503",
+            "上游暂不可用"
           ],
           "facts": [
             "音乐应用支持搜索、收藏、播放和保存音乐。",
@@ -675,9 +675,14 @@
             "本地上传歌曲保存在本机音乐 IndexedDB，播放不依赖在线音乐 API。",
             "当前版本的在线音乐搜索与播放地址需要先部署独立的 Vercel Node.js 音乐代理，再在音乐页点击「音乐服务连接」保存代理地址；未连接代理时在线搜索不会直连 GD Studio。",
             "音乐服务连接地址保存在当前浏览器 localStorage；更换浏览器或设备时，需要在该设备上重新设置一次。",
-            "服务器代理负责向 GD Studio 获取服务器时间、生成 MD5 时间签名并发送上游请求头；浏览器只访问用户自己的代理地址。",
-            "GD Studio 搜索结果中的普通 id 用于识别歌曲，url_id 用于获取播放地址；当前播放器会优先使用 url_id，并在播放队列和当前播放状态中保留该字段。",
-            "播放地址获取按 999、740、320、192、128 音质顺序尝试；实际可用音质、音源地址和播放权限由第三方服务决定。"
+            "当前官方公开音乐 API 文档指定的基础接口为 https://music-api.gdstudio.xyz/api.php；搜索使用 types=search，获取播放地址使用 types=url。该接口文档没有要求第三方客户端生成旧版 music.gdstudio.xyz 的时间签名。",
+            "GD Studio 当前文档将搜索结果 id 标记为曲目 ID（track_id），并明确标记 url_id 为废弃字段；播放器获取播放地址时必须使用 id，不应优先使用 url_id。",
+            "当前在线音乐请求经用户单独部署的 Vercel 音乐代理转发；代理调用 music-api.gdstudio.xyz 的公开 GET API，不再向旧站点请求 /time，也不再生成自制 MD5 签名。",
+            "GD Studio API 文档（更新日期 2026-09-16）列出的当时可用来源为 netease、joox、bilibili，并公布五分钟内不超过 50 次请求的频率限制；来源状态可能变化。",
+            "HTTP 503 表示 GD Studio 上游暂时无法提供服务，可能是维护或负载过高；它不是歌曲不存在，也不是 Vercel 健康检查成功就能解决的问题。",
+            "音乐代理健康检查只验证 Vercel Function 能响应；上游诊断会实际调用 GD Studio 搜索 API。即使代理在线，上游 503 时在线歌曲搜索和播放仍会暂时失败。",
+            "搜索返回空数组表示接口正常返回但当前关键词/来源没有匹配结果；HTTP 503 表示上游暂时不可用，两者不能混为一谈。",
+            "在线播放优先使用搜索结果中的 id（track_id），依次尝试标准音质 320、192、128，再尝试 740、999；实际可用音质仍由来源平台决定。"
           ],
           "steps": [
             "打开音乐应用，可搜索在线歌曲或从本地音乐库选择歌曲。",
@@ -687,17 +692,24 @@
             "音乐页背景会跟随主页上传的背景照片；更换主页背景后重新进入音乐页即可同步。",
             "音乐页隐藏全局底部 Dock，返回其他页面后 Dock 会恢复。",
             "一起听可选择联系人并邀请参与；当前版本状态保存在本设备，跨设备实时同步仍需在线同步服务。",
-            "首次使用在线音乐前，将项目中的 music-proxy 目录部署为 Vercel 项目；如果 Git 仓库根目录包含 loverecord-main 文件夹，Vercel Root Directory 选择 loverecord-main/music-proxy；如果仓库根目录就是应用文件目录，则选择 music-proxy。",
             "部署完成后打开 MUSIC 页面，点击「音乐服务连接」，粘贴 Vercel 项目域名并点击「测试并保存」。",
-            "代理连接成功后，可选择聚合搜索、网易云音乐、JOOX 或哔哩哔哩搜索；聚合搜索按顺序请求三个来源。",
-            "如果歌曲能搜到但无法播放，先确认代理健康检查成功，再检查该歌曲的播放地址是否仍由第三方提供；当前播放器取播放地址时优先使用搜索结果 url_id。"
+            "如果歌曲能搜到但无法播放，先确认代理健康检查成功，再检查该歌曲的播放地址是否仍由第三方提供；当前播放器取播放地址时优先使用搜索结果 url_id。",
+            "在线音乐通过单独的 GitHub 仓库 love-record-music-proxy 部署到 Vercel；代理项目根目录包含 api/music.js、package.json 和 README.md。",
+            "代理应请求官方公开接口 https://music-api.gdstudio.xyz/api.php，不向 music.gdstudio.xyz/api.php 使用旧版时间签名。",
+            "部署后，先访问 Vercel 项目的 /api/music?action=health 检查代理运行，再访问 /api/music?action=diagnose 检查 GD Studio 上游；健康检查成功不等于上游一定可用。",
+            "在 MUSIC 页面点击「音乐服务连接」，粘贴 Vercel 项目域名并测试保存；地址保存在当前浏览器。",
+            "聚合搜索会顺序尝试网易云、JOOX 和哔哩哔哩。某个来源返回 503 时，继续尝试其余来源；若所有来源均不可用，应等待上游恢复。",
+            "搜索结果加入歌单或播放时，使用当前 API 返回的 id（track_id）获取播放地址，不使用已废弃的 url_id。"
           ],
           "cautions": [
             "第三方搜索结果、播放地址、版权、地区限制和服务可用性不由 LOVE RECORD 保证。",
             "在线音频由第三方提供，不由 LOVE RECORD 托管；本地上传音乐则保存在当前设备。",
             "GitHub Pages 等纯静态托管无法替浏览器设置上游 Origin、Referer 等请求头；在线音乐代理必须部署在服务器端。",
             "Vercel 代理仅转发 GD Studio 的受限 search/url 请求，不会读取 LR 聊天、联系人、备份或 AI API Key；上游服务规则或可用性变化时，仍可能暂时无法搜索或播放。",
-            "音乐服务连接失败时，先打开代理健康检查 URL 并查看 Vercel Function Logs；不要把 HTTP 401 自动解释为关键词没有搜索结果。"
+            "当前公开文档的 API 主机是 music-api.gdstudio.xyz；不要将旧网站 music.gdstudio.xyz 的签名调用与公开 API 混用。",
+            "GD Studio 返回 HTTP 503 时属于上游暂时不可用；LOVE RECORD、GitHub 和 Vercel 不能修复第三方服务端故障。",
+            "不要因为一次搜索返回 [] 就认定整套 API 不可用；[] 是空搜索结果，503 才是服务端暂时无法处理请求。",
+            "代理不会绕过 GD Studio 的频率限制；避免短时间反复搜索或连续请求多个高音质播放链接。"
           ],
           "manual_steps": [
             "点击搜索结果的播放按钮试听；若在线播放失败，尝试切换到网易云、JOOX 或哔哩哔哩来源，或稍后重试。",
@@ -706,15 +718,20 @@
             "主页背景图更换后，重新进入音乐页即可同步同一张背景图。",
             "当前音乐页不显示全局底部 Dock；离开音乐页后 Dock 自动恢复。",
             "一起听时选择联系人并邀请；当前状态保存在本设备，跨设备实时同步仍需在线同步服务。",
-            "首次连接在线音乐：部署 Vercel 音乐代理后，打开 MUSIC 页面并点击「音乐服务连接」，输入 Vercel 域名，执行「测试并保存」。",
             "检查代理是否在线：访问 https://你的项目.vercel.app/api/music?action=health，页面应返回 ok:true。",
             "搜索失败时查看页面展示的代理错误和 Vercel Function Logs；如果返回 HTTP 401/Invalid request，需核对 GD Studio 上游版本、签名、请求头和 url_id，不要误判为没有搜索结果。",
-            "播放某首在线歌曲失败时，重新搜索该曲目；当前实现会优先以搜索结果 url_id 获取播放地址，并尝试多个音质。"
+            "播放某首在线歌曲失败时，重新搜索该曲目；当前实现会优先以搜索结果 url_id 获取播放地址，并尝试多个音质。",
+            "音乐在线接口使用 GD Studio 文档指定的 https://music-api.gdstudio.xyz/api.php。搜索参数为 types=search、source、name、count、pages；播放地址参数为 types=url、source、id、br。",
+            "搜索结果中的 id 是 track_id，url_id 已废弃；播放地址请求必须使用 id。",
+            "如需检查 Vercel 代理，访问项目 /api/music?action=health；这只检查代理本身。再访问 /api/music?action=diagnose 查看上游 API 是否可访问。",
+            "如果诊断返回 HTTP 503，先不要重建仓库或反复部署；这是 GD Studio 上游服务暂不可用，稍后再试或切换到其他官方列出的稳定来源。",
+            "如果某个来源不可用，选择「聚合搜索」可按网易云、JOOX、哔哩哔哩顺序尝试其他来源；上游整体故障时，暂时使用本地上传歌曲。"
           ],
           "source_files": [
             "index.html",
             "music.js",
-            "music-proxy/api/music.js"
+            "sw.js",
+            "star-guide-knowledge.json"
           ],
           "faq": [
             {
@@ -777,23 +794,14 @@
               ]
             },
             {
-              "q": "为什么音乐搜索显示 HTTP 401 或 Invalid request？",
-              "a": "HTTP 401 表示 GD Studio 上游拒绝了请求，不等同于歌曲不存在。请先确认 MUSIC 页面已经连接 Vercel 代理，并访问代理健康检查地址确认 ok:true；随后查看 Vercel Function Logs 中的上游错误，核对 GD Studio 当前 API 版本、服务器时间签名、请求头和参数。",
-              "keywords": [
-                "HTTP 401",
-                "Invalid request",
-                "GD Studio",
-                "在线音乐报错"
-              ]
-            },
-            {
               "q": "歌曲能搜出来，为什么还是播放不了？",
-              "a": "GD Studio 搜索结果包含普通 id 和 url_id；当前播放地址查询优先使用 url_id。请重新搜索并从最新结果加入歌单。如果仍失败，可能是该来源没有可用音质、播放链接已失效或第三方限制；可以换另一个来源或上传本地歌曲。",
+              "a": "当前播放器应使用 GD Studio 搜索结果中的 id（track_id）获取播放地址；url_id 已废弃。若仍不能播放，检查在线代理是否正常、上游是否返回 503、该来源是否提供有效音质，以及音频链接是否已失效。也可以切换其他来源或上传本地歌曲。",
               "keywords": [
-                "url_id",
                 "歌曲搜到不能播",
+                "track_id",
                 "播放地址",
-                "在线播放失败"
+                "HTTP 503",
+                "在线音乐"
               ]
             },
             {
@@ -814,6 +822,55 @@
                 "本地歌单",
                 "音乐上传",
                 "数据隐私"
+              ]
+            },
+            {
+              "q": "GD Studio 音乐接口应该使用哪个地址？",
+              "a": "当前公开 API 文档指定 https://music-api.gdstudio.xyz/api.php。搜索使用 types=search，播放地址使用 types=url。不要使用旧版 music.gdstudio.xyz 的时间签名调用代替该公开 API。",
+              "keywords": [
+                "GD Studio",
+                "API 地址",
+                "music-api.gdstudio.xyz",
+                "接口域名"
+              ]
+            },
+            {
+              "q": "歌曲搜到后，播放地址应该使用 id 还是 url_id？",
+              "a": "使用搜索结果中的 id（track_id）。GD Studio 当前公开文档明确将 url_id 标记为废弃字段。",
+              "keywords": [
+                "id",
+                "url_id",
+                "track_id",
+                "播放地址"
+              ]
+            },
+            {
+              "q": "音乐代理健康检查成功，为什么搜索仍然失败？",
+              "a": "健康检查只证明 Vercel 代理能响应，不代表 GD Studio 上游可用。请再查看上游诊断；如果返回 HTTP 503，表示第三方服务暂时不可用，等待恢复即可，不必重新部署 LR。",
+              "keywords": [
+                "健康检查",
+                "Vercel",
+                "HTTP 503",
+                "上游诊断"
+              ]
+            },
+            {
+              "q": "音乐搜索返回 [] 是不是接口坏了？",
+              "a": "不一定。[] 表示接口返回了空搜索结果，可能是当前关键词或来源没有匹配歌曲；如果返回 HTTP 503，则表示上游服务暂时无法处理请求。",
+              "keywords": [
+                "空数组",
+                "搜索结果为空",
+                "503",
+                "音乐搜索"
+              ]
+            },
+            {
+              "q": "HTTP 503 应该怎么处理？",
+              "a": "HTTP 503 表示 GD Studio 上游暂时不可用，通常与服务维护或负载过高有关。代理与 LOVE RECORD 无法从客户端修复第三方服务端故障。可以稍后重试，或在聚合搜索中尝试其他来源；本地音乐不受影响。",
+              "keywords": [
+                "HTTP 503",
+                "Service Temporarily Unavailable",
+                "服务暂时不可用"
               ]
             }
           ]
