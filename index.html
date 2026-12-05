@@ -1338,6 +1338,14 @@ body.lr-theme-dark :is(#space,.community-root){
 #settings .star-assistant-settings-entry .star-assistant-settings-icon{display:flex;align-items:center;justify-content:center;color:#98739f;background:linear-gradient(145deg,#f5eafa,#e8d9ee);border:1px solid rgba(255,255,255,.92);font:26px Georgia,serif;box-shadow:inset 0 1px 0 rgba(255,255,255,.92)}
 #settings .star-assistant-settings-entry .settings-entry-copy strong{letter-spacing:1.5px}
 </style>
+<style id="lr-music-fullscreen-wallpaper-v1">
+/* Music is an immersive app: use the homepage wallpaper and keep its own viewport clear of the global dock. */
+body.music-open .nav{display:none!important}
+body.music-open #music.active{padding-bottom:calc(28px + env(safe-area-inset-bottom))!important;background:transparent!important;position:relative;isolation:isolate}
+body.music-open #music.active::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background-color:var(--bg,#f7f3f9);background-image:linear-gradient(rgba(247,243,249,.30),rgba(247,243,249,.30)),var(--lr-music-home-bg,none);background-size:cover;background-position:center center;background-repeat:no-repeat}
+body.music-open #systemAppbar{background:rgba(247,244,249,.58)!important;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+body.music-open.dark-mode #music.active::before{background-image:linear-gradient(rgba(25,25,25,.34),rgba(25,25,25,.34)),var(--lr-music-home-bg,none)}
+</style>
 </head>
 <body class="launcher-open">
 <div id="loveIntro" class="love-intro" aria-label="LOVE RECORD" aria-hidden="true">
@@ -1531,7 +1539,7 @@ body.lr-theme-dark :is(#space,.community-root){
   <section class="music-search-panel"><div class="music-search-row"><span>⌕</span><input id="musicSearch" type="search" placeholder="搜索本地歌曲、歌手或专辑……"><button id="musicClearSearch" type="button">×</button></div><div class="music-source-note"><span>LOCAL LIBRARY</span><span>ONLINE MUSIC · SEARCH</span></div>
   <div class="music-online-tools">
     <div class="music-online-row"><input id="musicOnlineSearch" type="search" placeholder="搜索在线歌曲 / 歌手……"><button id="musicOnlineGo" type="button">搜索</button></div>
-    <div class="music-online-options"><label for="musicOnlineSource">搜索来源</label><select id="musicOnlineSource"><option value="all">聚合搜索</option><option value="netease">网易云音乐</option><option value="tencent">QQ 音乐</option><option value="kugou">酷狗音乐</option><option value="kuwo">酷我音乐</option></select></div>
+    <div class="music-online-options"><label for="musicOnlineSource">搜索来源</label><select id="musicOnlineSource"><option value="all">聚合搜索</option><option value="netease">网易云音乐</option><option value="joox">JOOX</option><option value="bilibili">哔哩哔哩</option></select></div>
   </div>
 </section>
 <section class="music-online-results" id="musicOnlineResults" hidden>
@@ -2094,7 +2102,7 @@ window.__LOVE_RECORD_GET_API_CONFIG=()=>{
  return cfg;
 };
 window.__LOVE_RECORD_GET_PEOPLE=()=>Array.isArray(state.people)?state.people:[];
-window.__LOVE_RECORD_GET_RUNTIME_INFO=()=>({version:String(state.version||state.appVersion||state.buildVersion||'20261205-v69'),page:'星星助手'});
+window.__LOVE_RECORD_GET_RUNTIME_INFO=()=>({version:String(state.version||state.appVersion||state.buildVersion||'20261205-v70'),page:'星星助手'});
 // Contact-save recovery store: protects contacts if the main settings blob hits storage quota.
 const CONTACT_RECOVERY_KEY='love-record-people-recovery-v1';
 try {
@@ -2601,13 +2609,17 @@ function applyLanguage(){
 
 function nav(page){
   const dock=document.querySelector('.nav');
-  if(page!=='space'){
+  if(page==='music'){
+    if(dock)dock.style.setProperty('display','none');
+  }else if(page!=='space'){
     document.body.classList.remove('lr-space-standalone');
     if(dock){dock.style.removeProperty('display');dock.style.removeProperty('visibility');dock.style.removeProperty('pointer-events')}
   }else if(dock){dock.style.removeProperty('display')}
   document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));
   const target=$(page);if(!target)return;
   target.classList.add('active');
+  document.body.classList.toggle('music-open',page==='music');
+  if(page==='music')window.LRMusicSyncBackground?.();
   document.body.classList.toggle('launcher-open',page==='launcher');
   document.body.classList.toggle('chat-directory-open',page==='chat');
   document.body.classList.toggle('settings-open',page==='settings');
@@ -3322,7 +3334,7 @@ if(loveIntro){
   <script src="./chat-ux-v13.js?v=100"></script>
   
   <script src="./chat-css-unify.js?v=19"></script>
-  <script src="./music.js?v=100"></script>
+  <script src="./music.js?v=101"></script>
 
 <script>
 (()=>{
