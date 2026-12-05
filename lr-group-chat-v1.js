@@ -511,6 +511,19 @@ async function sendGroupMessage(){
   const group=await getOne(STORE_GROUPS,activeGroupId);if(!group)return;
   const message={id:makeId('msg'),groupId:group.id,senderType:'user',senderId:'user',senderNameSnapshot:groupUserNickname(group),text,createdAt:nextMessageTimestamp(group),...(quoteDraft?{quoteMessageId:quoteDraft.messageId,quotedSenderName:quoteDraft.senderName,quotedText:quoteDraft.text,quotedSenderType:quoteDraft.senderType}: {})};
   await saveMessage(message);group.lastMessage={text,senderName:groupUserNickname(group),senderType:'user',createdAt:message.createdAt};await saveGroup(group);
+  if(typeof window.LRMomentsHasPublishIntent==='function'&&typeof window.LRMomentsPublishForCharacter==='function'){
+   const targets=groupActiveMembers(group).filter(member=>{
+    const names=[member.name,getName(member.contactId),getPerson(member.contactId)?.name]
+     .map(value=>String(value||'').trim()).filter(value=>value.length>=2);
+    return names.some(name=>text.toLocaleLowerCase().includes(name.toLocaleLowerCase())&&window.LRMomentsHasPublishIntent(text,name));
+   });
+   const uniqueTargets=[...new Map(targets.map(member=>[String(member.contactId),member])).values()].slice(0,3);
+   for(const member of uniqueTargets){
+    Promise.resolve().then(()=>window.LRMomentsPublishForCharacter({contactId:String(member.contactId),context:text}))
+     .then(created=>notify('已替 '+(created?.author||member.name||'角色')+' 发布朋友圈 ♡'))
+     .catch(error=>{console.warn('[LOVE RECORD] group Moments publish failed',member.name,error);notify((member.name||'角色')+' 的朋友圈发布失败：'+(error?.message||'请稍后重试'))});
+   }
+  }
   input.value='';quoteDraft=null;await renderGroupConversation();
   const hint=$('lrGroupHint');if(hint)hint.textContent='消息已发送 · 点击 ✦ 手动调用 AI';
  }catch(err){notify('消息发送失败：'+err.message)}

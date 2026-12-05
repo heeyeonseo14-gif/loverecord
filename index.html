@@ -2566,7 +2566,14 @@ function imageInputUnsupported(status,body){
 async function sendChatMessage(){
  const input=$('chatInput'),textValue=input.value.trim();if(!textValue||!activeChatContactId)return;
  const p=contactById(activeChatContactId);if(!p)return;
+ const chatContactIdForMoments=String(activeChatContactId);
  const threads=readChatThreads(),items=threads[activeChatContactId]||[];items.push({role:'user',text:textValue,at:Date.now()});threads[activeChatContactId]=items;writeChatThreads(threads);input.value='';renderChat();
+ // Publish independently of the chat model reply so a direct request still works if chat generation fails.
+ if(window.LRMomentsHasPublishIntent?.(textValue,p.name)&&typeof window.LRMomentsPublishForCharacter==='function'){
+  Promise.resolve().then(()=>window.LRMomentsPublishForCharacter({contactId:chatContactIdForMoments,context:textValue}))
+   .then(post=>toast('已替 '+(post?.author||p.name||'TA')+' 发布朋友圈'))
+   .catch(error=>toast('朋友圈发布失败：'+(error?.message||'请稍后重试')));
+ }
  if(!state.apiBase||!state.apiKey||!state.apiModel){toast('请先在设置中连接 API');return}
  const send=$('chatSend');send.disabled=true;send.textContent='…';aiBusy=true;
  try{
@@ -2676,6 +2683,7 @@ async function sendChatMessage(){
       text:'[表情包：'+stickerTags(sticker).join(' / ')+']',at:Date.now()
     });
   }}latest[activeChatContactId]=thread;writeChatThreads(latest);if(reply)window.dispatchEvent(new CustomEvent('lr-chat-response-complete',{detail:{contactId:String(activeChatContactId)}}));
+
  }catch(err){toast('发送失败：'+(err.message||'API 错误'))}
  finally{aiBusy=false;send.disabled=false;send.textContent='发送';renderChat()}
 }
@@ -3624,7 +3632,7 @@ window.addEventListener('message',e=>{if(e.origin===location.origin&&e.source===
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&shell.classList.contains('show'))close()});
 })();
 </script>
-<script src="./moments-v1.js?v=104"></script>
+<script src="./moments-v1.js?v=105"></script>
 
 <script>
 /* 拾忆：独立管理界面入口 */

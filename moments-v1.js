@@ -6,13 +6,13 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const STORE_KEY='lr-moments-settings-v1', DB_NAME='lr-moments-db-v1', POSTS='posts', META='meta';
 let dbp=null, posts=[], tab='feed', feedFilter='following', busy=false, intervalId=null, toastTimerId=null, pickedImage='', pickedCover='', pendingRef='', settingsSnapshot=null;
-let profile={name:'用户',bio:'记录喜欢的事。',cover:'',avatar:'',imageApiBase:'',imageApiKey:'',imageModel:'',auto:false,autoHours:1};
+let profile={name:'用户',bio:'记录喜欢的事。',cover:'',avatar:'',imageApiBase:'',imageApiKey:'',imageModel:'',auto:false,autoHours:1,autoIntervalMinutes:60,autoNextAt:0,autoLastAt:0,autoPendingAt:0};
 const now=()=>Date.now();
 function momentsTimeZone(){try{return Intl.DateTimeFormat().resolvedOptions().timeZone||'设备本地时区'}catch(_){return '设备本地时区'}}
 function formatMomentTime(ts){const n=Number(ts);if(!Number.isFinite(n)||n<=0)return '时间未记录';return new Date(n).toLocaleString('zh-CN',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})}
 function momentsCurrentClock(){return `当前真实设备本地日期时间：${formatMomentTime(now())}；设备时区：${momentsTimeZone()}。`}
 function dateLabel(ts){const d=new Date(ts||now());return `${d.getMonth()+1}月${d.getDate()}日 ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`}
-async function readSettings(){let saved={};try{const fromDB=await getExtra('profile');if(fromDB&&typeof fromDB==='object')saved={...fromDB}}catch{}try{const local=JSON.parse(localStorage.getItem(STORE_KEY)||'null');if(local&&typeof local==='object'){for(const [k,v] of Object.entries(local)){if(v===undefined||v===null)continue;if((k==='avatar'||k==='cover')&&!v)continue;saved[k]=v}}}catch{}profile={...profile,...saved};if(!profile.name)profile.name='用户';return profile}
+async function readSettings(){let saved={};try{const fromDB=await getExtra('profile');if(fromDB&&typeof fromDB==='object')saved={...fromDB}}catch{}try{const local=JSON.parse(localStorage.getItem(STORE_KEY)||'null');if(local&&typeof local==='object'){for(const [k,v] of Object.entries(local)){if(v===undefined||v===null)continue;if((k==='avatar'||k==='cover')&&!v)continue;saved[k]=v}}}catch{}profile={...profile,...saved};if(!Object.prototype.hasOwnProperty.call(saved,'autoIntervalMinutes')){const legacy=Number(saved.autoHours)||1;profile.autoIntervalMinutes=Math.max(10,Math.min(60,Math.round(legacy*60)))}if(!Number.isFinite(Number(profile.autoIntervalMinutes))||Number(profile.autoIntervalMinutes)<10)profile.autoIntervalMinutes=60;profile.autoIntervalMinutes=Math.max(10,Math.min(60,Math.round(Number(profile.autoIntervalMinutes)||60)));if(profile.auto&&!Number(profile.autoNextAt)&&!Number(profile.autoLastAt))profile.autoNextAt=now();if(!profile.name)profile.name='用户';return profile}
 async function persistProfile(){try{const d=await openDB();await new Promise((resolve,reject)=>{const tx=d.transaction(META,'readwrite');tx.objectStore(META).put({key:'profile',value:JSON.parse(JSON.stringify(profile))});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});try{localStorage.setItem(STORE_KEY,JSON.stringify({...profile,avatar:'',cover:''}))}catch{}return true}catch(e){try{localStorage.setItem(STORE_KEY,JSON.stringify(profile));return true}catch(err){toast('设置保存失败：浏览器储存空间不足，请尝试更小的头像/封面图片。');return false}}}
 function toast(s){const el=$('lrMomentsToast');if(el){el.textContent=String(s??'');el.classList.add('show');if(toastTimerId)clearTimeout(toastTimerId);toastTimerId=setTimeout(()=>el.classList.remove('show'),3600)}else if(typeof window.toast==='function')window.toast(String(s??''))}
 function openDB(){if(dbp)return dbp;dbp=new Promise((resolve,reject)=>{const r=indexedDB.open(DB_NAME);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains(POSTS))d.createObjectStore(POSTS,{keyPath:'id'});if(!d.objectStoreNames.contains(META))d.createObjectStore(META,{keyPath:'key'})};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});return dbp}
@@ -35,14 +35,15 @@ function postCard(p){
  const avatarMarkup=postAvatar?`<img class="lrm-avatar-img" src="${esc(postAvatar)}" alt="" data-avatar-fallback="${esc(p.author||'友')}">`:avatar(p.author);
  const img=p.image?`<img class="lrm-post-image" src="${esc(p.image)}" alt="动态图片" loading="lazy">`:'';
  const allComments=Array.isArray(p.comments)?p.comments:[];
+ const visibleLikeCount=Math.max(0,Number(p.likes)||0)+(Array.isArray(p.aiLikes)?p.aiLikes.length:0);
  const comments=allComments.slice(-8).map((c,visibleIndex)=>{const index=allComments.length-Math.min(8,allComments.length)+visibleIndex;const label=c.replyTo?`${c.author} 回复 ${c.replyTo}：`:`${c.author}：`;return `<p><b>${esc(label)}</b>${esc(c.text)} <button class="lrm-reply-comment" type="button" data-act="reply-comment" data-id="${esc(p.id)}" data-comment-index="${index}">回复</button></p>`}).join('');
- return `<article class="lrm-post" data-post="${esc(p.id)}"><header class="lrm-post-head">${avatarMarkup}<div class="lrm-post-author"><b>${esc(p.author)}</b>${p.featured?'<span class="lrm-featured">特别关注</span>':''}<small>${esc(dateLabel(p.createdAt))}${p.visibility==='private'?' · 仅自己可见':''}</small></div><button class="lrm-more" data-act="delete" data-id="${esc(p.id)}" aria-label="删除动态">更多</button></header>${p.text?`<div class="lrm-post-text">${esc(p.text).replace(/\n/g,'<br>')}</div>`:''}${img}<div class="lrm-post-actions"><button data-act="like" data-id="${esc(p.id)}" class="${p.liked?'on':''}">点赞 <span>${Number(p.likes)||0}</span></button><button data-act="comment" data-id="${esc(p.id)}">评论 <span>${allComments.length}</span></button><button data-act="share" data-id="${esc(p.id)}">收藏</button><button class="lrm-ai-comment" data-act="generate-comment" data-id="${esc(p.id)}">生成评论</button></div>${comments?`<div class="lrm-comments">${comments}</div>`:''}<form class="lrm-comment-form" data-comment-form="${esc(p.id)}"><input name="comment" maxlength="300" placeholder="说点什么……" aria-label="评论"><button type="submit">发送</button></form></article>`
+ return `<article class="lrm-post" data-post="${esc(p.id)}"><header class="lrm-post-head">${avatarMarkup}<div class="lrm-post-author"><b>${esc(p.author)}</b>${p.featured?'<span class="lrm-featured">特别关注</span>':''}<small>${esc(dateLabel(p.createdAt))}${p.visibility==='private'?' · 仅自己可见':''}</small></div><button class="lrm-more" data-act="delete" data-id="${esc(p.id)}" aria-label="删除动态">更多</button></header>${p.text?`<div class="lrm-post-text">${esc(p.text).replace(/\n/g,'<br>')}</div>`:''}${img}<div class="lrm-post-actions"><button data-act="like" data-id="${esc(p.id)}" class="${p.liked?'on':''}">点赞 <span>${visibleLikeCount}</span></button><button data-act="comment" data-id="${esc(p.id)}">评论 <span>${allComments.length}</span></button><button data-act="share" data-id="${esc(p.id)}">收藏</button><button class="lrm-ai-comment" data-act="generate-comment" data-id="${esc(p.id)}">生成 3–4 条评论</button></div>${comments?`<div class="lrm-comments">${comments}</div>`:''}<form class="lrm-comment-form" data-comment-form="${esc(p.id)}"><input name="comment" maxlength="300" placeholder="说点什么……" aria-label="评论"><button type="submit">发送</button></form></article>`
 }
 function tabs(){return `<nav class="lrm-bottom-nav"><button data-tab="chat" class="${tab==='chat'?'active':''}">聊天</button><button data-tab="feed" class="${tab==='feed'?'active':''}">动态</button><button data-tab="me" class="${tab==='me'?'active':''}">我</button><button data-tab="settings" class="${tab==='settings'?'active':''}">我的设置</button></nav>`}
 function header(title,sub='MOMENTS'){return `<header class="lrm-header"><button class="lrm-back" data-act="back">返回</button><div><small>${esc(sub)}</small><b>${esc(title)}</b></div><button class="lrm-camera" data-act="compose-open" aria-label="发布动态">发布</button></header>`}
 function feedView(){const shown=posts.filter(p=>p.visibility!=='private'||p.authorType==='user');const list=feedFilter==='nearby'?shown.filter(p=>p.authorType==='user'):shown;return `${header('动态','MOMENTS / 朋友圈')}<main class="lrm-scroll"><section class="lrm-feed-tools"><button class="lrm-secondary" data-act="compose-open">发布动态</button><button class="lrm-primary" data-act="generate-ai">生成 AI 朋友圈</button><p id="lrmGenerateStatus" role="status" aria-live="polite"></p></section>${list.length?`<section class="lrm-feed">${list.map(postCard).join('')}</section>`:`<section class="lrm-empty"><b>还没有动态</b><p>发布自己的日常，或生成一条 AI 朋友圈。</p></section>`}</main>`}
 function meView(){const mine=posts.filter(p=>p.authorType==='user');return `${header('我的动态','MY MOMENTS')}<main class="lrm-scroll lrm-me-scroll"><section class="lrm-profile-cover" style="${profile.cover?`background-image:linear-gradient(0deg,rgba(23,17,29,.48),rgba(23,17,29,.04)),url('${profile.cover}')`:''}"><div class="lrm-cover-name">${esc(profile.name||'用户')}</div>${profile.avatar?`<img class="lrm-profile-avatar" src="${profile.avatar}" alt="头像">`:`<span class="lrm-profile-avatar lrm-profile-avatar-letter">${esc((profile.name||'用').slice(0,1))}</span>`}</section><div class="lrm-profile-bio"><p>${esc(profile.bio||'')}</p></div><div class="lrm-me-publish"><h3>今天</h3><button data-act="compose-open">发表</button><button data-act="compose-open" data-private="true">私密发表</button></div><div class="lrm-timeline-title">我的动态 <small>按发布时间排列</small></div>${mine.length?`<section class="lrm-feed">${mine.map(postCard).join('')}</section>`:`<div class="lrm-empty lrm-me-empty"><b>还没有发布过动态</b><p>你发布的朋友圈会按时间保存在这里。</p><button data-act="compose-open">发布第一条动态</button></div>`}</main>`}
-function settingsView(){return `${header('我的设置','MOMENTS SETTINGS')}<main class="lrm-scroll lrm-settings-scroll"><section class="lrm-settings-card"><h3>朋友圈资料</h3><label>朋友圈昵称</label><input id="lrmName" maxlength="30" value="${esc(profile.name)}"><label>个性签名</label><textarea id="lrmBio" rows="2" maxlength="180">${esc(profile.bio)}</textarea><div class="lrm-upload-row"><label class="lrm-file-label">更换头像<input id="lrmAvatarFile" type="file" accept="image/*"></label><label class="lrm-file-label">更换封面<input id="lrmCoverFile" type="file" accept="image/*"></label></div></section><section class="lrm-settings-card"><h3>添加生图 API</h3><p>发布动态时会自动匹配对应聊天角色已保存的生图提示词与参考图片，无需在这里手动指定角色。</p><label>反代地址</label><input id="lrmImageBase" value="${esc(profile.imageApiBase)}" placeholder="https://你的中转站/v1"><label>API 密钥</label><input id="lrmImageKey" type="password" value="${esc(profile.imageApiKey)}" placeholder="API Key"><label>图片模型</label><select id="lrmImageModel"><option value="${esc(profile.imageModel)}">${esc(profile.imageModel||'先读取模型列表')}</option></select><button class="lrm-secondary" data-act="load-image-models" style="margin-top:8px">读取模型列表</button><div class="lrm-settings-note">角色提示词和参考图来源于聊天设置中的对应角色，多个 AI 好友会分别匹配各自资料。</div><button class="lrm-secondary" data-act="test-image-api">测试生图 API</button><div id="lrmApiStatus" class="lrm-settings-note">${profile.imageApiBase&&profile.imageApiKey?'已填写 API 信息。':'尚未配置独立生图 API。'}</div></section><section class="lrm-settings-card"><h3>自动发布朋友圈（仅 AI）</h3><p>开启后，在 LOVE RECORD 保持打开时，AI 会按设定间隔生成动态。关闭后不会自动发布，你仍可手动生成。</p><label class="lrm-switch-row"><span>自动发布</span><input id="lrmAuto" type="checkbox" ${profile.auto?'checked':''}></label><label>发布间隔</label><select id="lrmAutoHours"><option value="1" ${Number(profile.autoHours)===1?'selected':''}>每 1 小时</option><option value="2" ${Number(profile.autoHours)===2?'selected':''}>每 2 小时</option><option value="3" ${Number(profile.autoHours)===3?'selected':''}>每 3 小时</option><option value="6" ${Number(profile.autoHours)===6?'selected':''}>每 6 小时</option><option value="12" ${Number(profile.autoHours)===12?'selected':''}>每 12 小时</option><option value="24" ${Number(profile.autoHours)===24?'selected':''}>每天一次</option></select><button class="lrm-secondary" data-act="generate-ai">现在生成一条 AI 动态</button><div id="lrmGenerateStatus" class="lrm-settings-note" role="status" aria-live="polite"></div></section><div class="lrm-settings-actions"><button class="lrm-secondary" data-act="cancel-settings">取消</button><button class="lrm-primary" data-act="save-settings">保存</button></div></main>`}
+function settingsView(){return `${header('我的设置','MOMENTS SETTINGS')}<main class="lrm-scroll lrm-settings-scroll"><section class="lrm-settings-card"><h3>朋友圈资料</h3><label>朋友圈昵称</label><input id="lrmName" maxlength="30" value="${esc(profile.name)}"><label>个性签名</label><textarea id="lrmBio" rows="2" maxlength="180">${esc(profile.bio)}</textarea><div class="lrm-upload-row"><label class="lrm-file-label">更换头像<input id="lrmAvatarFile" type="file" accept="image/*"></label><label class="lrm-file-label">更换封面<input id="lrmCoverFile" type="file" accept="image/*"></label></div></section><section class="lrm-settings-card"><h3>添加生图 API</h3><p>发布动态时会自动匹配对应聊天角色已保存的生图提示词与参考图片，无需在这里手动指定角色。</p><label>反代地址</label><input id="lrmImageBase" value="${esc(profile.imageApiBase)}" placeholder="https://你的中转站/v1"><label>API 密钥</label><input id="lrmImageKey" type="password" value="${esc(profile.imageApiKey)}" placeholder="API Key"><label>图片模型</label><select id="lrmImageModel"><option value="${esc(profile.imageModel)}">${esc(profile.imageModel||'先读取模型列表')}</option></select><button class="lrm-secondary" data-act="load-image-models" style="margin-top:8px">读取模型列表</button><div class="lrm-settings-note">角色提示词和参考图来源于聊天设置中的对应角色，多个 AI 好友会分别匹配各自资料。</div><button class="lrm-secondary" data-act="test-image-api">测试生图 API</button><div id="lrmApiStatus" class="lrm-settings-note">${profile.imageApiBase&&profile.imageApiKey?'已填写 API 信息。':'尚未配置独立生图 API。'}</div></section><section class="lrm-settings-card"><h3>自动发布朋友圈（仅 AI）</h3><p>开启后，AI 会按设定间隔自动发布动态。若浏览器或网页完全关闭，重新进入 LOVE RECORD 后会立即补发已经到期的任务。关闭后不会自动发布，你仍可手动生成。</p><label class="lrm-switch-row"><span>自动发布</span><input id="lrmAuto" type="checkbox" ${profile.auto?'checked':''}></label><label>发布间隔</label><select id="lrmAutoInterval"><option value="10" ${Number(profile.autoIntervalMinutes)===10?'selected':''}>每 10 分钟</option><option value="15" ${Number(profile.autoIntervalMinutes)===15?'selected':''}>每 15 分钟</option><option value="20" ${Number(profile.autoIntervalMinutes)===20?'selected':''}>每 20 分钟</option><option value="30" ${Number(profile.autoIntervalMinutes)===30?'selected':''}>每 30 分钟</option><option value="45" ${Number(profile.autoIntervalMinutes)===45?'selected':''}>每 45 分钟</option><option value="60" ${Number(profile.autoIntervalMinutes)===60?'selected':''}>每 1 小时</option></select><div class="lrm-settings-note">到期会自动发布。若浏览器或网页完全关闭，重新进入 LOVE RECORD 后会立即补发逾期任务；关闭自动发布则不会补发。</div><button class="lrm-secondary" data-act="generate-ai">现在生成一条 AI 动态</button><div id="lrmGenerateStatus" class="lrm-settings-note" role="status" aria-live="polite"></div></section><div class="lrm-settings-actions"><button class="lrm-secondary" data-act="cancel-settings">取消</button><button class="lrm-primary" data-act="save-settings">保存</button></div></main>`}
 function escapeHtml(value){return String(value||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function renderSelfPersonaOptions(){let personas=[];try{personas=window.LRGroupChatHost?.getSelfPersonas?.()||[]}catch{}const saved=(()=>{try{return localStorage.getItem('lrm-moment-self-persona-v1')||''}catch{return ''}})();const options=personas.map(p=>`<option value="${escapeHtml(String(p.id||''))}" ${String(p.id)===saved?'selected':''}>${escapeHtml(String(p.name||'未命名自设'))}</option>`).join('');return `<label for="lrmComposeSelfPersona">用于本次生图的自设</label><select id="lrmComposeSelfPersona"><option value="">不使用自设</option>${options}</select><div class="lrm-hint">选择自设后，会自动读取这份自设的生图提示词与参考图；下方提示词仅补充本次画面。</div>`}
 function composeView(){return `${header('发布动态','NEW MOMENT')}<main class="lrm-scroll"><section class="lrm-compose"><label>这一刻</label><textarea id="lrmComposeText" rows="5" maxlength="3000" placeholder="记录一下此刻的心情……"></textarea><label>图片（可选）</label><input id="lrmComposeFile" type="file" accept="image/*"><div id="lrmComposePreview" class="lrm-compose-preview">${pickedImage?`<img src="${pickedImage}" alt="预览">`:''}</div>${renderSelfPersonaOptions()}<label>场景／画面提示词（可选）</label><textarea id="lrmComposePrompt" rows="3" placeholder="例如：我坐在阳光下的咖啡馆窗边，桌上有一杯拿铁……"></textarea><div class="lrm-hint">这里填写本次照片的场景；固定外貌和参考图会从所选自设读取。</div><label class="lrm-switch-row"><span>仅自己可见</span><input id="lrmPrivate" type="checkbox" ${pendingRef==='private'?'checked':''}></label><div class="lrm-compose-buttons"><button class="lrm-secondary" data-act="cancel-compose">取消</button><button class="lrm-secondary" data-act="generate-image">生成配图</button><button class="lrm-primary" data-act="publish-compose">发布动态</button></div><div id="lrmComposeStatus" class="lrm-settings-note"></div></section></main>`}
@@ -63,15 +64,16 @@ async function getCharacterAssets(id){if(!id)return {prompt:'',reference:''};let
 async function hydratePostAvatars(){
  try{const people=await getPeople();let changed=false;for(const p of posts){if(p.authorType!=='ai')continue;let person=p.authorId?people.find(x=>String(x.id)===String(p.authorId)):null;if(!person)person=people.find(x=>String(x.name||'')===String(p.author||''));if(person&&!p.authorId){p.authorId=String(person.id);changed=true}let meta={};try{if(person&&typeof window.chatMeta==='function')meta=window.chatMeta(String(person.id))||{}}catch{}const src=meta.avatar||person?.avatar||person?.avatarUrl||person?.image||person?.photo||'';if(src&&p.avatar!==src){p.avatar=src;changed=true}}if(changed)await Promise.all(posts.filter(p=>p.authorType==='ai').map(p=>putPost(p)))}catch(e){console.warn('[LOVE RECORD Moments] avatar hydration skipped',e)}
 }
-async function open(){await readSettings();$('lrMomentsRoot').hidden=false;document.body.classList.add('lr-moments-open');document.body.style.overflow='hidden';tab='feed';feedFilter='following';getAll().then(async x=>{posts=x;await hydratePostAvatars();render()}).catch(e=>toast('动态读取失败：'+e.message));syncAuto();}
+async function open(){await readSettings();$('lrMomentsRoot').hidden=false;document.body.classList.add('lr-moments-open');document.body.style.overflow='hidden';tab='feed';feedFilter='following';getAll().then(async x=>{posts=x;await hydratePostAvatars();render()}).catch(e=>toast('动态读取失败：'+e.message));syncAuto();checkAutoPostDue(true).catch(error=>console.warn('[LOVE RECORD Moments] open catch-up failed',error));}
 function close(){const root=$('lrMomentsRoot');if(root)root.hidden=true;document.body.classList.remove('lr-moments-open');document.body.style.overflow='';}
 function openComposer(isPrivate=false){pickedImage='';pendingRef=isPrivate?'private':'';tab='compose';renderCompose();}
 function renderCompose(){const root=$('lrMomentsRoot');root.querySelector('.lrm-app-body').innerHTML=composeView();root.querySelector('.lrm-bottom-nav').innerHTML=tabs().replace(/^.*?<nav class="lrm-bottom-nav">/s,'').replace(/<\/nav>.*$/s,'');}
 async function publish(text,image,visibility='public',authorType='user',author=profile.name,authorId=''){const p={id:'moment-'+now()+'-'+Math.random().toString(36).slice(2,7),author,authorType,authorId:authorId?String(authorId):'',text:String(text||'').trim(),image:image||'',visibility,createdAt:now(),likes:0,liked:false,comments:[],avatar:authorType==='user'?(profile.avatar||''):''};await putPost(p);posts=await getAll();return p}
 async function publishUser(){const text=$('lrmComposeText')?.value.trim()||'';const visibility=$('lrmPrivate')?.checked?'private':'public';if(!text&&!pickedImage){toast('写点内容或添加一张图片再发布吧');return}await publish(text,pickedImage,visibility,'user');pickedImage='';tab='me';posts=await getAll();render();toast('动态已发布')}
 async function publishQuick(){const text=$('lrmQuickText')?.value.trim();if(!text){toast('先写一点内容吧');return}await publish(text,'','public','user');posts=await getAll();render();toast('发布成功')}
-async function generateAI(){
- if(busy){toast('正在生成 AI 朋友圈，请稍候');setGenerationStatus('正在生成中，请稍候……');return}
+async function generateAI(options={}){
+ if(busy){toast('正在生成 AI 朋友圈，请稍候');setGenerationStatus('正在生成中，请稍候……');return false}
+ let completedCount=0;
  const app=getAppSettings();const base=String(app.apiBase||app.base||'').trim().replace(/\/+$/,'');const key=String(app.apiKey||app.key||'').trim();const model=String(app.apiModel||app.model||'').trim();
  if(!base||!key||!model){const msg='未读取到主页文字 API。请先在主页设置中确认 API 地址、密钥和模型均已保存。';toast(msg);setGenerationStatus(msg);return}
  busy=true;setGenerationStatus('正在读取联系人并生成朋友圈……');
@@ -103,49 +105,211 @@ async function generateAI(){
     recent.unshift({author:created.author,publishedAt:formatMomentTime(created.createdAt),text:created.text});success++;
    }catch(e){console.error('[LOVE RECORD Moments] single AI post failed',target?.name,e);errors.push(`${target.name||'AI 好友'}：${e?.message||String(e)}`)}
   }
+  completedCount=success;
   posts=await getAll();tab='feed';render();
   if(success){const msg=`已生成 ${success} 条 AI 朋友圈${errors.length?`，另有 ${errors.length} 条失败`:''}。`;toast(msg);setGenerationStatus(msg)}
   else{const msg='生成失败：'+(errors[0]||'没有成功生成动态');toast(msg);setGenerationStatus(msg)}
   if(errors.length)console.warn('[LOVE RECORD Moments] some AI posts failed',errors);
  }catch(e){const msg=e?.name==='AbortError'?'请求超时（60 秒），请检查主页 API 或中转站是否可用。':'生成失败：'+(e?.message||String(e));console.error('[LOVE RECORD Moments] generate AI failed',e);toast(msg);setGenerationStatus(msg)}finally{busy=false}
+ return completedCount>0;
 }
 function areMutualCommonFriends(a,b){if(!a||!b||String(a.id)===String(b.id))return false;const has=(x,id)=>(Array.isArray(x?.commonFriends)?x.commonFriends:[]).some(v=>String(typeof v==='string'?v:(v?.personId||v?.id||''))===String(id));return has(a,b.id)&&has(b,a.id)}
 function contactByPostAuthor(people,post){return post?.authorId?people.find(p=>String(p.id)===String(post.authorId))||null:people.find(p=>String(p.name||'')===String(post?.author||''))||null}
-async function generateComment(postId,button){
- const post=posts.find(p=>String(p.id)===String(postId));if(!post){toast('找不到这条动态，请刷新后重试');return}
- const app=getAppSettings();const base=String(app.apiBase||app.base||'').trim().replace(/\/+$/,'');const key=String(app.apiKey||app.key||'').trim();const model=String(app.apiModel||app.model||'').trim();
- if(!base||!key||!model){const msg='未读取到主页文字 API，请先在主页设置并保存 API 地址、密钥和模型。';toast(msg);return}
- if(button){button.disabled=true;button.textContent='生成中…'}toast('正在调用主页 API 生成评论…');
+
+const manualMomentLocks=new Set();
+async function publishCharacterMomentNow({contactId,context=''}={}){
+ await readSettings();
+ const id=String(contactId||'').trim();
+ if(!id)throw Error('没有指定要发布朋友圈的角色');
+ if(manualMomentLocks.has(id))throw Error('这位角色正在发布朋友圈，请稍候');
+ manualMomentLocks.add(id);
  try{
-  const people=await getPeople();const all=Array.isArray(post.comments)?post.comments:[];const last=all[all.length-1];let commenter=null;const authorPerson=post.authorType==='ai'?contactByPostAuthor(people,post):null;
-  const userNames=new Set([String(profile?.name||'用户'), '用户', '我'].filter(Boolean));
-  const lastIsUser=!!last&&userNames.has(String(last.author||''));
-  if(authorPerson&&lastIsUser){
-   // A character must always be able to answer the user's own comment on their post.
-   // Common-friend settings only gate AI-to-AI interactions, never user-to-character replies.
-   commenter=authorPerson;
-  }else if(authorPerson){
-   const eligible=people.filter(p=>String(p.id)!==String(authorPerson.id)&&areMutualCommonFriends(authorPerson,p)&&String(p.name||'')!==String(last?.author||''));
-   if(!eligible.length){toast('这位联系人暂时没有可互相互动的共同好友；你仍然可以直接评论 TA 的动态，TA 也可以回复你。');return}
-   commenter=eligible[Math.floor(Math.random()*eligible.length)]||null;
-  }else{
-   // On the user's own post, an AI contact can leave an independent comment without
-   // needing an AI-to-AI friendship. The friendship check is only for AI peers talking to each other.
-   const candidates=people.filter(p=>String(p.name||'')!==String(post.author||'')&&(!last||String(p.name||'')!==String(last.author||'')));
-   commenter=candidates[Math.floor(Math.random()*candidates.length)]||null;
+  const people=await getPeople();
+  const target=people.find(person=>String(person.id)===id);
+  if(!target)throw Error('找不到这位聊天角色');
+  const app=getAppSettings();
+  const base=String(app.apiBase||app.base||'').trim().replace(/\/+$/,'');
+  const key=String(app.apiKey||app.key||'').trim();
+  const model=String(app.apiModel||app.model||'').trim();
+  if(!base||!key||!model)throw Error('未读取到主页文字 API，请先检查主页 API 设置');
+  posts=await getAll();
+  const roster=people.map(person=>({
+   id:String(person.id),name:person.name||'未命名角色',role:person.role||'',
+   personality:person.personality||'',background:person.background||'',speech:person.speech||'',
+   commonFriends:(person.commonFriends||[]).map(friend=>{
+    const friendId=typeof friend==='string'?friend:(friend?.personId||friend?.id||'');
+    const found=people.find(item=>String(item.id)===String(friendId));
+    return {name:found?.name||'',relationship:typeof friend==='string'?'':(friend?.relationship||'')};
+   })
+  }));
+  const memory=await getSharedContactMemory(id);
+  const recent=posts.slice(0,12).map(post=>({author:post.author,publishedAt:formatMomentTime(post.createdAt),text:post.text}));
+  const prompt=`${momentsCurrentClock()}用户刚刚在与你的聊天中明确要求你立即发布一条朋友圈。用户的原话/场景线索：${String(context||'请按你自己的日常发布一条朋友圈。').slice(0,600)}。请立即写一条符合你本人身份、当前生活和真实语气的公开朋友圈动态，不要推迟，不要写成给用户的私聊回复。作者必须严格使用你的准确昵称「${target.name||'未命名角色'}」，角色资料：${JSON.stringify({name:target.name||'',role:target.role||'',personality:target.personality||'',background:target.background||'',speech:target.speech||'',instructions:target.instructions||''})}。与你共同维护的长期记忆：${memory||'暂无'}。其他联系人资料：${JSON.stringify(roster)}。共同好友规则：你可以独立发动态；只有双方 commonFriends 互相包含时，才允许在动态中写到与其他 AI 联系人的见面、对话或互动；不能编造不符合共同好友关系的互动。最近朋友圈（请避免重复）：${JSON.stringify(recent)}。可以只发文字；确实适合配图时 imagePrompt 填写简短提示词，否则留空。只输出 JSON：{"author":"${String(target.name||'未命名角色').replace(/"/g,'\\"')}","text":"朋友圈正文","imagePrompt":"可选配图提示词"}`;
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),60000);
+  let response,raw;
+  try{
+   response=await fetch(base+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key,'Accept':'application/json'},body:JSON.stringify({model,messages:[{role:'system',content:'你是一个真实的人物，用户明确要求你马上发朋友圈。请写一条真实自然的公开动态，只输出合法 JSON。'}, {role:'user',content:prompt}],temperature:.9,stream:false}),signal:controller.signal});
+   raw=await response.text();
+  }finally{clearTimeout(timer)}
+  if(!response.ok)throw Error('主页文字 API 返回 HTTP '+response.status+'：'+raw.slice(0,200));
+  let data;try{data=JSON.parse(raw)}catch(_){throw Error('API 返回的不是有效 JSON：'+raw.slice(0,160))}
+  let content=data.choices?.[0]?.message?.content;
+  if(Array.isArray(content))content=content.map(item=>item?.text||'').join('');
+  content=String(content||data.output_text||'').trim();
+  let obj={};
+  try{obj=JSON.parse(content.replace(/^```(?:json)?\s*/i,'').replace(/```$/,'').trim())}catch(_){
+   const match=content.match(/\{[\s\S]*\}/);
+   if(match){try{obj=JSON.parse(match[0])}catch(_2){}}
+   if(!obj.text)obj={text:content};
   }
-  if(!commenter){toast('暂时没有可用的联系人来生成评论。');return}
-  const persona=commenter?{name:commenter.name||'AI 好友',personality:commenter.personality||'',background:commenter.background||'',speech:commenter.speech||'',instructions:commenter.instructions||{}}:{name:'AI 好友'};
-  const commenterMemory=commenter?await getSharedContactMemory(commenter.id):'';
+  const body=String(obj.text||obj.content||'').trim();
+  if(!body)throw Error('角色没有生成朋友圈正文');
+  let image='';
+  if(profile.imageApiBase&&profile.imageApiKey&&obj.imagePrompt){
+   try{image=await generateImage(String(obj.imagePrompt),id)}catch(error){console.warn('[LOVE RECORD Moments] immediate post image skipped',error)}
+  }
+  const created=await publish(body,image,'public','ai',String(target.name||obj.author||'AI 好友'),id);
+  try{
+   const meta=typeof window.chatMeta==='function'?(window.chatMeta(id)||{}):{};
+   created.avatar=meta.avatar||target.avatar||target.avatarUrl||target.image||target.photo||'';
+   await putPost(created);
+  }catch(error){console.warn('[LOVE RECORD Moments] immediate post avatar skipped',error)}
+  posts=await getAll();
+  try{window.dispatchEvent(new CustomEvent('lr-moments-post-published',{detail:{postId:created.id,contactId:id,author:created.author}}))}catch(_){}
+  if(!$('lrMomentsRoot')?.hidden&&$('lrMomentsRoot')){tab='feed';render()}
+  return created;
+ }finally{manualMomentLocks.delete(id)}
+}
+window.LRMomentsPublishForCharacter=publishCharacterMomentNow;
+window.LRMomentsHasPublishIntent=function(text,targetName=''){
+ const value=String(text||'').trim();
+ if(!value||/(?:什么时候|何时|以前|之前|昨天|刚才|已经|发过|发了朋友圈|发朋友圈了|发动态了|发了动态|发布了朋友圈|发布了动态|正在发|不要|别发|不用发|不需要发|没必要发|以后再)/i.test(value))return false;
+ const hasMoments=/(?:朋友圈|动态|moments)/i.test(value);
+ const hasAction=/(?:发(?:个|一条|一下)?朋友圈|发(?:个|一条|一下)?动态|发布(?:一条)?(?:朋友圈|动态)|更新(?:一条)?(?:朋友圈|动态)|post\s+(?:a\s+)?moment)/i.test(value);
+ const name=String(targetName||'').trim();
+ const directlyNamed=!!name&&value.toLocaleLowerCase().includes(name.toLocaleLowerCase());
+ const directCommand=/(?:你(?:去|也|现在|马上|立刻)?\s*(?:发|发布|更新)|帮我|给我|让(?:你|他|她)|叫(?:你|他|她)|请你|麻烦你|能不能帮我|可以帮我)/i.test(value);
+ const imperative=/(?:发(?:个|一条|一下)?(?:朋友圈|动态)(?:吧|啊|呀|哦|呢)?|发布(?:一条)?(?:朋友圈|动态)|更新(?:一条)?(?:朋友圈|动态))/i.test(value);
+ return hasMoments&&hasAction&&(directlyNamed||directCommand||imperative);
+};
+async function generateComment(postId,button){
+ const post=posts.find(item=>String(item.id)===String(postId));
+ if(!post){toast('找不到这条动态，请刷新后重试');return}
+ const app=getAppSettings();
+ const base=String(app.apiBase||app.base||'').trim().replace(/\/+$/,'');
+ const key=String(app.apiKey||app.key||'').trim();
+ const model=String(app.apiModel||app.model||'').trim();
+ if(!base||!key||!model){toast('未读取到主页文字 API，请先在主页设置并保存 API 地址、密钥和模型。');return}
+ if(button){button.disabled=true;button.textContent='生成中…'}
+ toast('正在生成 3–4 条朋友圈评论…');
+ try{
+  const people=await getPeople();
+  if(!people.length)throw Error('没有读取到聊天联系人');
+  const all=Array.isArray(post.comments)?post.comments:[];
+  const last=all[all.length-1];
+  const authorPerson=post.authorType==='ai'?contactByPostAuthor(people,post):null;
+  const userNames=new Set([String(profile?.name||'用户'),'用户','我'].filter(Boolean));
+  const lastIsUser=!!last&&userNames.has(String(last.author||''));
+  const shuffle=list=>[...list].sort(()=>Math.random()-.5);
+  const mutualPeers=authorPerson
+   ?shuffle(people.filter(person=>String(person.id)!==String(authorPerson.id)&&areMutualCommonFriends(authorPerson,person)))
+   :[];
+  if(authorPerson&&!mutualPeers.length&&!lastIsUser){
+   toast('这条动态暂时没有互相添加的共同好友，不能生成 AI 之间的评论或点赞。你仍然可以自己评论，动态主人可以回复你的评论。');
+   return;
+  }
+  const count=authorPerson&&!mutualPeers.length?1:(3+Math.floor(Math.random()*2));
+  let speakers=[];
+  if(authorPerson){
+   const owner=authorPerson;
+   if(!mutualPeers.length){
+    // The author may reply to the user's own comment; no other AI is allowed into the thread.
+    speakers=Array.from({length:count},()=>owner);
+   }else if(lastIsUser){
+    speakers=[owner,mutualPeers[0],owner,mutualPeers[1]||mutualPeers[0]].slice(0,count);
+   }else{
+    const first=mutualPeers[0];
+    speakers=[first,owner,mutualPeers[1]||first,owner].slice(0,count);
+   }
+  }else{
+   const candidates=shuffle(people);
+   if(!candidates.length)throw Error('没有可用的 AI 好友');
+   speakers=Array.from({length:count},(_,index)=>candidates[index%candidates.length]);
+  }
+  const personaBlocks=[];
+  for(let index=0;index<speakers.length;index++){
+   const person=speakers[index];
+   const memory=await getSharedContactMemory(person.id);
+   personaBlocks.push({
+    id:String(person.id),name:person.name||'AI 好友',
+    personality:person.personality||'',background:person.background||'',
+    speech:person.speech||'',role:person.role||'',instructions:person.instructions||'',
+    memory:memory||'暂无共享长期记忆',
+    isPostAuthor:!!authorPerson&&String(person.id)===String(authorPerson.id),
+    replyTo:authorPerson&&index?speakers[index-1].name||'上一位好友':''
+   });
+  }
   const authorMemory=authorPerson?await getSharedContactMemory(authorPerson.id):'';
-  const replyTarget=last?String(last.author||''):'',isOwnerReply=post.authorType==='ai'&&!!last&&String(commenter?.id||'')===String(authorPerson?.id||'')&&lastIsUser;
-  const prompt=`${momentsCurrentClock()}现在请按上面的真实本地时间写评论，不得编造当前时刻。动态发布时间：${formatMomentTime(post.createdAt)}；评论区已有评论的发布时间：${JSON.stringify(all.map(c=>({author:c.author,replyTo:c.replyTo||'',createdAt:formatMomentTime(c.createdAt),text:c.text})))}。如果提到“刚才/今天/昨晚”等相对时间，必须区分当前时间、动态发布时间和正文事件时间；不得把动态里两天前发生的事描述成今天，也不得说出与当前时钟矛盾的时间。请生成一条自然的朋友圈评论，符合评论者的人物口吻。评论者资料：${JSON.stringify(persona)}。评论者与用户的共享长期记忆（聊天/拾忆）：${commenterMemory||'暂无'}。动态作者：${post.author}（作者类型：${post.authorType==='ai'?'AI角色':'用户'}）。动态作者与用户的共享长期记忆（聊天/拾忆）：${authorMemory||'暂无'}。动态正文：${post.text}。已有评论及回复顺序：${JSON.stringify(all.map(c=>({author:c.author,replyTo:c.replyTo||'',text:c.text})))}。${last?`最新一条评论来自「${replyTarget}」，内容是「${last.text}」。${isOwnerReply?'你现在是这条动态的主人公，请直接回应这条评论，像本人在朋友圈回复朋友一样。':`请自然地接续评论区对话；可以回应「${replyTarget}」刚才的话，避免重复已有内容。`}`:'这是第一条评论，请自然回应动态内容。'}不要提及 AI 或系统，只输出评论文字，不要加引号或解释。`;
-  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),60000);let response,raw;
-  try{response=await fetch(base+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key,'Accept':'application/json'},body:JSON.stringify({model,messages:[{role:'system',content:'你是朋友圈评论与对话生成器。只输出一条自然、简短的评论。'},{role:'user',content:prompt}],temperature:.85,stream:false}),signal:controller.signal});raw=await response.text()}finally{clearTimeout(timer)}
-  if(!response.ok)throw Error('主页 API 返回 HTTP '+response.status+'：'+raw.slice(0,220));let data;try{data=JSON.parse(raw)}catch{throw Error('API 返回格式不是有效 JSON：'+raw.slice(0,160))}
-  let text=data.choices?.[0]?.message?.content;if(Array.isArray(text))text=text.map(x=>x.text||'').join('');text=String(text||data.output_text||'').trim().replace(/^['“”"]|['“”"]$/g,'');if(!text)throw Error('模型没有返回评论文字');
-  post.comments=Array.isArray(post.comments)?post.comments:[];post.comments.push({author:String(commenter?.name||'AI 好友'),text,replyTo:last?String(last.author||''):'',createdAt:now()});await putPost(post);posts=await getAll();render();toast(isOwnerReply?'动态主人已回复评论':'AI 评论已生成并发布');
- }catch(e){const msg=e?.name==='AbortError'?'生成评论超时，请检查主页 API 或中转站。':'生成评论失败：'+(e?.message||String(e));console.error('[LOVE RECORD Moments] generate comment failed',e);toast(msg)}finally{if(button&&button.isConnected){button.disabled=false;button.textContent='生成评论'}}
+  const prompt=`${momentsCurrentClock()}请为下面的朋友圈一次生成 ${count} 条评论，必须准确返回 ${count} 条。${authorPerson?'这些评论参与者是该 AI 动态作者本人及其互相添加的共同好友，可以自然接续彼此评论。':'这是用户自己的动态，每位 AI 好友都应独立回应动态作者，不要让不同 AI 角色互相回复、互相对话或暗示彼此熟识。'}动态作者：${post.author}（${authorPerson?'AI角色':'用户'}）；动态发布时间：${formatMomentTime(post.createdAt)}；动态正文：${post.text}。作者共享长期记忆：${authorMemory||'暂无'}。评论参与者（顺序已经安排好，必须严格按顺序使用，不能增加名单外的人）：${JSON.stringify(personaBlocks)}。评论区已有内容：${JSON.stringify(all.map(comment=>({author:comment.author,replyTo:comment.replyTo||'',text:comment.text,createdAt:formatMomentTime(comment.createdAt)})))}。规则：每条评论都要符合该参与者的人设、语气和记忆；后一条自然接续上一条评论，可以是动态作者回复共同好友，也可以是另一位共同好友的新评论；避免重复和机械排队；不得编造未获共同好友许可的人物互动；不要提到 AI 或系统；每条简洁自然。只返回 JSON：{"comments":["第一条评论","第二条评论","第三条评论"${count===4?', "第四条评论"':''}]}`;
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),60000);
+  let response,raw;
+  try{
+   response=await fetch(base+'/chat/completions',{
+    method:'POST',
+    headers:{'Content-Type':'application/json','Authorization':'Bearer '+key,'Accept':'application/json'},
+    body:JSON.stringify({model,messages:[{role:'system',content:'你是朋友圈评论区生成器。按给定人物顺序一次生成 3–4 条自然评论，只输出合法 JSON，不得添加其他人物。'},{role:'user',content:prompt}],temperature:.88,stream:false}),
+    signal:controller.signal
+   });
+   raw=await response.text();
+  }finally{clearTimeout(timer)}
+  if(!response.ok)throw Error('主页 API 返回 HTTP '+response.status+'：'+raw.slice(0,220));
+  let data;try{data=JSON.parse(raw)}catch(_){throw Error('API 返回格式不是有效 JSON：'+raw.slice(0,160))}
+  let content=data.choices?.[0]?.message?.content;
+  if(Array.isArray(content))content=content.map(part=>part?.text||'').join('');
+  content=String(content||data.output_text||'').trim();
+  let parsed=null;
+  try{parsed=JSON.parse(content.replace(/^```(?:json)?\s*/i,'').replace(/```$/,'').trim())}catch(_){
+   const match=content.match(/\{[\s\S]*\}/);
+   if(match){try{parsed=JSON.parse(match[0])}catch(_2){}}
+  }
+  const texts=Array.isArray(parsed?.comments)?parsed.comments.map(value=>String(value||'').trim()).filter(Boolean):[];
+  if(texts.length<count)throw Error('模型没有按要求返回 '+count+' 条评论，本次没有写入不完整评论');
+  const finalTexts=texts.slice(0,count);
+  post.comments=Array.isArray(post.comments)?post.comments:[];
+  let previousAuthor=post.comments.length?String(post.comments[post.comments.length-1].author||''):'';
+  speakers.slice(0,finalTexts.length).forEach((person,index)=>{
+   const author=String(person.name||'AI 好友');
+   post.comments.push({
+    author,authorId:String(person.id),authorType:'ai',
+    text:finalTexts[index],
+    replyTo:authorPerson?(previousAuthor||''):'',
+    createdAt:now()
+   });
+   previousAuthor=author;
+  });
+
+  const likeCandidates=authorPerson?mutualPeers:shuffle(people);
+  const existingLikes=Array.isArray(post.aiLikes)?post.aiLikes:[];
+  const seen=new Set(existingLikes.map(item=>String(item.contactId||item.id||'')));
+  for(const person of shuffle(likeCandidates).slice(0,Math.min(3,likeCandidates.length))){
+   const personId=String(person.id);
+   if(!seen.has(personId)){
+    existingLikes.push({contactId:personId,name:String(person.name||'AI 好友'),createdAt:now()});
+    seen.add(personId);
+   }
+  }
+  post.aiLikes=existingLikes;
+  await putPost(post);
+  posts=await getAll();
+  render();
+  toast(`已生成并发布 ${finalTexts.length} 条评论${likeCandidates.length?'，共同好友也来点赞了':''}`);
+ }catch(error){
+  const message=error?.name==='AbortError'?'生成评论超时，请检查主页 API 或中转站。':'生成评论失败：'+(error?.message||String(error));
+  console.error('[LOVE RECORD Moments] generate comments failed',error);
+  toast(message);
+ }finally{
+  if(button&&button.isConnected){button.disabled=false;button.textContent='生成评论'}
+ }
 }
 async function generateImage(extraPrompt='',characterId=''){const base=String(profile.imageApiBase||'').replace(/\/+$/,'');if(!base||!profile.imageApiKey)throw Error('请先配置生图 API');const resolvedId=characterId===null?'':(characterId||window.activeChatContactId||'');const assets=await getCharacterAssets(resolvedId);const userPrompt=extraPrompt||$('lrmComposePrompt')?.value.trim()||'自然生活感的朋友圈照片，真实摄影风格';const prompt=[assets.prompt,userPrompt].filter(Boolean).join('\n\n');const url=base+(assets.reference?'/images/edits':'/images/generations');let response;if(assets.reference){const blob=await (await fetch(assets.reference)).blob();const form=new FormData();form.append('model',profile.imageModel||'');form.append('prompt',prompt);form.append('image',new File([blob],'reference.png',{type:blob.type||'image/png'}));response=await fetch(url,{method:'POST',headers:{'Authorization':'Bearer '+profile.imageApiKey},body:form})}else{response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+profile.imageApiKey},body:JSON.stringify({model:profile.imageModel||undefined,prompt,n:1,size:'1024x1024'})})}const raw=await response.text();if(!response.ok)throw Error('HTTP '+response.status+' '+raw.slice(0,200));const data=JSON.parse(raw).data?.[0];if(data?.b64_json)return 'data:image/png;base64,'+data.b64_json;if(data?.url)return data.url;throw Error('API 返回中没有图片 data[0].url 或 b64_json')}
 window.LRMomentsGenerateCallImage=async function({characterId,characterIds,characterNames,prompt}={}){
@@ -189,8 +353,75 @@ window.LRMomentsGenerateCallImage=async function({characterId,characterIds,chara
  return {image,hasReference:references.length>0,referenceCount:references.length,characterIds:ids,characterNames:entries.map(x=>x.name),promptUsed:finalPrompt};
 };
 window.LRMomentsTestCharacterPrompt=async function(characterId){const id=String(characterId||'');if(!id)throw Error('没有选择要测试的聊天角色');if(!profile.imageApiBase||!profile.imageApiKey)throw Error('请先在朋友圈「我的设置」中配置并保存生图 API 地址和密钥');const assets=await getCharacterAssets(id);if(!String(assets.prompt||'').trim())throw Error('没有读取到该角色的生图提示词，请先填写并保存聊天设置');const image=await generateImage('请生成此角色的外貌测试图：单人半身肖像，清晰展示发型、五官和整体气质，真实人像摄影风格，纯净背景，不要文字。',id);return {image,hasReference:!!assets.reference,promptUsed:assets.prompt}};
-async function saveSettings(){profile.name=$('lrmName')?.value.trim()||'用户';profile.bio=$('lrmBio')?.value.trim()||'';profile.imageApiBase=$('lrmImageBase')?.value.trim()||'';profile.imageApiKey=$('lrmImageKey')?.value.trim()||'';profile.imageModel=$('lrmImageModel')?.value.trim()||'';profile.auto=!!$('lrmAuto')?.checked;profile.autoHours=Math.max(1,Number($('lrmAutoHours')?.value)||1);if(pickedCover)profile.cover=pickedCover;if(pendingRef==='avatar'&&pickedImage)profile.avatar=pickedImage;if(!(await persistProfile()))return;settingsSnapshot=JSON.parse(JSON.stringify(profile));pickedCover='';pendingRef='';syncAuto();render();toast('保存成功')}
-function syncAuto(){if(intervalId)clearInterval(intervalId);intervalId=null;if(!profile.auto)return;intervalId=setInterval(()=>{if(!document.hidden)generateAI()},Math.max(1,Number(profile.autoHours)||1)*3600000)}
+async function saveSettings(){
+ const wasAuto=!!profile.auto,oldInterval=Math.max(10,Math.min(60,Number(profile.autoIntervalMinutes)||60));
+ profile.name=$('lrmName')?.value.trim()||'用户';profile.bio=$('lrmBio')?.value.trim()||'';
+ profile.imageApiBase=$('lrmImageBase')?.value.trim()||'';profile.imageApiKey=$('lrmImageKey')?.value.trim()||'';profile.imageModel=$('lrmImageModel')?.value.trim()||'';
+ profile.auto=!!$('lrmAuto')?.checked;
+ profile.autoIntervalMinutes=Math.max(10,Math.min(60,Math.round(Number($('lrmAutoInterval')?.value)||oldInterval)));
+ profile.autoHours=profile.autoIntervalMinutes/60;
+ if(!profile.auto){profile.autoNextAt=0;profile.autoPendingAt=0;}
+ else if(!wasAuto||oldInterval!==profile.autoIntervalMinutes||!Number(profile.autoNextAt)){
+  profile.autoPendingAt=0;profile.autoNextAt=now()+profile.autoIntervalMinutes*60000;
+ }
+ if(pickedCover)profile.cover=pickedCover;if(pendingRef==='avatar'&&pickedImage)profile.avatar=pickedImage;
+ if(!(await persistProfile()))return;
+ settingsSnapshot=JSON.parse(JSON.stringify(profile));pickedCover='';pendingRef='';syncAuto();render();toast('保存成功')
+}
+let autoRunning=false;
+const AUTO_LOCK_KEY='lr-moments-auto-publish-lock-v1';
+function autoIntervalMs(){return Math.max(10,Math.min(60,Number(profile.autoIntervalMinutes)||60))*60000}
+async function checkAutoPostDue(forceCatchUp=false){
+ if(!profile.auto||autoRunning||busy)return false;
+ const stamp=now(),interval=autoIntervalMs();
+ if(forceCatchUp&&Number(profile.autoPendingAt)){profile.autoNextAt=stamp;await persistProfile();}
+ if(!Number(profile.autoNextAt)){
+  profile.autoNextAt=Number(profile.autoLastAt)>0?Number(profile.autoLastAt)+interval:stamp+interval;
+  await persistProfile();return false;
+ }
+ if(stamp<Number(profile.autoNextAt))return false;
+ let token='moments-'+stamp+'-'+Math.random().toString(36).slice(2);
+ try{
+  const existing=JSON.parse(localStorage.getItem(AUTO_LOCK_KEY)||'null');
+  if(existing&&Number(existing.expiresAt)>stamp)return false;
+  localStorage.setItem(AUTO_LOCK_KEY,JSON.stringify({token,expiresAt:stamp+180000}));
+ }catch(_){}
+ autoRunning=true;
+ try{
+  // Persist a pending marker before calling the model. If the page is closed mid-request,
+  // the next page load will immediately resume the overdue publication.
+  if(!Number(profile.autoPendingAt))profile.autoPendingAt=Number(profile.autoNextAt)||stamp;
+  profile.autoNextAt=stamp+60000;
+  await persistProfile();
+  const ok=await generateAI({automatic:true});
+  if(!profile.auto){
+   profile.autoNextAt=0;profile.autoPendingAt=0;
+  }else if(ok){
+   profile.autoLastAt=now();profile.autoPendingAt=0;profile.autoNextAt=now()+autoIntervalMs();
+  }else{
+   // Keep the pending marker. Retry shortly while the app is open or on next re-entry.
+   profile.autoNextAt=now()+60000;
+  }
+  await persistProfile();
+  return !!ok;
+ }catch(error){
+  console.error('[LOVE RECORD Moments] overdue auto post failed',error);
+  profile.autoNextAt=now()+60000;
+  await persistProfile().catch(()=>{});
+  return false;
+ }finally{
+  autoRunning=false;
+  try{const lock=JSON.parse(localStorage.getItem(AUTO_LOCK_KEY)||'null');if(lock?.token===token)localStorage.removeItem(AUTO_LOCK_KEY)}catch(_){}
+ }
+}
+function syncAuto(){
+ if(intervalId)clearInterval(intervalId);intervalId=null;
+ if(!profile.auto){profile.autoNextAt=0;profile.autoPendingAt=0;return}
+ // The timer runs even while the document is hidden. When the browser is fully closed,
+ // the persisted due timestamp is checked immediately after the next load.
+ intervalId=setInterval(()=>checkAutoPostDue().catch(error=>console.warn('[LOVE RECORD Moments] auto scheduler error',error)),15000);
+ checkAutoPostDue().catch(error=>console.warn('[LOVE RECORD Moments] initial auto scheduler error',error));
+}
 
 async function loadImageModels(){const base=String($('lrmImageBase')?.value||profile.imageApiBase||'').trim().replace(/\/+$/,'');const key=String($('lrmImageKey')?.value||profile.imageApiKey||'').trim();const status=$('lrmApiStatus');if(!base||!key){if(status)status.textContent='请先填写生图 API 地址和密钥。';return}if(status)status.textContent='正在读取模型列表…';try{const r=await fetch(base+'/models',{headers:{'Authorization':'Bearer '+key,'Accept':'application/json'}});const raw=await r.text();if(!r.ok)throw Error('HTTP '+r.status+' '+raw.slice(0,180));const j=JSON.parse(raw);const models=(j.data||j.models||[]).map(x=>typeof x==='string'?x:x.id||x.name).filter(Boolean);const select=$('lrmImageModel');if(!select)return;select.innerHTML='';if(!models.length)throw Error('接口未返回可选模型');models.forEach(m=>{const o=document.createElement('option');o.value=m;o.textContent=m;select.appendChild(o)});if(profile.imageModel&&models.includes(profile.imageModel))select.value=profile.imageModel;else select.value=models[0];if(status)status.textContent='读取到 '+models.length+' 个模型，请选择后保存。'}catch(e){if(status)status.textContent='读取失败：'+e.message+'。也可以确认该中转站是否支持 /models。'}}
 async function testImageAPI(){const status=$('lrmApiStatus');const base=String($('lrmImageBase')?.value??profile.imageApiBase??'').trim().replace(/\/+$/,'');const key=String($('lrmImageKey')?.value??profile.imageApiKey??'').trim();const model=String($('lrmImageModel')?.value??profile.imageModel??'').trim();if(!base||!key){const msg='请先填写生图 API 反代地址和 API 密钥，然后点击保存或直接测试。';if(status)status.textContent=msg;toast(msg);return}profile.imageApiBase=base;profile.imageApiKey=key;profile.imageModel=model;if(!(await persistProfile()))return;if(status)status.textContent='正在测试生图 API…';toast('正在测试生图 API，请稍候');try{await generateImage('简洁的马卡龙色渐变背景测试图，不含文字与人物',null);if(status)status.textContent='连接成功，已收到图片返回。';toast('生图 API 测试成功')}catch(e){if(status)status.textContent='测试失败：'+(e?.message||String(e));toast('生图 API 测试失败：'+(e?.message||String(e)))}}
@@ -277,6 +508,11 @@ body.chat-conversation-open #lrChatMomentsNav,#chat.is-group-conversation #lrCha
 #lrMomentsRoot .lrm-comments .lrm-reply-comment{border:0;background:transparent;color:#a17db1;font:inherit;font-size:11px;padding:0 3px;margin-left:4px;white-space:nowrap}
 #lrMomentsRoot .lrm-comments p{overflow-wrap:anywhere}
 `;document.head.appendChild(style)}
-async function init(){await readSettings();createRoot();installStyle();watchChat();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&profile.auto)syncAuto()});}
+async function init(){
+ await readSettings();createRoot();installStyle();watchChat();syncAuto();checkAutoPostDue(true).catch(error=>console.warn('[LOVE RECORD Moments] startup catch-up failed',error));
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkAutoPostDue(true).catch(error=>console.warn('[LOVE RECORD Moments] visibility catch-up failed',error))});
+ window.addEventListener('pageshow',()=>checkAutoPostDue(true).catch(error=>console.warn('[LOVE RECORD Moments] pageshow catch-up failed',error)));
+ window.addEventListener('focus',()=>checkAutoPostDue(true).catch(error=>console.warn('[LOVE RECORD Moments] focus catch-up failed',error)));
+}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
