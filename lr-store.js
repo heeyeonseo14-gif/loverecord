@@ -22,7 +22,64 @@
  async function loadPublicApps(){try{const {db}=await initCloud();const snap=await db.collection('lrStoreApps').where('status','==','published').limit(50).get();state.publicApps=snap.docs.map(doc=>({id:doc.id,...doc.data()})).sort((a,b)=>(b.publishedAt||0)-(a.publishedAt||0));state.cloudError='';renderPublicSections();return state.publicApps}catch(e){console.warn('[LR STORE] public catalog unavailable',e);state.publicApps=[];state.cloudError=e.message||'云端连接失败';renderPublicSections();return []}}
  function publicAppRow(app){const installed=state.apps.find(a=>a.publicDocId===app.id);return '<article class="app-row"><div>'+appIconMarkup({icon:app.icon,iconImage:safeImageData(app.iconImage),tone:app.tone})+'</div><div class="app-row-main"><div class="app-row-title">'+esc(app.name)+'</div><div class="app-row-meta">'+esc(app.category||'其他')+' · '+esc(app.creatorName||'LR 创作者')+' · v'+esc(app.version||1)+'</div><div class="app-row-desc">'+esc(app.description||'暂无介绍')+'</div></div><div class="row-actions"><button class="tiny-btn" data-public-detail="'+esc(app.id)+'">详情</button><button class="tiny-btn primary" '+(installed&&installed.remoteVersion===app.version?'disabled':'')+' data-public-install="'+esc(app.id)+'">'+(installed?(installed.remoteVersion===app.version?'已安装':'更新'):'获取')+'</button></div></article>'}
  function renderPublicSections(){const q=state.query.toLowerCase(),cat=state.category;const matches=state.publicApps.filter(a=>(cat==='全部'||a.category===cat)&&(!q||(String(a.name||'')+' '+String(a.description||'')+' '+String(a.category||'')).toLowerCase().includes(q)));const home=$('homePublicApps');if(home)home.innerHTML=matches.slice(0,6).map(publicAppRow).join('')||(state.cloudError?'<div class="empty-state"><div class="empty-icon">☁</div><strong>暂时无法连接公共商店</strong><p>'+esc(state.cloudError)+'</p></div>':'<div class="empty-state"><div class="empty-icon">☁</div><strong>公共应用广场</strong><p>目前还没有公开应用。你可以成为第一位创作者。</p></div>');const games=$('publicGameApps');if(games)games.innerHTML=state.publicApps.filter(a=>a.category==='游戏').map(publicAppRow).join('')||(state.cloudError?'<div class="empty-state">公共商店连接失败：'+esc(state.cloudError)+'</div>':'<div class="empty-state">暂时还没有公开游戏</div>')}
- async function publishLocalApp(id){const app=state.apps.find(a=>a.id===id);if(!app)return;try{if(!confirm('发布后，这个 APP 的名称、介绍、图标和程序代码会立即公开，所有 LOVE RECORD 用户都可以下载。请确认没有放入密码、API Key、私人资料或不属于你的内容。'))return;toast('正在连接公共商店…');const {db,user}=await initCloud();const pkg=JSON.stringify(publicPackage(app));if(bytesOf(pkg)>STORE_PACKAGE_MAX)throw new Error('应用包超过 650 KB。请压缩图片或删减资源后再发布。');const docId=(user.uid+'_'+app.id).replace(/[^a-zA-Z0-9_-]/g,'_');const ref=db.collection('lrStoreApps').doc(docId);const old=await ref.get();if(old.exists&&old.data().ownerUid!==user.uid)throw new Error('应用标识冲突，请复制作品后重新保存');const now=Date.now(),version=old.exists?(Number(old.data().version)||1)+1:1,batch=db.batch();batch.set(ref.collection('packages').doc('v'+version),{appPackage:pkg,version,updatedAt:now});batch.set(ref,{ownerUid:user.uid,creatorName:'LR 创作者',name:app.name,description:app.description||'',category:app.category||'其他',icon:app.icon||'✧',iconImage:(safeImageData(app.iconImage)&&app.iconImage.length<=40000)?app.iconImage:'',tone:app.tone||'lav',version,status:'published',publishedAt:old.exists?(old.data().publishedAt||now):now,updatedAt:now});await batch.commit();app.publicDocId=docId;app.published=true;app.remoteVersion=version;await dbRequest(APP_STORE,'readwrite','put',app);await loadApps();await loadPublicApps();renderAll();toast(old.exists?'公共应用已更新':'已发布到 LR STORE');if(state.view==='detail')openDetail(id)}catch(e){console.error('[LR STORE] publish failed',e);toast('发布失败：'+(e.message||'请检查网络与 Firebase 设置'))}}
+ async function publishLocalApp(id){
+  const app=state.apps.find(a=>a.id===id);if(!app)return;
+  let stage='准备发布';
+  try{
+    if(!confirm('发布后，这个 APP 的名称、介绍、图标和程序代码会立即公开，所有 LOVE RECORD 用户都可以下载。请确认没有放入密码、API Key、私人资料或不属于你的内容。'))return;
+    toast('正在连接公共商店…');
+    stage='建立 Firebase 身份';
+    const {db,user}=await initCloud();
+    const pkg=JSON.stringify(publicPackage(app));
+    if(bytesOf(pkg)>STORE_PACKAGE_MAX)throw new Error('应用包超过 650 KB。请压缩图片或删减资源后再发布。');
+    const docId=(user.uid+'_'+app.id).replace(/[^a-zA-Z0-9_-]/g,'_');
+    const ref=db.collection('lrStoreApps').doc(docId);
+
+    // A first-time publish has no public document yet. Do NOT read that missing
+    // document: current Firestore rules intentionally allow reads only for
+    // published entries or owned existing entries, so a get() on a missing doc
+    // is denied before the create batch can run.
+    let oldExists=false,oldData=null;
+    const isKnownPublished=!!app.publicDocId&&app.publicDocId===docId&&app.published===true;
+    if(isKnownPublished){
+      stage='读取已发布版本';
+      const oldSnap=await ref.get();
+      if(oldSnap.exists){
+        oldData=oldSnap.data();
+        if(oldData.ownerUid!==user.uid)throw new Error('应用标识冲突，请复制作品后重新保存');
+        oldExists=true;
+      }else{
+        // A stale local publication marker is treated as a fresh publish.
+        oldExists=false;oldData=null;
+      }
+    }
+
+    stage='上传应用包和公开资料';
+    const now=Date.now(),version=oldExists?(Number(oldData.version)||1)+1:1;
+    const batch=db.batch();
+    batch.set(ref.collection('packages').doc('v'+version),{appPackage:pkg,version,updatedAt:now});
+    batch.set(ref,{
+      ownerUid:user.uid,creatorName:'LR 创作者',name:app.name,
+      description:app.description||'',category:app.category||'其他',
+      icon:app.icon||'✧',
+      iconImage:(safeImageData(app.iconImage)&&app.iconImage.length<=40000)?app.iconImage:'',
+      tone:app.tone||'lav',version,status:'published',
+      publishedAt:oldExists?(oldData.publishedAt||now):now,updatedAt:now
+    });
+    await batch.commit();
+
+    stage='保存本机发布状态';
+    app.publicDocId=docId;app.published=true;app.remoteVersion=version;
+    await dbRequest(APP_STORE,'readwrite','put',app);
+    await loadApps();await loadPublicApps();renderAll();
+    toast(oldExists?'公共应用已更新':'已发布到 LR STORE');
+    if(state.view==='detail')openDetail(id);
+  }catch(e){
+    console.error('[LR STORE] publish failed at '+stage,e);
+    const code=e?.code?String(e.code)+' · ':'';
+    toast('发布失败（'+stage+'）：'+code+(e.message||'请检查网络与 Firebase 设置'));
+  }
+}
  async function unpublishLocalApp(id){const app=state.apps.find(a=>a.id===id);if(!app?.publicDocId)return;try{if(!confirm('确定将这个 APP 从公共商店下架吗？其他用户将无法再获取；已经安装的用户仍可继续使用。'))return;const {db,user}=await initCloud();const ref=db.collection('lrStoreApps').doc(app.publicDocId);const snap=await ref.get();if(snap.exists&&snap.data().ownerUid!==user.uid)throw new Error('只有原发布者可以下架');const packages=await ref.collection('packages').get();for(let i=0;i<packages.docs.length;i+=450){const batch=db.batch();packages.docs.slice(i,i+450).forEach(d=>batch.delete(d.ref));await batch.commit()}if(snap.exists)await ref.delete();app.publicDocId='';app.published=false;app.remoteVersion=0;await dbRequest(APP_STORE,'readwrite','put',app);await loadApps();await loadPublicApps();renderAll();toast('应用已从公共商店下架');if(state.view==='detail')openDetail(id)}catch(e){console.error('[LR STORE] unpublish failed',e);toast('下架失败：'+(e.message||'请稍后重试'))}}
  async function installPublicApp(docId){try{let remote=state.publicApps.find(a=>a.id===docId);if(!remote){await loadPublicApps();remote=state.publicApps.find(a=>a.id===docId)}if(!remote)throw new Error('找不到这个公共应用');const {db}=await initCloud();const snap=await db.collection('lrStoreApps').doc(docId).get();if(!snap.exists||snap.data().status!=='published')throw new Error('应用已下架或不存在');remote={id:snap.id,...snap.data()};const packageSnap=await db.collection('lrStoreApps').doc(docId).collection('packages').doc('v'+remote.version).get();if(!packageSnap.exists)throw new Error('应用版本文件不存在');const raw=String(packageSnap.data().appPackage||'');if(!raw||bytesOf(raw)>STORE_PACKAGE_MAX)throw new Error('应用包无效或超过大小限制');const pkg=JSON.parse(raw);if(pkg.schemaVersion!==1||!pkg.name||!['code','visual'].includes(pkg.mode))throw new Error('暂不支持这个应用包版本');const existing=state.apps.find(a=>a.publicDocId===docId);const localId=existing?.id||('remote_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8));const app={id:localId,name:String(pkg.name).slice(0,30),description:String(pkg.description||'').slice(0,90),category:String(pkg.category||'其他'),icon:String(pkg.icon||'✧'),iconImage:safeImageData(pkg.iconImage),tone:String(pkg.tone||'lav'),mode:pkg.mode,components:Array.isArray(pkg.components)?pkg.components:[],html:String(pkg.html||''),css:String(pkg.css||''),js:String(pkg.js||''),installed:true,createdAt:existing?.createdAt||Date.now(),updatedAt:Date.now(),publicDocId:docId,remoteVersion:Number(remote.version)||1,published:true,source:'lr-store'};await dbRequest(APP_STORE,'readwrite','put',app);await loadApps();renderAll();try{parent.postMessage({type:'LR_STORE_REFRESH_LAUNCHER'},'*')}catch{}toast(existing?'应用已更新，原有数据已保留':'应用已下载并安装到手机');if(state.selectedPublicId===docId)openPublicDetail(docId);}catch(e){console.error('[LR STORE] install failed',e);toast('获取失败：'+(e.message||'请稍后重试'))}}
  function openPublicDetail(id){const app=state.publicApps.find(a=>a.id===id);if(!app)return;const installed=state.apps.find(a=>a.publicDocId===id);$('detailContent').innerHTML='<div class="detail-hero"><div>'+appIconMarkup(app)+'</div><div><h2>'+esc(app.name)+'</h2><p>'+esc(app.category||'其他')+' · '+esc(app.creatorName||'LR 创作者')+' · v'+esc(app.version||1)+'</p><p style="margin-top:5px">'+esc(app.description||'暂无介绍')+'</p></div></div><div class="detail-actions"><button class="primary-btn" data-public-install="'+esc(id)+'" '+(installed&&installed.remoteVersion===app.version?'disabled':'')+'> '+(installed?(installed.remoteVersion===app.version?'已安装':'更新应用'):'获取并安装')+'</button></div><div class="detail-section"><h3>应用说明</h3><p>这是 LOVE RECORD 用户公开分享的应用。安装后，应用数据只保存在你自己的设备中，与作者及其他用户隔离。</p></div><div class="detail-section"><h3>发布信息</h3><p>发布者：'+esc(app.creatorName||'LR 创作者')+'<br>版本：v'+esc(app.version||1)+'<br>最后更新：'+(app.updatedAt?new Date(app.updatedAt).toLocaleDateString():'—')+'</p></div>';state.selectedPublicId=id;setView('detail')}
