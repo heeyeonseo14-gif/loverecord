@@ -100,7 +100,7 @@ body{background:#f7f7f7;color:#171717;padding:12px 13px 30px;font-family:var(--l
     <section class="panel"><h2>BACKGROUND · 桌面背景</h2><div class="grid" id="backgroundGrid"></div><label for="bgFile">BACKGROUND PHOTO · 上传桌面壁纸</label><input id="bgFile" type="file" accept="image/*"><div class="hint">壁纸只应用到主页桌面，不改变聊天和空间的独立背景。</div><button class="action" id="clearPhoto" type="button" style="width:100%;margin-top:12px">移除自定义背景照片</button></section>
   </div>
   <div class="settings-content" data-settings-content="bubble" hidden>
-    <section class="panel"><h2>CHAT BUBBLE · 聊天气泡预览</h2><p class="hint">下面的 CSS 是全局聊天气泡样式；每位联系人的原有独立聊天 CSS 仍然保留。</p>
+    <section class="panel"><h2>CHAT BUBBLE · 聊天气泡预览</h2><p class="hint">下面的 CSS 会同步作用于单聊与群聊；群聊仍可在群聊设置中使用独立自定义 CSS 覆盖全局样式。</p>
       <div class="bubble-live-preview" id="bubbleLivePreview"><div class="bubble-demo ai lr-bubble lr-bubble-ai" id="bubbleDemoAI">今天下班一起去吃饭吗？</div><div class="bubble-demo user lr-bubble lr-bubble-user" id="bubbleDemoUser">好呀！我已经开始期待了。</div><div class="bubble-demo ai lr-bubble lr-bubble-ai" id="bubbleDemoAI2">那就说好了，不许迟到。</div></div>
     </section>
     <section class="panel"><h2>CUSTOM CSS · 自定义气泡 CSS</h2><p class="hint">只允许编辑气泡外观。使用下面三个选择器，不会影响聊天输入框、背景、按钮或其他页面。</p>
@@ -255,7 +255,7 @@ function compileBubbleCss(raw,target='app'){
  if(/<\/style|url\s*\(|expression\s*\(|javascript:|@import|@charset|behavior\s*:|position\s*:/i.test(src))throw new Error('检测到不允许的 CSS 内容');
  const clean=src.replace(/\/\*[\s\S]*?\*\//g,'');if((clean.match(/{/g)||[]).length!==(clean.match(/}/g)||[]).length)throw new Error('CSS 大括号不匹配');
  const blocks=clean.match(/[^{}]+\{[^{}]*\}/g)||[];if(clean.trim()&&!blocks.length)throw new Error('没有找到有效的 CSS 规则');
- const mapped={'.lr-bubble':'#chatMessages .chat-message-row .chat-bubble:not(.lr-transfer-bubble)','.lr-bubble-ai':'#chatMessages .chat-message-row.ai .chat-bubble:not(.lr-transfer-bubble)','.lr-bubble-user':'#chatMessages .chat-message-row.user .chat-bubble:not(.lr-transfer-bubble)'};
+ const mapped={'.lr-bubble':'#chatMessages .chat-message-row .chat-bubble:not(.lr-transfer-bubble),#lrGroupConversation .lr-group-message-bubble:where(:not(.lr-transfer-bubble))','.lr-bubble-ai':'#chatMessages .chat-message-row.ai .chat-bubble:not(.lr-transfer-bubble),#lrGroupConversation :where(.lr-group-message-row.is-character) .lr-group-message-bubble:where(:not(.lr-transfer-bubble))','.lr-bubble-user':'#chatMessages .chat-message-row.user .chat-bubble:not(.lr-transfer-bubble),#lrGroupConversation :where(.lr-group-message-row.is-user) .lr-group-message-bubble:where(:not(.lr-transfer-bubble))'};
  const preview={'.lr-bubble':'.lr-bubble','.lr-bubble-ai':'.lr-bubble-ai','.lr-bubble-user':'.lr-bubble-user'};
  const out=[];
  for(const block of blocks){const i=block.indexOf('{'),selectors=block.slice(0,i).split(',').map(x=>x.trim());const body=block.slice(i+1,-1),decl=[];

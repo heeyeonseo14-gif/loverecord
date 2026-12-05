@@ -90,7 +90,7 @@ function groupMessageBody(m){
   return `<div class="lr-group-transfer-card ${canResolve?'is-actionable':''}" ${canResolve?`role="button" tabindex="0" data-lr-group-transfer="${esc(m.id)}"`:''}><small>LOVE RECORD · A LITTLE GIFT</small><strong>${esc(m.currency||'￥')}${esc(m.amount||'0.00')}</strong><span>${esc(m.note||'给你的小心意')}</span><span class="lr-group-transfer-state">${status|| (canResolve?'点击查看 · 接收或退还':'模拟转账卡')}</span></div>`;
  }
  if(m.kind==='location'){const place=String(m.place||m.text||'未填写地点');const url='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(place);return `<a class="lr-group-location-card" href="${esc(url)}" target="_blank" rel="noopener"><b>⌖　位置分享</b><span>${esc(place)}</span>${m.note?`<small>${esc(m.note)}</small>`:''}<small>点击打开地图搜索</small></a>`}
- if(m.kind==='order'){const items=Array.isArray(m.orderItems)?m.orderItems.map(x=>`${esc(x.name||'商品')} × ${Number(x.qty)||1}`).join('、'):esc(m.text||'订单已创建');const aiOrder=m.arrangedBy==='character';return `<div class="lr-group-order-card"><small>LOVE RECORD · ${m.orderKind==='food'?'FOOD ORDER':'SHOPPING ORDER'}</small><strong>${m.orderKind==='food'?'外卖订单':'购物订单'}</strong><span>${items||'订单已创建'}</span><b>${aiOrder?'TA 请客 · 无需付款':'￥'+(Number(m.orderTotal)||0).toFixed(2)}</b><small>${aiOrder?'角色已安排模拟配送　 ·　':''}订单号：${esc(m.orderNo||'—')}</small></div>`}
+ if(m.kind==='order'){const items=Array.isArray(m.orderItems)?m.orderItems.map(x=>`${esc(x.name||'商品')} × ${Number(x.qty)||1}`).join('、'):esc(m.text||'订单已创建');const aiOrder=m.arrangedBy==='character',treatName=String(m.senderNameSnapshot||'TA');return `<div class="lr-group-order-card"><small>LOVE RECORD · ${m.orderKind==='food'?'FOOD ORDER':'SHOPPING ORDER'}</small><strong>${m.orderKind==='food'?'外卖订单':'购物订单'}</strong><span>${items||'订单已创建'}</span><b>${aiOrder?esc(treatName)+' 请客 · 无需付款':'￥'+(Number(m.orderTotal)||0).toFixed(2)}</b><small>${aiOrder?'模拟订单 · 送达进度会在这里更新　 ·　':''}订单号：${esc(m.orderNo||'—')}</small></div>`}
  return safeMessageText(m.text||'');
 }
 function groupMessageQuoteMarkup(m){
@@ -102,7 +102,7 @@ function groupMessageMarkup(m,group){
  if(m.kind==='call-summary'){const c=m.callSummary||{},seconds=Math.max(0,Math.floor((Number(c.durationMs)||0)/1000)),duration=[Math.floor(seconds/3600),Math.floor(seconds%3600/60),seconds%60].map(n=>String(n).padStart(2,'0')).join(':'),markup=window.LRCallSystem?.formatSummary?.(c)||`<div class="lr-call-summary-row"><article class="lr-call-summary-card"><span class="lr-call-summary-icon">${c.mode==='video'?'▣':'☎'}</span><span class="lr-call-summary-copy"><strong>${c.status==='missed'?'未接来电':c.status==='declined'?'已拒绝':'已结束通话'}</strong><small>${c.mode==='video'?'视频通话':'语音通话'} · ${duration}</small></span></article></div>`;return `<div class="lr-group-call-summary" data-group-message-id="${esc(m.id)}" data-created-at="${Number(m.createdAt)||0}">${markup}</div>`;}
  if(m.senderType==='system')return `<div class="lr-group-system-message ${selected?'is-selected':''}" data-group-message-id="${esc(m.id)}" data-created-at="${Number(m.createdAt)||0}"><span>${esc(m.text||'')}</span></div>`;
  const isUser=m.senderType==='user';const name=isUser?groupUserNickname(group):(m.senderNameSnapshot||getName(m.senderId));
- return `<article class="lr-group-message-row ${isUser?'is-user':'is-character'} ${selected?'is-selected':''}" data-group-message-id="${esc(m.id)}" data-created-at="${Number(m.createdAt)||0}"><div class="lr-group-message-avatar">${messageAvatar(m,group)}</div><div class="lr-group-message-content"><div class="lr-group-message-name">${esc(name)} <time>${esc(timeLabel(m.createdAt))}</time></div>${groupMessageQuoteMarkup(m)}<div class="lr-group-message-bubble ${m.kind==='image'?'has-image':''} ${m.kind==='sticker'?'has-sticker':''}">${groupMessageBody(m)}</div></div></article>`;
+ return `<article class="lr-group-message-row ${isUser?'is-user':'is-character'} ${selected?'is-selected':''}" data-group-message-id="${esc(m.id)}" data-created-at="${Number(m.createdAt)||0}"><div class="lr-group-message-avatar">${messageAvatar(m,group)}</div><div class="lr-group-message-content"><div class="lr-group-message-name">${esc(name)} <time>${esc(timeLabel(m.createdAt))}</time></div>${groupMessageQuoteMarkup(m)}<div class="lr-group-message-bubble ${m.kind==='transfer'?'lr-transfer-bubble':''} ${m.kind==='image'?'has-image':''} ${m.kind==='sticker'?'has-sticker':''}">${groupMessageBody(m)}</div></div></article>`;
 }
 async function hydrateGroupAttachments(root=$('lrGroupMessages')){
  const bridge=window.LRChatInteractionV11;if(!root)return;
@@ -386,7 +386,7 @@ async function generateGroupTurn(group,userMessage,turn){
   if(marketOrderIntent)stickerEnabled=false;
   const stickerItems=stickerEnabled?await getUsableGroupStickers():[];
   if(stickerEnabled&&!stickerItems.length)console.warn('[LOVE RECORD] sticker sync is on, but no readable saved sticker images were found.');
-  const orderSystemRule=marketOrderIntent?`\n【本轮生活集市订单模式】用户明确要求点单，或正在接受群内角色刚刚提出的点单邀请。请由被点名的角色优先回应；未点名时由最合适的角色回应。先读取以下真实商品目录，只能选择目录中存在的商品：\n${marketCatalogPrompt}\n不得编造商品、价格、商家或菜单中不存在的商品。若用户指定商品不在目录，明确告知暂时没有，并列出现有可选项，不要擅自替换，也不要输出订单指令。若用户只表示可以/都行/你决定，可从目录中选择 1–2 项。确认商品存在后，在角色回复末尾另起一行输出 [[LR_AI_ORDER:${marketOrderKind}|商品完整名称]]。这是角色请客的模拟订单，user 不需要支付任何费用；前端只显示商品名称、收货人和地址确认表单，不显示应付金额或付款按钮；确认地址后再模拟配送。本轮严禁发送表情包、贴图或任何 sticker 标记。`:' ';
+  const orderSystemRule=marketOrderIntent?`\n【本轮生活集市订单模式】用户明确提出点单，或正在接受群内角色刚刚提出的点单邀请。请由被点名的角色优先回应；未点名时由最合适的角色回应。必须继续保持群聊的自然交流感：先像角色本人一样接住用户的话，可以带一点群友之间的接话、玩笑、关心或日常互动；不要切换成客服、导购或系统播报口吻。严禁使用“我刚看过生活集市现有菜单”“我已为你安排好订单”“你只需要确认……”等模板式说明，也不要向用户解释前端结算流程。\n先读取以下真实商品目录，只能选择目录中存在的商品：\n${marketCatalogPrompt}\n不得编造商品、价格、商家或菜单中不存在的商品。若用户指定商品不在目录，角色应以符合自己人设的自然说法告诉用户暂时买不到，并可顺口提出现有真实选项，不要擅自替换，也不要输出订单指令。若用户只表示可以/都行/你决定，可从目录中选择 1–2 项。确认商品存在后，在对应角色的自然聊天内容之后，另起一行输出 [[LR_AI_ORDER:${marketOrderKind}|商品完整名称]]；机器指令不得写进给用户看的台词。订单是角色请客的本地模拟订单，用户不需要付款；前端会打开收货信息确认页，用户确认后再模拟配送。不要在角色台词里解释这些技术流程。本轮严禁发送表情包、贴图或任何 sticker 标记。`:' ';
   const system=buildGroupSystem(group,members,history,stickerItems,stickerEnabled)+orderSystemRule;
   const mentionNames=members.filter(m=>activeUserText.includes('@'+m.name)||activeUserText.includes('@'+getName(m.contactId))).map(m=>m.name||getName(m.contactId));
   const imageContext=await buildGroupImageContext(historyMsgs);
@@ -510,23 +510,22 @@ async function generateGroupTurn(group,userMessage,turn){
    const markerSelected=groupOrderSpec&&groupOrderSpec.kind===kind?(window.LoveRecordLifeApps.findProductsInText?.(kind,groupOrderSpec.keyword)||[]):[];
    const replySelected=!userSelected.length&&!markerSelected.length&&/(?:我给你|我帮你|替你|为你|帮你).{0,16}(?:安排|点|买|选)/i.test(allReplyText)?(window.LoveRecordLifeApps.findProductsInText?.(kind,allReplyText)||[]):[];
    const unlistedUser=window.LoveRecordLifeApps.unlistedProductRequest?.(kind,activeUserText)||'';
+   const unlistedMarker=!userSelected.length&&groupOrderSpec&&groupOrderSpec.kind===kind&&!markerSelected.length?String(groupOrderSpec.keyword||'').trim():'';
+   const unlistedRequest=unlistedUser||unlistedMarker;
    let selected=userSelected.length?userSelected:(markerSelected.length?markerSelected:replySelected);
-   if(!unlistedUser&&!selected.length)selected=window.LoveRecordLifeApps.chooseCatalogProduct?.(kind,String(actor?.contactId||group.id)+'|'+activeUserText)||[];
-   if(actor&&!unlistedUser&&selected.length){
-    // Keep only one explicit, catalogue-backed character message in an order turn.
-    // This prevents a model-invented dish name from remaining in the group transcript.
-    const exactNames=selected.map(x=>x.name).join('、');
-    outgoing.splice(0,outgoing.length);
-    outgoing.push({senderType:'character',senderId:String(actor.contactId),senderNameSnapshot:String(actor.name||getName(actor.contactId)),senderRoleSnapshot:String(actor.role||''),turnId:turn.id,text:'我刚看过生活集市现有菜单，给你选了「'+exactNames+'」。你只需要确认收货人和地址，这单我请客，不用付款 ♡'});
+   if(!unlistedRequest&&!selected.length)selected=window.LoveRecordLifeApps.chooseCatalogProduct?.(kind,String(actor?.contactId||group.id)+'|'+activeUserText)||[];
+   if(actor&&!unlistedRequest&&selected.length){
+    // Keep the model's original in-character group dialogue. The order itself is
+    // represented by the checkout flow/card; do not inject a second robotic sentence.
     const orderResult=await window.LoveRecordLifeApps.createAIOrderForContext(kind,{chatContextType:'group',groupId:String(group.id),groupName:String(group.name||'群聊'),contactId:String(actor.contactId||''),contactName:String(actor.name||getName(actor.contactId)||'群成员'),recipientName:(String(groupUserNickname(group)||'我').trim()===String(actor.name||getName(actor.contactId)||'').trim()?'我':groupUserNickname(group))},selected.map(x=>x.name),{allowDefault:false});
-    if(orderResult.ok)notify((actor?.name||'角色')+' 已为你选好商品，请确认收货地址 ♡');
-    else{outgoing.splice(0,outgoing.length);outgoing.push({senderType:'character',senderId:String(actor.contactId),senderNameSnapshot:String(actor.name||getName(actor.contactId)),senderRoleSnapshot:String(actor.role||''),turnId:turn.id,text:'我暂时没能打开生活集市结算页：'+(orderResult.reason||'请稍后重试')+'。'});notify('生活集市暂时无法准备订单：'+(orderResult.reason||'请稍后重试'))}
-   }else if(actor){
-    const options=(marketCatalog||[]).slice(0,10).map(x=>x.name).join('、');
-    const message=unlistedUser?'我刚核对了生活集市，目前没有「'+unlistedUser+'」。现在实际能选的是：'+(options||'暂时没有可选商品')+'。你选一个，或者告诉我“你来挑”，我只会从这些现有商品里安排。':'生活集市目前还没有可用商品。你可以先添加自定义商品，再让我帮你安排。';
-    outgoing.splice(0,outgoing.length);
-    outgoing.push({senderType:'character',senderId:String(actor.contactId),senderNameSnapshot:String(actor.name||getName(actor.contactId)),senderRoleSnapshot:String(actor.role||''),turnId:turn.id,text:message});
-    notify(unlistedUser?'这个商品目前不在生活集市菜单里':'生活集市当前没有可用商品');
+    if(orderResult.ok)notify('商品已经选好，去确认一下收货信息吧 ♡');
+    else notify('这次没有成功准备订单：'+(orderResult.reason||'请稍后重试')+'。群聊消息已保留，可以再试一次。');
+   }else if(actor&&unlistedRequest){
+    // The model has already been instructed to explain unavailable catalogue items
+    // naturally. Keep that reply instead of replacing it with a canned menu message.
+    notify('这个商品目前不在生活集市菜单里，已保留角色的回复。');
+   }else if(actor&&marketOrderIntent&&!marketCatalog.length){
+    notify('生活集市暂时没有可用商品，已保留群聊内容。');
    }
   }
   for(let index=0;index<outgoing.length&&count<limit;index++){
@@ -646,9 +645,9 @@ function installStyles(){if($('lrGroupChatStyles'))return;const st=document.crea
 .chat-page.is-group-conversation .lr-group-message-row.is-character{justify-content:flex-start!important}
 .chat-page.is-group-conversation .lr-group-message-avatar{width:30px!important;height:30px!important;min-width:30px!important;border-radius:10px!important}
 .chat-page.is-group-conversation .lr-group-message-content{max-width:min(82%,430px)!important;gap:4px!important}
-.chat-page.is-group-conversation .lr-group-message-bubble{max-width:100%!important;padding:11px 14px!important;border-radius:16px!important;font-size:14px!important;line-height:1.65!important;box-shadow:0 2px 7px rgba(65,48,76,.035)!important}
-.chat-page.is-group-conversation .lr-group-message-row.is-character .lr-group-message-bubble{border-top-left-radius:5px!important;background:#fff!important;color:#39333e!important}
-.chat-page.is-group-conversation .lr-group-message-row.is-user .lr-group-message-bubble{border-top-right-radius:5px!important;background:var(--lr-accent,#b99fc8)!important;color:#fff!important}
+.chat-page.is-group-conversation .lr-group-message-bubble{max-width:100%;padding:11px 14px;border-radius:16px;font-size:14px;line-height:1.65;box-shadow:0 2px 7px rgba(65,48,76,.035)}
+.chat-page.is-group-conversation .lr-group-message-row.is-character .lr-group-message-bubble{border-top-left-radius:5px;background:#fff;color:#39333e}
+.chat-page.is-group-conversation .lr-group-message-row.is-user .lr-group-message-bubble{border-top-right-radius:5px;background:var(--lr-accent,#b99fc8);color:#fff}
 .chat-page.is-group-conversation .lr-group-message-name{font-size:10px!important;color:#988b9f!important;padding:0 4px!important}
 .chat-page.is-group-conversation .lr-group-compose{
  flex:none!important;align-items:flex-end!important;gap:8px!important;margin:0!important;padding:8px!important;
@@ -713,7 +712,7 @@ body.chat-conversation-open .nav{display:none!important}
 body.chat-conversation-open{padding-bottom:0!important;overflow:hidden!important}
 @media(max-width:420px){
  .chat-page.is-group-conversation{padding-left:14px!important;padding-right:14px!important}
- .chat-page.is-group-conversation .lr-group-message-bubble{font-size:13px!important}
+ .chat-page.is-group-conversation .lr-group-message-bubble{font-size:13px}
 }
 `;st.textContent += `
 .lr-group-time-divider{display:flex;align-items:center;justify-content:center;gap:10px;margin:13px 0;color:#9b8fa3;font-size:10px;letter-spacing:.04em}.lr-group-time-divider:before,.lr-group-time-divider:after{content:'';height:1px;flex:1;max-width:72px;background:rgba(140,130,145,.2)}.lr-group-time-divider span{padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.64);border:1px solid rgba(255,255,255,.8)}
