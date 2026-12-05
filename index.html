@@ -1772,20 +1772,26 @@ body.music-open.dark-mode #music.active::before{background-image:linear-gradient
   <div class="lr-group-messages" id="lrGroupMessages"></div>
   <div class="lr-group-message-toolbar" id="lrGroupMessageToolbar" hidden></div>
   <div class="lr-group-compose">
-   <button class="lr-group-plus" id="lrGroupPlus" type="button" aria-label="更多群聊功能">＋</button>
-   <div class="lr-group-plus-menu" id="lrGroupPlusMenu" hidden>
-    <button type="button" data-lr-group-action="image">▧　发送图片</button>
-    <button type="button" data-lr-group-action="sticker">♡　发送表情包</button>
-    <button type="button" data-lr-group-action="transfer">↗　转账</button>
-    <button type="button" data-lr-group-action="location">⌖　发送位置</button>
-    <button type="button" data-lr-group-action="voice-call">♬　语音通话</button>
-    <button type="button" data-lr-group-action="video-call">▣　视频通话</button>
-    <button type="button" data-lr-group-action="call-permission">♧　角色主动来电权限</button>
-    <button type="button" data-lr-group-action="call-history">◷　通话记录</button>
-    <button type="button" data-lr-group-action="schedule">◷　角色行程</button>
-    <button type="button" data-lr-group-action="thought">♡　角色心声</button>
-    <button type="button" data-lr-group-action="journal">▤　日记</button>
-    <button type="button" data-lr-group-action="market">🛍　生活集市 · 外卖 / 购物</button>
+   <button class="lr-group-plus" id="lrGroupPlus" type="button" aria-label="更多群聊功能" aria-controls="lrGroupPlusMenu" aria-expanded="false">＋</button>
+   <div class="lr-group-plus-menu lr-chat-action-overlay" id="lrGroupPlusMenu" hidden>
+    <button type="button" class="lr-chat-action-backdrop" data-menu-close aria-label="关闭更多群聊功能"></button>
+    <section class="lr-chat-action-sheet" role="dialog" aria-modal="true" aria-label="更多群聊功能">
+     <div class="lr-chat-action-head"><strong class="lr-chat-action-title">更多功能</strong><button type="button" class="lr-chat-action-close" data-menu-close aria-label="关闭">×</button></div>
+     <div class="lr-chat-action-grid">
+      <button type="button" class="lr-chat-action-item" data-lr-group-action="image"><span class="lr-chat-action-icon">▧</span><span class="lr-chat-action-label">发送图片</span></button>
+      <button type="button" class="lr-chat-action-item" data-lr-group-action="sticker"><span class="lr-chat-action-icon">♡</span><span class="lr-chat-action-label">发送表情包</span></button>
+      <button type="button" class="lr-chat-action-item" data-lr-group-action="transfer"><span class="lr-chat-action-icon">↗</span><span class="lr-chat-action-label">转账</span></button>
+      <button type="button" class="lr-chat-action-item" data-lr-group-action="location"><span class="lr-chat-action-icon">⌖</span><span class="lr-chat-action-label">发送位置</span></button>
+      <button type="button" class="lr-chat-action-item" data-lr-group-action="voice-call"><span class="lr-chat-action-icon">♬</span><span class="lr-chat-action-label">语音通话</span></button>
+      <button type="button" class="lr-chat-action-item" data-lr-group-action="video-call"><span class="lr-chat-action-icon">▣</span><span class="lr-chat-action-label">视频通话</span></button>
+      <button type="button" class="lr-chat-action-item" data-lr-group-action="call-permission"><span class="lr-chat-action-icon">♧</span><span class="lr-chat-action-label">主动来电权限</span></button>
+      <button type="button" class="lr-chat-action-item" data-lr-group-action="call-history"><span class="lr-chat-action-icon">◷</span><span class="lr-chat-action-label">通话记录</span></button>
+      <button type="button" class="lr-chat-action-item" data-lr-group-action="schedule"><span class="lr-chat-action-icon">◷</span><span class="lr-chat-action-label">角色行程</span></button>
+      <button type="button" class="lr-chat-action-item" data-lr-group-action="thought"><span class="lr-chat-action-icon">♡</span><span class="lr-chat-action-label">角色心声</span></button>
+      <button type="button" class="lr-chat-action-item" data-lr-group-action="journal"><span class="lr-chat-action-icon">▤</span><span class="lr-chat-action-label">日记</span></button>
+      <button type="button" class="lr-chat-action-item" data-lr-group-action="market"><span class="lr-chat-action-icon">▣</span><span class="lr-chat-action-label">生活集市</span></button>
+     </div>
+    </section>
    </div>
    <button class="lr-group-at" id="lrGroupMention" type="button" aria-label="提及成员">@</button>
    <textarea id="lrGroupInput" rows="1" placeholder="发送群聊消息……"></textarea>
@@ -3651,7 +3657,7 @@ if(loveIntro){
   <script src="./chat-save-fix.js?v=100"></script>
   <script src="./chat-bubble-split.js?v=18"></script>
   <script src="./chat-interaction-v9.js?v=30"></script>
-  <script src="./chat-interaction-v11.js?v=52"></script>
+  <script src="./chat-interaction-v11.js?v=53"></script>
   <script src="./chat-ux-v13.js?v=100"></script>
   
   <script src="./chat-css-unify.js?v=19"></script>
@@ -3976,7 +3982,7 @@ body.lr-user-app-open{overflow:hidden}
 </div>
 <script src="./lr-store-runtime.js?v=3"></script>
 <script src="./home-fixed-layout-v1.js?v=9"></script>
-<script src="./lr-group-chat-v1.js?v=32"></script>
+<script src="./lr-group-chat-v1.js?v=33"></script>
   <script src="./lr-call-system-v1.js?v=7"></script>
 <script src="./lr-sticker-center-v1.js?v=5"></script>
 <script src="./firebase-config.js?v=7"></script>

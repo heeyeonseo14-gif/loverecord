@@ -706,7 +706,43 @@ async function generateGroupDiary(){const id=activeGroupId;if(!id)return;const g
 async function saveGroupDiary(){const id=activeGroupId;if(!id)return;const group=await getOne(STORE_GROUPS,id);if(!group)return;const title=String($('lrGroupDiaryTitle').value||'').trim()||'群聊日记',content=String($('lrGroupDiaryContent').value||'').trim(),mood=String($('lrGroupDiaryMood').value||'').trim(),authorId=$('lrGroupDiaryAuthor').value,person=authorId==='user'?null:getPerson(authorId);if(!content){notify('先写一点日记内容，或让 AI 帮你整理');return}if(!window.LRDiaryGroupAPI?.addEntry){notify('日记模块尚未就绪，请刷新后重试');return}try{await window.LRDiaryGroupAPI.addEntry({authorType:person?'ai':'user',authorName:person?.name||'我',contactId:person?String(person.id):'',contactName:person?.name||'',groupId:String(group.id),groupName:String(group.name||'群聊'),title,mood,content,source:'group-chat-diary'});$('lrGroupDiaryStatus').textContent='已保存到日记本 ♡';notify('群聊日记已保存 ♡')}catch(err){$('lrGroupDiaryStatus').textContent='保存失败：'+err.message;notify('群聊日记保存失败：'+err.message)}}
 async function openGroupMarket(){const id=activeGroupId;if(!id)return;const group=await getOne(STORE_GROUPS,id);if(!group)return;const context={groupId:String(group.id),groupName:String(group.name||'群聊'),kind:'food',at:Date.now()};try{sessionStorage.setItem('lr-life-active-group',String(group.id));sessionStorage.removeItem('lr-life-active-contact')}catch(e){console.warn('[LOVE RECORD] group market session context unavailable',e)}try{localStorage.setItem('lr-life-chat-context-v1',JSON.stringify(context))}catch(e){console.warn('[LOVE RECORD] group market context unavailable',e)}if(window.LoveRecordLifeApps&&typeof window.LoveRecordLifeApps.open==='function'){try{await window.LoveRecordLifeApps.open('food')}catch(err){notify('生活集市打开失败：'+(err.message||'请稍后重试'))}}else notify('生活集市模块尚未加载，请刷新页面后再试')}
 function handleGroupAction(action){const bridge=window.LRChatInteractionV11;if(action==='voice-call'||action==='video-call'){const groupName=$('lrGroupHeaderName')?.textContent||'当前群聊';if(bridge?.openCallInfo)bridge.openCallInfo(action==='video-call'?'video':'voice','group',groupName);else notify('通话入口尚未加载，请刷新页面后重试');return}if(action==='image'){$('lrGroupImageInput')?.click();return}if(action==='sticker'){if(!bridge?.openStickerPickerForGroup){notify('表情包功能尚未就绪，请稍后重试');return}bridge.openStickerPickerForGroup(message=>appendExternalGroupMessage({...message,senderType:'user',senderId:'user',senderNameSnapshot:''}));return}if(action==='transfer'){if(!bridge?.openTransferForGroup){notify('转账功能尚未就绪');return}bridge.openTransferForGroup(message=>appendExternalGroupMessage({...message,senderType:'user',senderId:'user',senderNameSnapshot:''}));return}if(action==='location'){if(!bridge?.openLocationForGroup){notify('位置分享功能尚未就绪');return}bridge.openLocationForGroup(message=>appendExternalGroupMessage({...message,senderType:'user',senderId:'user',senderNameSnapshot:''}));return}if(action==='schedule'||action==='thought'){openGroupCharacterTool(action);return}if(action==='journal'){openGroupDiary();return}if(action==='market'){openGroupMarket();return}}
-function bindGroupActionMenu(){const plus=$('lrGroupPlus'),menu=$('lrGroupPlusMenu');if(!plus||!menu)return;plus.addEventListener('click',e=>{e.stopPropagation();menu.hidden=!menu.hidden;plus.textContent=menu.hidden?'＋':'×'});menu.addEventListener('click',e=>{const btn=e.target.closest('[data-lr-group-action]');if(!btn)return;const action=btn.dataset.lrGroupAction;menu.hidden=true;plus.textContent='＋';handleGroupAction(action)});document.addEventListener('click',e=>{if(!menu.hidden&&!menu.contains(e.target)&&e.target!==plus){menu.hidden=true;plus.textContent='＋'}});$('lrGroupImageInput')?.addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;try{const bridge=window.LRChatInteractionV11;if(!bridge?.saveAttachment)throw new Error('图片储存模块尚未就绪');const attachmentId=await bridge.saveAttachment(file);await appendExternalGroupMessage({kind:'image',attachmentId,text:'[图片]',senderType:'user',senderId:'user',senderNameSnapshot:''});if($('lrGroupHint'))$('lrGroupHint').textContent='图片已发送 · 点击 ✦ 让群成员查看并回应';notify('图片已发送')}catch(err){notify('图片发送失败：'+err.message)}finally{e.target.value=''}})}
+function bindGroupActionMenu(){
+ const plus=$('lrGroupPlus'),menu=$('lrGroupPlusMenu');if(!plus||!menu)return;
+ menu.classList.add('lr-chat-action-overlay');
+ // Keep the fixed sheet outside the scrolling group conversation so it is not clipped.
+ if(menu.parentElement!==document.body)document.body.appendChild(menu);
+ const closeMenu=()=>{menu.hidden=true;plus.textContent='＋';plus.setAttribute('aria-expanded','false')};
+ plus.setAttribute('aria-expanded','false');
+ plus.addEventListener('click',e=>{
+  e.preventDefault();e.stopPropagation();
+  menu.hidden=!menu.hidden;plus.textContent=menu.hidden?'＋':'×';
+  plus.setAttribute('aria-expanded',menu.hidden?'false':'true');
+  if(!menu.hidden)document.dispatchEvent(new CustomEvent('lr-chat-action-sheet-open',{detail:{scope:'group'}}));
+ });
+ menu.addEventListener('click',e=>{
+  if(e.target.closest('[data-menu-close]')){closeMenu();return}
+  const btn=e.target.closest('[data-lr-group-action]');if(!btn)return;
+  const action=btn.dataset.lrGroupAction;closeMenu();handleGroupAction(action);
+ });
+ if(!document.__lrGroupActionEscapeBound){
+  document.__lrGroupActionEscapeBound=true;
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden)closeMenu()});
+ }
+ document.addEventListener('lr-chat-action-sheet-open',e=>{
+  if(e.detail?.scope==='single'&&!menu.hidden)closeMenu();
+  if(e.detail?.scope==='group'&&window.LRChatInteractionV11?.closeActionSheet)window.LRChatInteractionV11.closeActionSheet();
+ });
+ $('lrGroupImageInput')?.addEventListener('change',async e=>{
+  const file=e.target.files?.[0];if(!file)return;
+  try{
+   const bridge=window.LRChatInteractionV11;if(!bridge?.saveAttachment)throw new Error('图片储存模块尚未就绪');
+   const attachmentId=await bridge.saveAttachment(file);
+   await appendExternalGroupMessage({kind:'image',attachmentId,text:'[图片]',senderType:'user',senderId:'user',senderNameSnapshot:''});
+   if($('lrGroupHint'))$('lrGroupHint').textContent='图片已发送 · 点击 ✦ 让群成员查看并回应';
+   notify('图片已发送');
+  }catch(err){notify('图片发送失败：'+err.message)}finally{e.target.value=''}
+ });
+}
 
 function bind(){
  bindGroupActionMenu();

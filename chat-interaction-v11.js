@@ -139,10 +139,22 @@
       #chatConversation .chat-compose textarea{min-width:0;flex:1}
       #chatSend{flex:0 0 auto}
       #lrAskAI{flex:0 0 44px!important;width:44px!important;height:44px!important}
-      #lrChatPlusMenu{position:absolute;left:0;bottom:calc(100% + 10px);z-index:30;width:min(245px,78vw);padding:9px;background:rgba(255,255,255,.97);border:1px solid #e9e0ec;border-radius:19px;box-shadow:0 12px 34px rgba(70,48,82,.14);display:grid;gap:4px}
-      #lrChatPlusMenu[hidden]{display:none!important}
-      #lrChatPlusMenu button{border:0;background:transparent;border-radius:12px;padding:11px 12px;text-align:left;color:#55495d;font:inherit;font-size:14px}
-      #lrChatPlusMenu button:active{background:#f2eaf5}
+      .lr-chat-action-overlay{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;max-height:100dvh!important;overflow:visible!important;z-index:10080!important;display:flex!important;align-items:flex-end!important;justify-content:center!important;padding:0!important;margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:rgba(49,37,58,.15)!important;backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);overscroll-behavior:contain}
+      .lr-chat-action-overlay[hidden]{display:none!important}
+      .lr-chat-action-backdrop{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;border:0!important;border-radius:0!important;background:transparent!important;padding:0!important}
+      .lr-chat-action-sheet{position:relative!important;z-index:1!important;width:min(100%,640px)!important;max-height:min(72dvh,620px)!important;overflow-y:auto!important;overscroll-behavior:contain!important;padding:13px 16px calc(16px + env(safe-area-inset-bottom))!important;border:1px solid rgba(255,255,255,.92)!important;border-bottom:0!important;border-radius:27px 27px 0 0!important;background:rgba(255,252,255,.97)!important;box-shadow:0 -12px 42px rgba(69,48,82,.16)!important;backdrop-filter:blur(26px) saturate(145%)!important;-webkit-backdrop-filter:blur(26px) saturate(145%)!important;animation:lr-chat-sheet-enter .28s cubic-bezier(.2,.75,.25,1) both}
+      .lr-chat-action-sheet:before{content:'';display:block;width:38px;height:4px;border-radius:99px;background:#d8cbdc;margin:0 auto 13px}
+      .lr-chat-action-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 2px 12px}
+      .lr-chat-action-title{font-size:14px;font-weight:600;letter-spacing:.12em;color:#6f5b79}
+      .lr-chat-action-close{width:30px;height:30px;border:0!important;border-radius:50%!important;background:#f2edf4!important;color:#95839c!important;font-size:20px!important;line-height:1!important;padding:0!important;display:grid;place-items:center}
+      .lr-chat-action-grid{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:8px 7px!important}
+      .lr-chat-action-overlay .lr-chat-action-item{box-sizing:border-box!important;width:auto!important;min-width:0!important;min-height:77px!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:7px!important;border:1px solid transparent!important;border-radius:17px!important;background:transparent!important;color:#67586e!important;padding:9px 4px!important;font:inherit!important;font-size:inherit!important;text-align:center!important;white-space:normal!important;}
+      .lr-chat-action-overlay .lr-chat-action-item:active{background:#f3edf7!important;border-color:#eee4f1!important}
+      .lr-chat-action-icon{width:42px;height:42px;display:grid;place-items:center;border:1px solid rgba(190,166,201,.32);border-radius:14px;background:linear-gradient(145deg,#fff,#f2eaf6);color:#987baa;font-size:22px;line-height:1;box-shadow:0 4px 12px rgba(102,76,116,.07)}
+      .lr-chat-action-label{display:block;max-width:100%;font-size:11px!important;line-height:1.35!important;white-space:normal!important;overflow-wrap:anywhere!important;color:#6f6375!important}
+      @keyframes lr-chat-sheet-enter{from{transform:translateY(32px);opacity:.65}to{transform:translateY(0);opacity:1}}
+      @media(max-width:360px){.lr-chat-action-sheet{padding-left:10px!important;padding-right:10px!important}.lr-chat-action-grid{gap:6px 4px}.lr-chat-action-item{min-height:72px!important}.lr-chat-action-icon{width:38px;height:38px}}
+      @media(prefers-reduced-motion:reduce){.lr-chat-action-sheet{animation:none!important}}
       .lr-message-time{position:absolute;top:0;left:43px;font-size:10px;color:#a49aa8;line-height:1.2;padding:0 2px;white-space:nowrap;z-index:1;pointer-events:none}
       .chat-message-row{position:relative;flex-wrap:nowrap;align-items:flex-end;gap:7px;padding-top:16px}
       .chat-message-row .chat-bubble{max-width:min(68%,430px)}
@@ -243,16 +255,34 @@
   function ensureMenu() {
     const compose = document.querySelector('#chatConversation .chat-compose');
     if (!compose) return;
-    // Legacy UI injections could leave a second plus/menu beside the canonical v11 control.
     compose.querySelectorAll('.chat-compose-plus,.chat-plus-menu').forEach(node=>node.remove());
-    const existing=$('lrChatPlus');
-    if(existing){const oldMenu=$('lrChatPlusMenu');if(oldMenu&&oldMenu.parentElement!==compose)oldMenu.remove();return;}
-    const plus = document.createElement('button'); plus.type='button'; plus.id='lrChatPlus'; plus.textContent='＋'; plus.setAttribute('aria-label','更多聊天功能');
-    const menu = document.createElement('div'); menu.id='lrChatPlusMenu'; menu.hidden=true;
-    menu.innerHTML = `<button type="button" data-lr-action="image">▧　发送图片</button><button type="button" data-lr-action="sticker">♡　发送表情包</button><button type="button" data-lr-action="transfer">↗　转账</button><button type="button" data-lr-action="location">⌖　发送位置</button><button type="button" data-lr-action="voice-call">♬　语音通话</button><button type="button" data-lr-action="video-call">▣　视频通话</button><button type="button" data-lr-action="call-permission">♧　角色主动来电权限</button><button type="button" data-lr-action="call-history">◷　通话记录</button><button type="button" data-lr-action="schedule">◷　角色行程</button><button type="button" data-lr-action="thought">♡　角色心声</button><button type="button" data-lr-action="shiyi">✧　拾忆</button><button type="button" data-lr-action="journal">▤　日记</button><button type="button" data-lr-action="market">🛍　生活集市 · 外卖 / 购物</button>`;
-    const input = $('chatInput');
-    compose.insertBefore(plus, input);
-    compose.insertBefore(menu, plus);
+    let plus=$('lrChatPlus');
+    if(!plus){
+      plus=document.createElement('button');plus.type='button';plus.id='lrChatPlus';plus.textContent='＋';
+      plus.setAttribute('aria-label','更多聊天功能');plus.setAttribute('aria-controls','lrChatPlusMenu');plus.setAttribute('aria-expanded','false');
+    }
+    plus.setAttribute('aria-controls','lrChatPlusMenu');
+    let menu=$('lrChatPlusMenu');
+    if(!menu){
+      menu=document.createElement('div');menu.id='lrChatPlusMenu';menu.className='lr-chat-action-overlay';menu.hidden=true;
+      const actions=[
+        ['image','▧','发送图片'],['sticker','♡','发送表情包'],['transfer','↗','转账'],['location','⌖','发送位置'],
+        ['voice-call','♬','语音通话'],['video-call','▣','视频通话'],['call-permission','♧','主动来电权限'],
+        ['call-history','◷','通话记录'],['schedule','◷','角色行程'],['thought','♡','角色心声'],
+        ['shiyi','✧','拾忆'],['journal','▤','日记'],['market','▣','生活集市']
+      ];
+      menu.innerHTML='<button type="button" class="lr-chat-action-backdrop" data-menu-close aria-label="关闭更多功能"></button>'+
+        '<section class="lr-chat-action-sheet" role="dialog" aria-modal="true" aria-label="更多聊天功能">'+
+        '<div class="lr-chat-action-head"><strong class="lr-chat-action-title">更多功能</strong><button type="button" class="lr-chat-action-close" data-menu-close aria-label="关闭">×</button></div>'+
+        '<div class="lr-chat-action-grid">'+actions.map(([action,icon,label])=>`<button type="button" class="lr-chat-action-item" data-lr-action="${action}"><span class="lr-chat-action-icon" aria-hidden="true">${icon}</span><span class="lr-chat-action-label">${label}</span></button>`).join('')+
+        '</div></section>';
+    }
+    if(plus.parentElement!==compose){
+      const input=$('chatInput');
+      compose.insertBefore(plus,input);
+    }
+    // Portal the sheet to body so it is never clipped by the chat scroll container.
+    if(menu.parentElement!==document.body)document.body.appendChild(menu);
     const dedupeComposeControls=()=>{
       compose.querySelectorAll('.chat-compose-plus,.chat-plus-menu').forEach(node=>node.remove());
       compose.querySelectorAll('button').forEach(btn=>{
@@ -262,12 +292,26 @@
       });
     };
     dedupeComposeControls();
-    if(!compose.__lrPlusObserver&&window.MutationObserver){compose.__lrPlusObserver=new MutationObserver(dedupeComposeControls);compose.__lrPlusObserver.observe(compose,{childList:true,subtree:true});}
-    plus.addEventListener('click', () => { menuOpen=!menuOpen; menu.hidden=!menuOpen; plus.textContent=menuOpen?'×':'＋'; });
-    menu.addEventListener('click', event => {
-      const button = event.target.closest('[data-lr-action]'); if (!button) return;
-      menu.hidden=true;menuOpen=false;plus.textContent='＋';
-      const action=button.dataset.lrAction;
+    if(!compose.__lrPlusObserver&&window.MutationObserver){
+      compose.__lrPlusObserver=new MutationObserver(()=>{
+        dedupeComposeControls();
+        if(plus.parentElement!==compose){const input=$('chatInput');if(input)compose.insertBefore(plus,input)}
+      });
+      compose.__lrPlusObserver.observe(compose,{childList:true,subtree:true});
+    }
+    const closeMenu=()=>{
+      menu.hidden=true;menuOpen=false;plus.textContent='＋';plus.setAttribute('aria-expanded','false');
+    };
+    plus.onclick=event=>{
+      event.preventDefault();event.stopPropagation();
+      menuOpen=!menuOpen;menu.hidden=!menuOpen;
+      plus.textContent=menuOpen?'×':'＋';plus.setAttribute('aria-expanded',menuOpen?'true':'false');
+      if(menuOpen){document.dispatchEvent(new CustomEvent('lr-chat-action-sheet-open',{detail:{scope:'single'}}))}
+    };
+    menu.onclick=event=>{
+      if(event.target.closest('[data-menu-close]')){closeMenu();return}
+      const button=event.target.closest('[data-lr-action]');if(!button)return;
+      const action=button.dataset.lrAction;closeMenu();
       if(action==='image') $('lrChatImageInput').click();
       if(action==='sticker'){ if(window.LRStickerCenter?.open) window.LRStickerCenter.open(); else openStickerPicker(); }
       if(action==='transfer') sendTransfer();
@@ -283,24 +327,29 @@
       if(action==='foodie'||action==='market'){
         const cid=activeId();
         const person=(window.state&&Array.isArray(window.state.people)?window.state.people:[]).find(p=>String(p.id)===String(cid));
-        // Context is a convenience only: a full localStorage quota must never block opening the app.
-        try{if(cid)sessionStorage.setItem('lr-life-active-contact',String(cid));}catch(e){console.warn('[LOVE RECORD] session context unavailable',e)}
-        try{if(cid)localStorage.setItem('lr-life-chat-context-v1',JSON.stringify({contactId:String(cid),contactName:person?.name||'',kind:'food',at:Date.now()}));}catch(e){console.warn('[LOVE RECORD] local context unavailable; opening app without persisted context',e)}
+        try{if(cid)sessionStorage.setItem('lr-life-active-contact',String(cid))}catch(e){console.warn('[LOVE RECORD] session context unavailable',e)}
+        try{if(cid)localStorage.setItem('lr-life-chat-context-v1',JSON.stringify({contactId:String(cid),contactName:person?.name||'',kind:'food',at:Date.now()}))}catch(e){console.warn('[LOVE RECORD] local context unavailable',e)}
         if(window.LoveRecordLifeApps&&typeof window.LoveRecordLifeApps.open==='function'){
-          try{Promise.resolve(window.LoveRecordLifeApps.open('food')).catch(error=>{console.error('[LOVE RECORD] app open failed',error);toast('应用打开失败：'+(error?.message||'请检查应用数据'))});}
+          try{Promise.resolve(window.LoveRecordLifeApps.open('food')).catch(error=>{console.error('[LOVE RECORD] app open failed',error);toast('应用打开失败：'+(error?.message||'请检查应用数据'))})}
           catch(error){console.error('[LOVE RECORD] app open failed',error);toast('应用打开失败：'+(error?.message||'请稍后重试'))}
         }else toast('生活应用模块尚未加载，请刷新页面后再试');
       }
-    });
-    document.addEventListener('click', event => { if(menuOpen && !menu.contains(event.target) && event.target!==plus){menu.hidden=true;menuOpen=false;plus.textContent='＋';} });
-    const picker=document.createElement('input');picker.type='file';picker.accept='image/*';picker.hidden=true;picker.id='lrChatImageInput';compose.appendChild(picker);
-    picker.addEventListener('change',async()=>{
+    };
+    if(!document.__lrChatActionEscapeBound){
+      document.__lrChatActionEscapeBound=true;
+      document.addEventListener('keydown',event=>{
+        if(event.key==='Escape'&&menuOpen)closeMenu();
+      });
+    }
+    const picker=$('lrChatImageInput')||document.createElement('input');
+    if(!picker.id){picker.type='file';picker.accept='image/*';picker.hidden=true;picker.id='lrChatImageInput';compose.appendChild(picker)}
+    picker.onchange=async()=>{
       const file=picker.files&&picker.files[0];if(!file)return;
-      if(!file.type.startsWith('image/')){toast('请选择图片文件');picker.value='';return;}
-      try{const attachmentId=await saveAttachment(file);pushMessage({role:'user',kind:'image',attachmentId,text:'[图片]'});}
-      catch(error){toast('图片发送失败：'+(error.message||'储存失败'));}
+      if(!file.type.startsWith('image/')){toast('请选择图片文件');picker.value='';return}
+      try{const attachmentId=await saveAttachment(file);pushMessage({role:'user',kind:'image',attachmentId,text:'[图片]'})}
+      catch(error){toast('图片发送失败：'+(error.message||'储存失败'))}
       picker.value='';
-    });
+    };
     ensureActionModals();
   }
   const STICKER_META_KEY='love-record-stickers-v1';
@@ -618,6 +667,12 @@
   function exposeGroupActionBridge() {
     window.LRChatInteractionV11 = {
       saveAttachment,
+      closeActionSheet: () => {
+        const menu=$('lrChatPlusMenu'),plus=$('lrChatPlus');
+        if(menu)menu.hidden=true;
+        menuOpen=false;
+        if(plus){plus.textContent='＋';plus.setAttribute('aria-expanded','false')}
+      },
       sendStickerForSingle: message => pushMessage(message),
       loadAttachmentDataUrl: attachmentDataUrl,
       openStickerPickerForGroup: onSend => window.LRStickerCenter?.open ? window.LRStickerCenter.open(onSend) : openStickerPicker(onSend),
