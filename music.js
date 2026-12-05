@@ -118,14 +118,18 @@ function updateMusicProxyStatus(message){
  if(message){el.textContent=message;return}
  el.textContent=getMusicProxyUrl()?'服务地址已保存 · 点击可重新测试':'尚未连接音乐服务';
 }
-async function checkMusicProxy(endpoint,timeoutMs=15000){
+async function checkMusicProxy(endpoint,timeoutMs=45000){
  const url=new URL(endpoint);url.searchParams.set('action','health');
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);
  try{
   const response=await fetch(url.toString(),{method:'GET',mode:'cors',credentials:'omit',cache:'no-store',headers:{'Accept':'application/json'},signal:controller.signal});
   const text=await response.text();let data={};try{data=JSON.parse(text)}catch{}
   if(!response.ok||data.ok!==true)throw new Error(data.error||`代理返回 HTTP ${response.status}`);
-  return data;
+  const diagnosticUrl=new URL(endpoint);diagnosticUrl.searchParams.set('action','diagnose');
+  const diagnosticResponse=await fetch(diagnosticUrl.toString(),{method:'GET',mode:'cors',credentials:'omit',cache:'no-store',headers:{'Accept':'application/json'},signal:controller.signal});
+  const diagnosticText=await diagnosticResponse.text();let diagnostic={};try{diagnostic=JSON.parse(diagnosticText)}catch{}
+  if(!diagnosticResponse.ok||diagnostic.ok!==true)throw new Error('代理已启动，但 GD Studio 上游搜索验证失败：'+(diagnostic.error||`HTTP ${diagnosticResponse.status}`));
+  return {...data,diagnostic};
  }catch(error){
   if(error.name==='AbortError')throw new Error('连接测试超时');
   if(error instanceof TypeError)throw new Error('无法连接代理地址，请确认 Vercel 部署已完成且地址正确');
