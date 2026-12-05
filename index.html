@@ -3634,7 +3634,7 @@ document.addEventListener('click',function(e){
 });
 </script>
 <script src="./lr-appearance-enhancements-v1.js?v=2"></script>
-<script src="./global-font.js?v=99"></script>
+<script src="./global-font.js?v=101"></script>
 
 <script>
 (function(){
@@ -3763,6 +3763,8 @@ body.lr-external-app-open{overflow:hidden}
   if(event.data&&event.data.type==='LR_CLOSE_EXTERNAL_APP'){closeApp();return;}
   if(event.data&&event.data.type==='LR_APPEARANCE_SETTINGS_UPDATED'){
    if(event.data.appearance&&typeof event.data.appearance==='object'){appearance=Object.assign({},appearance,event.data.appearance);applyAppearance();}
+   if(typeof window.LRReloadGlobalFont==='function')window.LRReloadGlobalFont(event.data.appearance||null).catch(error=>console.warn('[LOVE RECORD] global font sync failed',error));
+   if(!window.LRGlobalFontBroadcastAvailable){try{iframe.contentWindow.postMessage({type:'LR_GLOBAL_FONT_UPDATED',appearance:event.data.appearance||null},location.origin);}catch(_){}}
    if(typeof window.LRAppearanceEnhancementsApply==='function')window.LRAppearanceEnhancementsApply();
   }
  });
