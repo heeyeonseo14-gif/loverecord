@@ -205,41 +205,341 @@ async function compressGroupImage(file,maxSize=1200,quality=.82){if(!file||!Stri
 function scopeGroupCss(input){
  const css=String(input||'').replace(/<\/style/gi,'');
  const root='#lrGroupConversation';
+ const portalRoots=['#lrGroupPlusMenu','#lrGroupMessageActionMenu','.lr-group-message-action-menu','#lrGroupCharacterToolModal','#lrGroupDiaryModal','#lrGroupTransferDecision','#lrTransferModal','#lrLocationModal','#lrStickerModal','#lrChatCallInfoModal'];
  const findOpen=(text,from)=>{let quote='',comment=false,escape=false,paren=0;for(let i=from;i<text.length;i++){const c=text[i],n=text[i+1];if(comment){if(c==='*'&&n==='/'){comment=false;i++}continue}if(quote){if(escape){escape=false;continue}if(c==='\\'){escape=true;continue}if(c===quote)quote='';continue}if(c==='/'&&n==='*'){comment=true;i++;continue}if(c==='"'||c==="'"){quote=c;continue}if(c==='('||c==='[')paren++;else if(c===')'||c===']')paren=Math.max(0,paren-1);else if(c==='{'&&paren===0)return i}return -1};
  const findClose=(text,open)=>{let depth=1,quote='',comment=false,escape=false;for(let i=open+1;i<text.length;i++){const c=text[i],n=text[i+1];if(comment){if(c==='*'&&n==='/'){comment=false;i++}continue}if(quote){if(escape){escape=false;continue}if(c==='\\'){escape=true;continue}if(c===quote)quote='';continue}if(c==='/'&&n==='*'){comment=true;i++;continue}if(c==='"'||c==="'"){quote=c;continue}if(c==='{')depth++;else if(c==='}'&&--depth===0)return i}return text.length};
  const splitSelectors=text=>{const out=[];let start=0,depth=0,quote='';for(let i=0;i<text.length;i++){const c=text[i];if(quote){if(c==='\\'){i++;continue}if(c===quote)quote='';continue}if(c==='"'||c==="'"){quote=c;continue}if(c==='('||c==='[')depth++;else if(c===')'||c===']')depth=Math.max(0,depth-1);else if(c===','&&depth===0){out.push(text.slice(start,i));start=i+1}}out.push(text.slice(start));return out};
- const walk=text=>{let out='',pos=0;while(pos<text.length){const open=findOpen(text,pos);if(open<0){out+=text.slice(pos);break}const close=findClose(text,open),header=text.slice(pos,open),body=text.slice(open+1,close),trim=header.trim();let nextBody=body;if(/^@(media|supports|container|layer|document)\b/i.test(trim))nextBody=walk(body);else if(!trim.startsWith('@')){const selectors=splitSelectors(header).map(raw=>{const sel=raw.replace(/\/\*[\s\S]*?\*\//g,'').trim();if(!sel)return sel;if(sel===root||sel.startsWith(root+' ')||sel.startsWith(root+':')||sel.startsWith(root+'['))return sel;if(sel.startsWith('.lr-group-message-action-menu'))return sel;return root+' '+sel});out+=selectors.join(',')+'{'+nextBody+'}';pos=close+1;continue}else{nextBody=body}out+=header+'{'+nextBody+'}';pos=close+1}return out};
+ const walk=text=>{let out='',pos=0;while(pos<text.length){const open=findOpen(text,pos);if(open<0){out+=text.slice(pos);break}const close=findClose(text,open),header=text.slice(pos,open),body=text.slice(open+1,close),trim=header.trim();let nextBody=body;if(/^@(media|supports|container|layer|document)\b/i.test(trim))nextBody=walk(body);else if(!trim.startsWith('@')){const selectors=splitSelectors(header).map(raw=>{const sel=raw.replace(/\/\*[\s\S]*?\*\//g,'').trim();if(!sel)return sel;if(sel===root||sel.startsWith(root+' ')||sel.startsWith(root+':')||sel.startsWith(root+'['))return sel;if(portalRoots.some(portal=>sel===portal||sel.startsWith(portal+' ')||sel.startsWith(portal+':')||sel.startsWith(portal+'[')))return 'html[data-lr-group-chat-mode=\"conversation\"] '+sel;return root+' '+sel});out+=selectors.join(',')+'{'+nextBody+'}';pos=close+1;continue}else{nextBody=body}out+=header+'{'+nextBody+'}';pos=close+1}return out};
  return walk(css);
 }
 function applyGroupCustomCss(group){let style=$('lrGroupCustomCssStyle');if(!style){style=document.createElement('style');style.id='lrGroupCustomCssStyle';document.head.appendChild(style)}style.textContent=scopeGroupCss(group?.chatCustomCss||'');}
-function fillGroupCssExample(){const area=$('lrGroupCustomCss');if(!area)return;area.value=`/* LOVE RECORD · GROUP LAVENDER LIQUID GLASS
-   完整群聊界面示例：顶部、公告、背景、头像、时间、引用、消息卡、输入工具栏
+function fillGroupCssExample(){
+ const area=$('lrGroupCustomCss');if(!area)return;
+ area.value=`/* LOVE RECORD · GROUP COMPLETE LIQUID GLASS THEME
+   完整群聊示例模板：背景、顶部、公告、头像、成员昵称、时间戳、时间分割、系统提示、引用、气泡、图片/表情包、转账/订单/位置卡、选择工具栏、输入框、加号菜单中的每一张功能卡、@ 菜单、长按菜单和弹窗。
+   所有颜色、边框、圆角、阴影、透明度、字号和间距都可以继续按需修改。
 */
-#lrGroupConversation { --lr-group-glass:rgba(255,255,255,.72); color:#55465f; }
-#lrGroupConversation .lr-group-head { background:rgba(250,247,252,.84); border-bottom:1px solid rgba(255,255,255,.88); backdrop-filter:blur(22px); }
-#lrGroupConversation .lr-group-head-copy strong { color:#584765; letter-spacing:.04em; }
-#lrGroupConversation .lr-group-head-copy small { color:#a092aa; }
-#lrGroupConversation .lr-group-head-action { background:rgba(255,255,255,.8); border-color:rgba(255,255,255,.95); color:#8e76a0; }
-#lrGroupConversation .lr-group-announcement { background:rgba(239,231,244,.72); color:#897995; border-bottom:1px solid rgba(255,255,255,.6); }
-#lrGroupConversation .lr-group-messages { background-color:rgba(247,242,250,.34); gap:15px; }
-#lrGroupConversation .lr-group-message-avatar { border:1px solid rgba(255,255,255,.95); box-shadow:0 4px 12px rgba(80,60,95,.08); }
-#lrGroupConversation .lr-group-message-name { color:#9b8da5; letter-spacing:.02em; }
-#lrGroupConversation .lr-group-message-name time { color:#a99bab; }
-#lrGroupConversation .lr-group-time-divider { color:#9b8aa5; margin:13px 0; }
-#lrGroupConversation .lr-group-time-divider span { padding:4px 11px; border-radius:999px; background:rgba(255,255,255,.65); border:1px solid rgba(255,255,255,.9); }
-#lrGroupConversation .lr-group-quoted-message { background:rgba(236,228,241,.56); border-left-color:#b99ac7; color:#897895; border-radius:0 11px 11px 0; }
-#lrGroupConversation .lr-group-message-bubble { background:rgba(255,255,255,.78); color:#493f51; border:1px solid rgba(255,255,255,.92); border-radius:21px 21px 21px 7px; box-shadow:0 8px 23px rgba(85,67,105,.075); backdrop-filter:blur(22px); }
-#lrGroupConversation .lr-group-message-row.is-user .lr-group-message-bubble { background:linear-gradient(135deg,rgba(218,199,234,.82),rgba(199,178,220,.68)); color:#493957; border-radius:21px 21px 7px 21px; }
-#lrGroupConversation .lr-group-chat-image,#lrGroupConversation .lr-group-sticker-image { border:1px solid rgba(255,255,255,.9); border-radius:17px; box-shadow:0 8px 23px rgba(79,61,99,.13); }
-#lrGroupConversation .lr-group-transfer-card,#lrGroupConversation .lr-group-order-card { border:1px solid rgba(255,255,255,.65); box-shadow:0 12px 28px rgba(112,79,139,.18); border-radius:23px; }
-#lrGroupConversation .lr-group-location-card { background:#f7f1fa; border:1px solid rgba(185,155,200,.22); border-radius:17px; color:#6c5877; padding:14px 16px; box-shadow:0 6px 18px rgba(110,83,128,.07); }
-#lrGroupConversation .lr-group-compose { background:rgba(255,255,255,.78); border-top:1px solid rgba(255,255,255,.92); backdrop-filter:blur(24px); padding:10px 11px calc(10px + env(safe-area-inset-bottom)); }
-#lrGroupConversation .lr-group-compose textarea { background:rgba(255,255,255,.7); color:#4d4057; border:1px solid rgba(255,255,255,.88); border-radius:17px; }
-#lrGroupConversation .lr-group-plus,#lrGroupConversation .lr-group-at,#lrGroupConversation .lr-group-send { border-radius:15px; box-shadow:0 5px 15px rgba(109,82,128,.1); }
-#lrGroupConversation .lr-group-plus-menu { background:rgba(255,252,255,.91); border:1px solid rgba(255,255,255,.95); border-radius:22px; box-shadow:0 14px 38px rgba(75,55,94,.16); backdrop-filter:blur(25px); }
-#lrGroupConversation .lr-group-plus-menu button { color:#594a66; border-radius:13px; }
-.lr-group-message-action-menu { background:rgba(255,252,255,.94); border:1px solid rgba(255,255,255,.96); border-radius:18px; backdrop-filter:blur(22px); }
-`;applyGroupCustomCss({chatCustomCss:area.value});}
+#lrGroupConversation {
+  --group-ink:#51445c;
+  --group-muted:#a092aa;
+  --group-line:rgba(255,255,255,.88);
+  --group-glass:rgba(255,255,255,.76);
+  color:var(--group-ink);
+}
+
+/* 聊天容器与顶部 */
+#lrGroupConversation { background:transparent; }
+#lrGroupConversation .lr-group-head {
+  background:rgba(250,247,252,.84)!important;
+  color:#584765!important;
+  border-bottom:1px solid var(--group-line)!important;
+  box-shadow:0 5px 18px rgba(75,55,90,.05);
+  backdrop-filter:blur(22px) saturate(145%);
+  -webkit-backdrop-filter:blur(22px) saturate(145%);
+  padding:13px 15px;
+}
+#lrGroupConversation .lr-group-avatar,
+#lrGroupConversation .lr-group-head-avatar {
+  border:1px solid #fff;
+  border-radius:16px;
+  box-shadow:0 5px 16px rgba(80,60,95,.12);
+}
+#lrGroupConversation .lr-group-head-copy strong { color:#584765!important;font-size:15px;letter-spacing:.04em; }
+#lrGroupConversation .lr-group-head-copy small { color:#a092aa!important;font-size:10px; }
+#lrGroupConversation .lr-group-head-action {
+  background:rgba(255,255,255,.86)!important;
+  border:1px solid rgba(255,255,255,.96)!important;
+  color:#8e76a0!important;border-radius:50%!important;
+  box-shadow:0 4px 13px rgba(88,64,104,.08);
+}
+
+/* 群公告 */
+#lrGroupConversation .lr-group-announcement {
+  background:rgba(239,231,244,.78)!important;color:#897995!important;
+  border:1px solid rgba(255,255,255,.78);border-radius:0 0 15px 15px;
+  padding:10px 14px;font-size:12px;line-height:1.7;
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+}
+
+/* 聊天背景、消息间距、头像、成员名与时间戳 */
+#lrGroupConversation .lr-group-messages {
+  background-color:rgba(247,242,250,.28)!important;
+  color:#51445c;gap:15px;padding:18px 13px 22px;
+}
+#lrGroupConversation .lr-group-message-row { gap:9px;align-items:flex-start; }
+#lrGroupConversation .lr-group-message-avatar {
+  background:linear-gradient(145deg,#f5edf8,#dfd2e8)!important;
+  color:#806b8a!important;border:1px solid rgba(255,255,255,.96);
+  box-shadow:0 4px 12px rgba(80,60,95,.09);
+  border-radius:50%;
+}
+#lrGroupConversation .lr-group-message-name {
+  color:#9b8da5!important;font-size:10px;letter-spacing:.025em;padding:0 4px;
+}
+#lrGroupConversation .lr-group-message-name time { color:#aa9bad!important;font-size:10px; }
+#lrGroupConversation .lr-group-time-divider {
+  color:#9b8aa5!important;margin:15px 0;font-size:10px;letter-spacing:.04em;
+}
+#lrGroupConversation .lr-group-time-divider:before,
+#lrGroupConversation .lr-group-time-divider:after { background:rgba(160,142,171,.22)!important;height:1px; }
+#lrGroupConversation .lr-group-time-divider span {
+  padding:4px 11px;border-radius:999px!important;
+  background:rgba(255,255,255,.72)!important;color:#9b8aa5!important;
+  border:1px solid rgba(255,255,255,.94)!important;
+  box-shadow:0 3px 10px rgba(85,67,105,.04);
+}
+
+/* 角色气泡、用户气泡、消息文字 */
+#lrGroupConversation .lr-group-message-bubble {
+  background:rgba(255,255,255,.80)!important;color:#493f51!important;
+  border:1px solid rgba(255,255,255,.96)!important;
+  border-radius:22px 22px 22px 7px!important;
+  box-shadow:0 8px 23px rgba(85,67,105,.075)!important;
+  backdrop-filter:blur(22px) saturate(145%);
+  -webkit-backdrop-filter:blur(22px) saturate(145%);
+  padding:11px 14px;font-size:14px;line-height:1.75;
+}
+#lrGroupConversation .lr-group-message-row.is-user .lr-group-message-bubble {
+  background:linear-gradient(135deg,rgba(218,199,234,.88),rgba(199,178,220,.76))!important;
+  color:#493957!important;border-radius:22px 22px 7px 22px!important;
+  border-color:rgba(255,255,255,.94)!important;
+}
+#lrGroupConversation .lr-group-message-bubble :is(strong,b,em,i,a,code,pre,blockquote,ul,ol,li) { color:inherit; }
+#lrGroupConversation .lr-group-message-bubble a { text-decoration:underline;text-underline-offset:2px; }
+#lrGroupConversation .lr-group-message-bubble code { background:rgba(130,105,145,.1);border-radius:5px;padding:1px 4px; }
+#lrGroupConversation .lr-group-message-bubble.has-image,
+#lrGroupConversation .lr-group-message-bubble.has-sticker {
+  background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;
+}
+
+/* 系统提示、引用、消息状态 */
+#lrGroupConversation .lr-group-system-message span {
+  background:rgba(255,255,255,.72)!important;color:#a094a5!important;
+  border:1px solid rgba(255,255,255,.9);border-radius:999px;
+  padding:5px 11px;font-size:10px;
+}
+#lrGroupConversation .lr-group-quoted-message,
+#lrGroupConversation .lr-group-quote-preview {
+  background:rgba(236,228,241,.62)!important;border-left:3px solid #b99ac7!important;
+  color:#897895!important;border-radius:0 11px 11px 0!important;
+  padding:8px 10px;font-size:11px;line-height:1.55;
+}
+#lrGroupConversation .lr-group-quoted-message strong,
+#lrGroupConversation .lr-group-quoted-message span { color:inherit!important; }
+#lrGroupConversation .lr-group-message-row.is-selected { outline:2px solid rgba(164,132,183,.7);outline-offset:3px; }
+
+/* 图片、表情包 */
+#lrGroupConversation .lr-group-chat-image,
+#lrGroupConversation .lr-group-sticker-image {
+  background:rgba(255,255,255,.35)!important;
+  border:1px solid rgba(255,255,255,.92)!important;
+  border-radius:18px!important;
+  box-shadow:0 8px 23px rgba(79,61,99,.13)!important;
+}
+
+/* 转账卡、订单卡、位置卡及其他消息卡 */
+#lrGroupConversation .lr-group-transfer-card,
+#lrGroupConversation .lr-group-order-card {
+  background:linear-gradient(145deg,rgba(192,164,210,.98),rgba(157,126,181,.98))!important;
+  color:#fff!important;border:1px solid rgba(255,255,255,.78)!important;
+  border-radius:23px!important;box-shadow:0 12px 28px rgba(112,79,139,.18)!important;
+  padding:17px 18px;
+}
+#lrGroupConversation .lr-group-transfer-card :is(strong,b,span,small),
+#lrGroupConversation .lr-group-order-card :is(strong,b,span,small) { color:inherit!important; }
+#lrGroupConversation .lr-group-location-card {
+  background:rgba(250,246,252,.92)!important;color:#6c5877!important;
+  border:1px solid rgba(185,155,200,.34)!important;border-radius:17px!important;
+  padding:14px 16px;box-shadow:0 6px 18px rgba(110,83,128,.08)!important;
+}
+#lrGroupConversation .lr-group-location-card :is(b,span,small) { color:inherit!important; }
+#lrGroupConversation .lr-group-attachment { color:#9b8da5!important; }
+
+/* 多选工具栏与输入区域 */
+#lrGroupConversation .lr-group-message-toolbar {
+  background:rgba(255,255,255,.82)!important;color:#887b90!important;
+  border-top:1px solid rgba(255,255,255,.92)!important;
+  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+}
+#lrGroupConversation .lr-group-message-toolbar button {
+  background:rgba(255,255,255,.88)!important;color:#766680!important;
+  border:1px solid rgba(169,151,179,.24)!important;border-radius:999px!important;
+}
+#lrGroupConversation .lr-group-compose {
+  background:rgba(255,255,255,.80)!important;
+  border-top:1px solid rgba(255,255,255,.94)!important;
+  padding:10px 11px calc(10px + env(safe-area-inset-bottom));
+  backdrop-filter:blur(24px) saturate(145%);-webkit-backdrop-filter:blur(24px) saturate(145%);
+  box-shadow:0 -5px 20px rgba(80,60,95,.045);
+}
+#lrGroupConversation .lr-group-compose textarea {
+  background:rgba(255,255,255,.74)!important;color:#4d4057!important;
+  border:1px solid rgba(255,255,255,.96)!important;border-radius:17px!important;
+  font-size:14px;line-height:1.55;padding:11px 13px;
+}
+#lrGroupConversation .lr-group-compose textarea::placeholder { color:#aa9eaf!important; }
+#lrGroupConversation .lr-group-plus,
+#lrGroupConversation .lr-group-at,
+#lrGroupConversation .lr-group-send,
+#lrGroupConversation .lr-group-ai-call {
+  border-radius:15px!important;box-shadow:0 5px 15px rgba(109,82,128,.10)!important;
+}
+#lrGroupConversation .lr-group-plus,
+#lrGroupConversation .lr-group-at { background:rgba(255,255,255,.9)!important;color:#806b8a!important;border:1px solid rgba(255,255,255,.96)!important; }
+#lrGroupConversation .lr-group-send,
+#lrGroupConversation .lr-group-ai-call { background:#a98ab9!important;color:#fff!important;border:1px solid #a98ab9!important; }
+#lrGroupConversation .lr-group-hint { background:transparent!important;color:#a99eae!important; }
+
+/* 群聊 @ 菜单 */
+#lrGroupConversation .lr-group-mention-menu {
+  background:rgba(255,252,255,.96)!important;color:#594a66!important;
+  border:1px solid rgba(255,255,255,.96)!important;border-radius:17px!important;
+  box-shadow:0 12px 32px rgba(75,55,94,.16)!important;
+  backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);
+}
+#lrGroupConversation .lr-group-mention-menu button { color:#594a66!important;border-radius:11px!important; }
+#lrGroupConversation .lr-group-mention-menu button:active { background:rgba(185,155,200,.18)!important; }
+
+/* ＋ 菜单：菜单面板、标题、关闭键、每一张功能卡、图标与文字 */
+#lrGroupPlusMenu { background:rgba(49,37,58,.16)!important; }
+#lrGroupPlusMenu .lr-chat-action-sheet {
+  background:rgba(255,252,255,.94)!important;color:#594a66!important;
+  border:1px solid rgba(255,255,255,.98)!important;border-radius:27px 27px 0 0!important;
+  box-shadow:0 -14px 38px rgba(75,55,94,.18)!important;
+  backdrop-filter:blur(25px) saturate(145%)!important;-webkit-backdrop-filter:blur(25px) saturate(145%)!important;
+}
+#lrGroupPlusMenu .lr-chat-action-head { border-bottom:1px solid rgba(185,155,200,.18);padding-bottom:12px; }
+#lrGroupPlusMenu .lr-chat-action-title { color:#594a66!important;font-size:16px;letter-spacing:.04em; }
+#lrGroupPlusMenu .lr-chat-action-close { background:rgba(238,230,243,.9)!important;color:#806b8a!important;border-radius:50%!important; }
+#lrGroupPlusMenu .lr-chat-action-grid { gap:9px 8px!important; }
+#lrGroupPlusMenu .lr-chat-action-item {
+  background:rgba(247,242,250,.78)!important;color:#594a66!important;
+  border:1px solid rgba(255,255,255,.94)!important;border-radius:17px!important;
+  box-shadow:0 4px 13px rgba(85,67,105,.055)!important;
+  min-height:82px!important;padding:10px 5px!important;
+}
+#lrGroupPlusMenu .lr-chat-action-item:active { background:rgba(224,210,234,.7)!important; }
+#lrGroupPlusMenu .lr-chat-action-icon { background:rgba(220,205,232,.62)!important;color:#9175a2!important;border-radius:13px!important; }
+#lrGroupPlusMenu .lr-chat-action-label { color:#594a66!important;font-size:11px!important; }
+
+/* 长按消息菜单（独立挂载到 body） */
+#lrGroupMessageActionMenu {
+  background:rgba(255,252,255,.96)!important;color:#594a66!important;
+  border:1px solid rgba(255,255,255,.98)!important;border-radius:17px!important;
+  box-shadow:0 12px 32px rgba(58,43,67,.18)!important;
+  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+}
+#lrGroupMessageActionMenu button { background:transparent!important;color:#594a66!important;border-radius:11px!important;padding:11px 13px; }
+#lrGroupMessageActionMenu button:active { background:rgba(185,155,200,.18)!important; }
+#lrGroupMessageActionMenu button.danger { color:#a76f78!important; }
+
+/* 由群聊打开的功能弹窗：心声/行程、日记、转账、位置、表情包、通话 */
+#lrGroupCharacterToolModal .lr-action-sheet,
+#lrGroupDiaryModal .lr-action-sheet,
+#lrGroupTransferDecision .lr-action-sheet,
+#lrTransferModal .lr-action-sheet,
+#lrLocationModal .lr-action-sheet,
+#lrStickerModal .lr-sticker-sheet,
+#lrChatCallInfoModal .lr-action-sheet {
+  background:rgba(255,252,255,.95)!important;color:#594a66!important;
+  border:1px solid rgba(255,255,255,.98)!important;border-radius:25px!important;
+  box-shadow:0 20px 55px rgba(70,50,88,.18)!important;
+  backdrop-filter:blur(24px) saturate(145%)!important;-webkit-backdrop-filter:blur(24px) saturate(145%)!important;
+}
+#lrGroupCharacterToolModal .lr-action-title,
+#lrGroupDiaryModal .lr-action-title,
+#lrGroupTransferDecision .lr-action-title,
+#lrTransferModal .lr-action-title,
+#lrLocationModal .lr-action-title,
+#lrChatCallInfoModal .lr-action-title { color:#594a66!important; }
+#lrGroupCharacterToolModal .lr-action-desc,
+#lrGroupDiaryModal .lr-action-desc,
+#lrGroupTransferDecision .lr-action-desc,
+#lrTransferModal .lr-action-desc,
+#lrLocationModal .lr-action-desc,
+#lrChatCallInfoModal .lr-action-desc { color:#95879e!important; }
+#lrGroupCharacterToolModal button,
+#lrGroupDiaryModal button,
+#lrGroupTransferDecision button,
+#lrTransferModal button,
+#lrLocationModal button,
+#lrStickerModal button,
+#lrChatCallInfoModal button { border-radius:999px; }
+#lrGroupDiaryModal input,#lrGroupDiaryModal textarea,
+#lrTransferModal input,#lrLocationModal input,#lrLocationModal textarea {
+  background:rgba(255,255,255,.86)!important;color:#51445c!important;
+  border:1px solid rgba(185,155,200,.28)!important;border-radius:14px!important;
+}
+
+/* 细化聊天画布：聊天壁纸仍可由背景设置管理；也可用这里的颜色/渐变覆盖消息区域 */
+#lrGroupConversation .lr-group-messages {
+  background-image:linear-gradient(180deg,rgba(247,242,250,.20),rgba(247,242,250,.34))!important;
+  background-color:rgba(247,242,250,.22)!important;
+  background-size:cover;background-position:center;
+  scrollbar-color:rgba(165,142,180,.35) transparent;
+}
+#lrGroupConversation #lrGroupMessages {
+  background-color:rgba(247,242,250,.22)!important;
+  background-image:linear-gradient(180deg,rgba(247,242,250,.20),rgba(247,242,250,.34))!important;
+  background-size:cover;background-position:center;
+}
+#lrGroupConversation .lr-group-message-content { gap:5px;min-width:0; }
+#lrGroupConversation .lr-group-message-row.is-user .lr-group-message-content { align-items:flex-end;text-align:right; }
+#lrGroupConversation .lr-group-message-name time { margin-left:7px;opacity:.85; }
+#lrGroupConversation .lr-group-message-bubble :is(p,ul,ol,li,blockquote) { margin-block:4px;color:inherit; }
+#lrGroupConversation .lr-group-message-bubble img { max-width:100%;border-radius:12px; }
+#lrGroupConversation .lr-group-message-bubble :is(hr,pre) { border-color:rgba(150,125,168,.22); }
+#lrGroupConversation .lr-group-message-bubble :is(s,del) { opacity:.72; }
+#lrGroupConversation .lr-group-message-bubble :is(mark) { background:rgba(230,207,145,.35);color:inherit; }
+#lrGroupConversation .lr-order-card-compact,
+#lrGroupConversation .lr-order-card-compact * { box-sizing:border-box; }
+#lrGroupConversation .lr-order-card-compact {
+  background:linear-gradient(145deg,rgba(192,164,210,.96),rgba(157,126,181,.96))!important;
+  color:#fff!important;border:1px solid rgba(255,255,255,.82)!important;
+  border-radius:19px!important;box-shadow:0 10px 25px rgba(112,79,139,.17)!important;
+}
+#lrGroupConversation .lr-order-card-compact :is(strong,b,span,small,p) { color:inherit!important; }
+#lrGroupConversation .lr-group-empty { color:#9b8da5!important; }
+#lrGroupConversation .lr-group-compose textarea:focus { outline:2px solid rgba(173,145,190,.28);outline-offset:1px; }
+#lrGroupConversation .lr-group-plus:disabled,
+#lrGroupConversation .lr-group-at:disabled,
+#lrGroupConversation .lr-group-ai-call:disabled,
+#lrGroupConversation .lr-group-send:disabled { opacity:.48;filter:saturate(.65); }
+
+/* ＋ 菜单的全屏遮罩和每一张功能卡：每个 data 属性都能单独覆盖 */
+#lrGroupPlusMenu .lr-chat-action-backdrop { background:rgba(39,29,48,.28)!important;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px); }
+#lrGroupPlusMenu .lr-chat-action-item :is(span,b,strong,small) { color:inherit; }
+#lrGroupPlusMenu .lr-chat-action-item[data-lr-group-action="image"] { background:rgba(235,226,244,.86)!important; }
+#lrGroupPlusMenu .lr-chat-action-item[data-lr-group-action="sticker"] { background:rgba(250,231,239,.82)!important; }
+#lrGroupPlusMenu .lr-chat-action-item[data-lr-group-action="transfer"] { background:rgba(235,231,249,.86)!important; }
+#lrGroupPlusMenu .lr-chat-action-item[data-lr-group-action="location"] { background:rgba(225,239,239,.84)!important; }
+#lrGroupPlusMenu .lr-chat-action-item[data-lr-group-action="voice-call"],
+#lrGroupPlusMenu .lr-chat-action-item[data-lr-group-action="video-call"] { background:rgba(229,236,247,.86)!important; }
+#lrGroupPlusMenu .lr-chat-action-item[data-lr-group-action="schedule"],
+#lrGroupPlusMenu .lr-chat-action-item[data-lr-group-action="thought"],
+#lrGroupPlusMenu .lr-chat-action-item[data-lr-group-action="journal"] { background:rgba(244,238,229,.86)!important; }
+#lrGroupPlusMenu .lr-chat-action-item[data-lr-group-action="market"] { background:rgba(231,242,232,.86)!important; }
+#lrGroupPlusMenu .lr-chat-action-item[data-lr-group-action="call-permission"],
+#lrGroupPlusMenu .lr-chat-action-item[data-lr-group-action="call-history"] { background:rgba(239,234,244,.86)!important; }
+#lrGroupPlusMenu .lr-chat-action-item :is(.lr-chat-action-icon) { width:42px;height:42px;display:grid;place-items:center; }
+#lrGroupPlusMenu .lr-chat-action-item:focus-visible,
+#lrGroupMessageActionMenu button:focus-visible { outline:2px solid #a98ab9;outline-offset:2px; }
+
+/* 弹窗遮罩、标题、说明、输入控件、按钮和成员选择卡 */
+#lrGroupCharacterToolModal,#lrGroupDiaryModal,#lrGroupTransferDecision,
+#lrTransferModal,#lrLocationModal,#lrStickerModal,#lrChatCallInfoModal { background:rgba(39,29,48,.30)!important; }
+#lrGroupCharacterToolModal .lr-group-tool-member {
+  background:rgba(247,242,250,.88)!important;color:#594a66!important;
+  border:1px solid rgba(255,255,255,.94)!important;border-radius:15px!important;
+}
+#lrGroupCharacterToolModal .lr-group-tool-member :is(b,small) { color:inherit!important; }
+#lrGroupDiaryModal label,#lrTransferModal label,#lrLocationModal label { color:#8f8099!important; }
+#lrGroupDiaryModal :is(input,textarea,select),#lrTransferModal :is(input,textarea,select),#lrLocationModal :is(input,textarea,select) { font:inherit; }
+#lrGroupDiaryModal .lr-group-diary-status { color:#96879f!important; }
+`;
+ applyGroupCustomCss({chatCustomCss:area.value});
+ area.dispatchEvent(new Event('input',{bubbles:true}));
+}
 async function searchGroupHistory(){if(!settingsGroupId)return;const keyword=String($('lrGroupSearchKeyword')?.value||'').trim().toLocaleLowerCase(),box=$('lrGroupSearchResults');if(!keyword){box.innerHTML='<div class="lr-group-search-empty">先输入要查找的关键词。</div>';return}const group=await getOne(STORE_GROUPS,settingsGroupId),messages=await listMessages(settingsGroupId),hits=[];messages.forEach((m,index)=>{const text=String(m.text||'');const who=m.senderType==='user'?groupUserNickname(group):m.senderType==='system'?'系统':(m.senderNameSnapshot||getName(m.senderId));if((text+' '+who).toLocaleLowerCase().includes(keyword))hits.push({m,index,who})});box.innerHTML=hits.length?hits.slice(-40).reverse().map(({m,index,who})=>`<button type="button" class="lr-group-search-hit" data-lr-group-hit="${esc(m.id)}"><small>${esc(who)} · ${esc(timeLabel(m.createdAt))}</small>${esc(String(m.text||'').slice(0,220))}</button>`).join(''):'<div class="lr-group-search-empty">没有找到相关聊天记录。</div>';}
 async function deleteGroupHistory(){if(!settingsGroupId)return;if(!confirm('确定删除这个群聊的全部消息记录吗？删除后无法恢复；群聊成员、群设置和已保存的长期记忆会保留。'))return;const id=settingsGroupId;try{await Promise.all([clearGroupStoreRows(STORE_MESSAGES,id),clearGroupStoreRows(STORE_TURNS,id)]);try{window.LRChatHistoryTombstones?.markCleared('group',id)}catch(error){console.warn('[LOVE RECORD] group-chat history tombstone skipped',error)}const group=await getOne(STORE_GROUPS,id);if(group){group.lastMessage=null;group.memorySummarizedThrough=0;await saveGroup(group);/* Update the hidden conversation DOM now, so closing settings never reveals stale deleted messages. */renderGroupMessages([],group)}$('lrGroupSearchResults').innerHTML='<div class="lr-group-search-empty">聊天记录已删除。</div>';notify('群聊记录已删除，群设置和长期记忆已保留')}catch(err){notify('删除群聊记录失败：'+err.message)}}
 async function saveGroupLongMemory(){if(!settingsGroupId)return;try{const group=await getOne(STORE_GROUPS,settingsGroupId);if(!group)return;group.longTermMemory=String($('lrGroupLongMemoryText').value||'').trim().slice(0,9000);await saveGroup(group);notify('群聊长期记忆已保存 ♡')}catch(err){notify('群聊长期记忆保存失败：'+err.message)}}

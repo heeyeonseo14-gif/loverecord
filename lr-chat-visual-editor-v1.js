@@ -94,7 +94,7 @@
     const head = single ? `${root} .chat-person-head` : `${root} .lr-group-head`;
     const title = single ? `${root} .chat-person-meta strong, ${root} .chat-person-meta span` : `${root} .lr-group-head-copy strong, ${root} .lr-group-head-copy small`;
     const messageArea = single ? `${root} #chatMessages` : `${root} .lr-group-messages`;
-    const menus = single ? `#lrChatPlusMenu .lr-chat-action-sheet, #lrThoughtModal .lr-thought-sheet, #lrScheduleModal .lr-action-sheet, #lrTransferModal .lr-action-sheet, #lrLocationModal .lr-action-sheet, #lrStickerModal .lr-sticker-sheet, .lr-message-menu` : `${root} .lr-group-plus-menu .lr-chat-action-sheet, ${root} .lr-group-mention-menu, .lr-group-message-action-menu`;
+    const menus = single ? `#lrChatPlusMenu .lr-chat-action-sheet, #lrThoughtModal .lr-thought-sheet, #lrScheduleModal .lr-action-sheet, #lrTransferModal .lr-action-sheet, #lrLocationModal .lr-action-sheet, #lrStickerModal .lr-sticker-sheet, #lrChatCallInfoModal .lr-action-sheet, .lr-message-menu` : `html[data-lr-group-chat-mode="conversation"] #lrGroupPlusMenu .lr-chat-action-sheet, ${root} .lr-group-mention-menu, html[data-lr-group-chat-mode="conversation"] #lrGroupMessageActionMenu, html[data-lr-group-chat-mode="conversation"] #lrGroupCharacterToolModal .lr-action-sheet, html[data-lr-group-chat-mode="conversation"] #lrGroupDiaryModal .lr-action-sheet, html[data-lr-group-chat-mode="conversation"] #lrGroupTransferDecision .lr-action-sheet`;
     const cards = single ? `${root} .lr-location-card, ${root} .lr-order-card-compact, ${root} .lr-transfer-card` : `${root} .lr-group-location-card, ${root} .lr-group-transfer-card, ${root} .lr-group-order-card, ${root} .lr-order-card-compact`;
     const quotes = single ? `${root} .lr-quote-preview` : `${root} .lr-group-quoted-message`;
     const announcement = single ? '' : `${root} .lr-group-announcement`;
@@ -118,7 +118,7 @@ ${primary}{background:${c.primaryBg} !important;color:${c.primaryText} !importan
 ${secondary}{background:${c.secondaryBg};color:${c.secondaryText};border-color:${rgba(c.border,95)};border-radius:${c.buttonRadius}px;}
 ${menus}{background:${c.menuBg};color:${c.menuText};border-color:${rgba(c.border,88)};border-radius:${c.menuRadius}px;}
 ${menus} button{color:${c.menuText};border-color:${rgba(c.border,70)};}
-${single ? '#lrChatPlusMenu .lr-chat-action-item, .lr-message-menu button' : `${root} .lr-group-plus-menu .lr-chat-action-item,${root} .lr-chat-action-item, .lr-group-message-action-menu button`}{background:transparent;color:${c.menuText};border-color:${rgba(c.border,65)};}
+${single ? '#lrChatPlusMenu .lr-chat-action-item, .lr-message-menu button' : `html[data-lr-group-chat-mode="conversation"] #lrGroupPlusMenu .lr-chat-action-item,${root} .lr-chat-action-item,html[data-lr-group-chat-mode="conversation"] #lrGroupMessageActionMenu button`}{background:transparent;color:${c.menuText};border-color:${rgba(c.border,65)};}
 ${cards}{background:${c.cardBg};color:${c.cardText};border-color:${rgba(c.border,90)};border-radius:${c.cardRadius}px;}
 ${cards} :is(strong,b,span,small,p){color:inherit;}
 ${quotes}{background:${c.quoteBg};border-left-color:${c.accent};color:${c.cardText};}
@@ -126,9 +126,9 @@ ${media}{background:${c.mediaBg};outline:1px solid ${rgba(c.mediaBorder,78)};bor
 ${root} .chat-hint,${root} .lr-group-hint{color:${c.timestamp};background:transparent;}
 ${root} .lr-group-message-toolbar{background:${rgba(c.composerBg,94)};color:${c.inputText};border-color:${rgba(c.border,90)};}
 ${root} .lr-group-time-divider span{background:${rgba(c.systemBg,72)};color:${c.systemText};border-color:${c.divider};}
-${single ? '#lrChatPlusMenu .lr-chat-action-item' : `${root} .lr-group-plus-menu .lr-chat-action-item,${root} .lr-group-message-toolbar button`}{color:${c.menuText};}
-${single ? '#lrChatPlusMenu .lr-chat-action-item:active, .lr-message-menu button:active' : `${root} .lr-group-plus-menu .lr-chat-action-item:active,${root} .lr-group-mention-menu button:active, .lr-group-message-action-menu button:active`}{background:${rgba(c.accent,16)};}
-${single ? '#lrChatPlusMenu .lr-chat-action-icon' : `${root} .lr-chat-action-icon`}{color:${c.accent};}
+${single ? '#lrChatPlusMenu .lr-chat-action-item' : `html[data-lr-group-chat-mode="conversation"] #lrGroupPlusMenu .lr-chat-action-item,${root} .lr-group-message-toolbar button`}{color:${c.menuText};}
+${single ? '#lrChatPlusMenu .lr-chat-action-item:active, .lr-message-menu button:active' : `html[data-lr-group-chat-mode="conversation"] #lrGroupPlusMenu .lr-chat-action-item:active,${root} .lr-group-mention-menu button:active,html[data-lr-group-chat-mode="conversation"] #lrGroupMessageActionMenu button:active`}{background:${rgba(c.accent,16)};}
+${single ? '#lrChatPlusMenu .lr-chat-action-icon' : `${root} .lr-chat-action-icon,html[data-lr-group-chat-mode="conversation"] #lrGroupPlusMenu .lr-chat-action-icon`}{color:${c.accent};}
 ${announcement ? `${announcement}{background:${c.announcementBg};color:${c.announcementText};}` : ''}
 ${root} .lr-group-announcement, ${root} .lr-quote-preview, ${root} .lr-group-quoted-message{border-color:${rgba(c.accent,50)};}
 `;
@@ -473,11 +473,31 @@ ${root} .lr-group-announcement, ${root} .lr-quote-preview, ${root} .lr-group-quo
       body.chat-conversation-open.lr-group-settings-open #chat.chat-page.is-group-settings,
       body.chat-conversation-open.lr-group-settings-open #chat.chat-page.is-group-settings::before,
       body.chat-conversation-open.lr-group-settings-open #lrGroupSettingsPage{background-color:var(--bg,#f3eff5)!important;background-image:none!important;}
-      body.chat-conversation-open.lr-group-settings-open #chat.chat-page.is-group-settings{position:relative!important;isolation:isolate!important;}
-      body.chat-conversation-open.lr-group-settings-open #chat.chat-page.is-group-settings::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:var(--bg,#f3eff5)!important;}
-      body.chat-conversation-open.lr-group-settings-open #lrGroupSettingsPage{position:relative!important;z-index:2!important;isolation:isolate!important;}
-      body.chat-conversation-open.lr-group-settings-open #lrGroupSettingsPage::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:var(--bg,#f3eff5)!important;}
-      body.chat-conversation-open.lr-group-settings-open #lrGroupSettingsPage>.lr-group-sheet{position:relative;z-index:1;}
+      /* The settings view is an independent, bounded scroll surface. The outer #chat
+         remains fixed to the viewport, while the settings page fills it absolutely. */
+      body.chat-conversation-open.lr-group-settings-open #chat.chat-page.is-group-settings{
+        position:fixed!important;top:52px!important;right:0!important;bottom:0!important;left:0!important;
+        width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;
+        display:block!important;overflow:hidden!important;isolation:isolate!important;
+        box-sizing:border-box!important;padding:0!important;margin:0!important;
+      }
+      body.chat-conversation-open.lr-group-settings-open #chat.chat-page.is-group-settings::before{
+        content:'';position:absolute;inset:0;z-index:0;pointer-events:none;background:var(--bg,#f3eff5)!important;
+      }
+      body.chat-conversation-open.lr-group-settings-open #lrGroupSettingsPage{
+        position:absolute!important;inset:0!important;z-index:2!important;isolation:isolate!important;
+        display:block!important;width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;
+        overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior-y:contain!important;
+        -webkit-overflow-scrolling:touch!important;touch-action:pan-y!important;box-sizing:border-box!important;
+        padding:14px 14px calc(22px + env(safe-area-inset-bottom))!important;
+        scrollbar-width:thin;pointer-events:auto!important;
+      }
+      body.chat-conversation-open.lr-group-settings-open #lrGroupSettingsPage::before{content:'';position:fixed;top:52px;right:0;bottom:0;left:0;z-index:-1;pointer-events:none;background:var(--bg,#f3eff5)!important;}
+      body.chat-conversation-open.lr-group-settings-open #lrGroupSettingsPage>.lr-group-sheet{
+        position:relative!important;z-index:1!important;display:block!important;width:min(100%,680px)!important;
+        height:auto!important;min-height:100%!important;max-height:none!important;overflow:visible!important;
+        margin:0 auto!important;box-sizing:border-box!important;
+      }
     `;
     document.head.appendChild(style);
   }
