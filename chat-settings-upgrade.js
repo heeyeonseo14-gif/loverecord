@@ -298,20 +298,37 @@
     box.innerHTML = hits.length ? hits.slice(-30).reverse().map(({m,index}) => '<button class="lr-search-hit" type="button" data-lr-hit="' + index + '"><small>' + (m.role === 'user' ? '我' : esc(contactById(activeChatContactId)?.name || '联系人')) + ' · ' + esc(m.at ? new Date(m.at).toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}) : '') + '</small>' + esc(safeText(m.text).slice(0,180)) + '</button>').join('') : '<div class="lr-empty">没有找到包含「' + esc(keyword) + '」的消息。</div>';
   }
 
-  function deleteCurrentThread() {
+  async function deleteCurrentThread() {
     if (!activeChatContactId) return;
-    if (!confirm('确定要删除与「' + (chatShownName(contactById(activeChatContactId)) || '这位联系人') + '」的全部聊天记录吗？删除后无法恢复。')) return;
+    if (!confirm('确定要删除与「' + (chatShownName(contactById(activeChatContactId)) || '这位联系人') + '」的全部聊天记录吗？聊天消息、该联系人对应的外卖/购物订单卡，以及语音/视频通话记录都会清除；生活集市订单账本和联系人资料会保留。')) return;
     const contactId = String(activeChatContactId);
-    try { window.LRChatHistoryTombstones?.markCleared('single', contactId); } catch (error) { console.warn('[LOVE RECORD] single-chat history tombstone skipped', error); }
+    try {
+      window.LRChatHistoryTombstones?.markCleared('single', contactId);
+      if(!window.LRCallSystem?.clearConversation)throw new Error('通话记录模块尚未就绪，请刷新后重试');
+      if(!window.LoveRecordLifeApps?.clearConversationChatHistory)throw new Error('生活集市订单模块尚未就绪，请刷新后重试');
+      await Promise.all([
+        window.LRCallSystem.clearConversation('single',contactId),
+        Promise.resolve(window.LoveRecordLifeApps.clearConversationChatHistory('single',contactId))
+      ]);
+    } catch (error) {
+      console.error('[LOVE RECORD] linked single-chat records cleanup failed',error);
+      toast('关联订单或通话记录清理失败，聊天记录尚未删除：'+(error.message||'请重试'));
+      return;
+    }
     const all = readChatThreads(); all[contactId] = []; writeChatThreads(all);
     document.getElementById('lrSearchResults').innerHTML = '<div class="lr-empty">聊天记录已删除。</div>';
-    renderChat(); toast('聊天记录已删除');
+    renderChat(); toast('聊天记录、关联订单卡及语音/视频通话记录已全部删除');
   }
 
-  function deleteCurrentContact() {
+  async function deleteCurrentContact() {
     if (!activeChatContactId) return;
     const id = activeChatContactId, p = contactById(id);
-    if (!confirm('确定要从聊天列表删除「' + (chatShownName(p) || '这位联系人') + '」吗？这会同时删除聊天记录和该联系人的聊天设置；人物资料仍会保留，可之后重新添加。')) return;
+    if (!confirm('确定要从聊天列表删除「' + (chatShownName(p) || '这位联系人') + '」吗？这会同时删除聊天记录、关联订单卡和语音/视频通话记录及聊天设置；人物资料仍会保留，可之后重新添加。')) return;
+    try {
+      window.LRChatHistoryTombstones?.markCleared('single',id);
+      if(!window.LRCallSystem?.clearConversation||!window.LoveRecordLifeApps?.clearConversationChatHistory)throw new Error('聊天关联清理模块尚未就绪，请刷新后重试');
+      await Promise.all([window.LRCallSystem.clearConversation('single',id),window.LoveRecordLifeApps.clearConversationChatHistory('single',id)]);
+    } catch(error){toast('关联记录清理失败，联系人尚未删除：'+(error.message||'请重试'));return;}
     writeChatContacts(readChatContacts().filter(x => x !== id));
     const threads = readChatThreads(); delete threads[id]; writeChatThreads(threads);
     const metas = readChatMeta(); delete metas[id]; localStorage.setItem('love-record-chat-meta-v2', JSON.stringify(metas));

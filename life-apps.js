@@ -38,6 +38,19 @@
  function syncCustomCatalog(){catalog.food=[...foodItems,...db.customProducts.filter(x=>x.kind==='food')];catalog.shop=[...shopItems,...db.customProducts.filter(x=>x.kind==='shop')]}
  syncCustomCatalog();
  function saveDB(){try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch(e){toast('生活集市储存空间不足，请清理浏览器空间');return false}}
+ // Clearing a chat detaches older Life Market orders from that conversation.
+ // The order ledger remains in Life Market, but deleted chat cards are never replayed.
+ function clearConversationChatHistory(scope,id){
+  const kind=scope==='group'?'group':'single',target=String(id||'');
+  if(!target)return {ok:false,updated:0};
+  const stamp=Date.now();let updated=0;
+  for(const order of db.orders||[]){
+   const match=kind==='group'?String(order.groupId||'')===target:String(order.contactId||'')===target;
+   if(match&&!order.chatHistorySuppressed){order.chatHistorySuppressed=true;order.chatHistorySuppressedAt=stamp;updated++;}
+  }
+  if(updated&&!saveDB())throw new Error('生活集市订单关联状态保存失败');
+  return {ok:true,updated};
+ }
  function toast(msg){try{if(typeof window.toast==='function')window.toast(msg);else if(window.LRApp?.toast)window.LRApp.toast(msg);else console.info('[LR Life Market]',msg)}catch(e){console.info('[LR Life Market]',msg)}}
  function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
  function id(){return 'lr-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7)}
@@ -300,7 +313,7 @@
   const chatCtx=liveChatContext();db.recipient=recipient;db.phone=String(fd.get('phone')||'').trim();db.address=address;
   const fee=mode==='food'?4:5,referenceSubtotal=cartTotal(),referenceTotal=referenceSubtotal+fee,createdAt=Date.now(),aiTreat=placedBy==='ai';const order={id:id(),orderNo:'LR'+localOrderDigits(createdAt)+String(Math.floor(Math.random()*100)).padStart(2,'0'),orderNoTimeBasis:CHINA_TIME_BASIS,kind:mode,items:rows.map(x=>({id:x.id,name:x.name,qty:x.qty,price:x.price})),subtotal:aiTreat?0:referenceSubtotal,fee:aiTreat?0:fee,total:aiTreat?0:referenceTotal,referenceSubtotal,referenceTotal,recipient,phone:db.phone,address,note:String(fd.get('note')||'').trim(),createdAt,status:'已创建（模拟）',statusStep:0,simStatusEnabled:true,placedBy,arrangedBy:placedBy==='ai'?'character':'user',paymentRequired:false,paymentStatus:aiTreat?'not-required':'simulation-only',senderName:context.contactName||'',contactId:String(chatCtx.contactId||context.contactId||''),groupId:String(chatCtx.groupId||''),chatContextType:chatCtx.chatContextType};
   db.orders.push(order);db.orders=db.orders.slice(-80);if(!saveDB()){db.orders.pop();return}cart[mode]={};
-  const detail={orderId:order.id,orderKind:mode,placedBy,orderNo:order.orderNo,items:order.items,total:order.total,contactId:order.contactId,groupId:order.groupId,chatContextType:order.chatContextType,senderName:order.senderName,recipient:order.recipient,address:order.address};
+  const detail={orderId:order.id,orderKind:mode,placedBy,orderNo:order.orderNo,items:order.items,total:order.total,contactId:order.contactId,groupId:order.groupId,chatContextType:order.chatContextType,senderName:order.senderName,recipient:order.recipient,address:order.address,createdAt:order.createdAt};
   window.dispatchEvent(new CustomEvent('lr-life-order-created',{detail}));view='orders';render();toast('订单已创建（模拟），正在安排接单与配送');advanceOrderStatuses();
  }
  function modalDelegatedSubmit(){if(modal?.dataset.submitBound)return;const root=ensureModal();root.dataset.submitBound='1';root.addEventListener('submit',e=>{if(e.target?.id==='lrLifeCheckoutForm'){e.preventDefault();submitOrder()}else if(e.target?.id==='lrLifeCustomForm'){e.preventDefault();submitCustomProduct(e.target)}})}
@@ -341,7 +354,7 @@
   for(const order of db.orders){if(!order.simStatusEnabled||order.deliveredAt)continue;const stages=orderStages[order.kind==='food'?'food':'shop'],elapsed=stamp-Number(order.createdAt||stamp);let target=0;for(let i=0;i<stages.length;i++)if(elapsed>=stages[i].after)target=i;
    const current=Math.max(0,Number(order.statusStep)||0);if(target<=current)continue;
    order.statusStep=target;order.status=stages[target].status;order.statusUpdatedAt=stamp;changed=true;
-   if(target===stages.length-1){order.deliveredAt=stamp;order.deliveredNotified=true;const label=order.kind==='food'?'外卖已送达，记得趁热吃 ♡':'包裹已送达，记得查收 ♡';toast(label);window.dispatchEvent(new CustomEvent('lr-life-order-delivered',{detail:{orderId:order.id,orderNo:order.orderNo,orderKind:order.kind,contactId:order.contactId,groupId:order.groupId,chatContextType:order.chatContextType,items:order.items||[],total:order.total}}));}
+   if(target===stages.length-1){order.deliveredAt=stamp;order.deliveredNotified=true;const label=order.kind==='food'?'外卖已送达，记得趁热吃 ♡':'包裹已送达，记得查收 ♡';toast(label);if(!order.chatHistorySuppressed)window.dispatchEvent(new CustomEvent('lr-life-order-delivered',{detail:{orderId:order.id,orderNo:order.orderNo,orderKind:order.kind,contactId:order.contactId,groupId:order.groupId,chatContextType:order.chatContextType,createdAt:Number(order.createdAt)||0,items:order.items||[],total:order.total}}));}
    else if(target===1)toast(order.kind==='food'?'商家已接单，正在为你准备':'订单已确认，准备打包');
    else if(target===2)toast(order.kind==='food'?'餐食正在准备中':'商品已经发出');
    else if(target===3)toast(order.kind==='food'?'骑手已经出发啦':'包裹正在配送途中');
@@ -352,7 +365,7 @@
  if(!progressTimer)progressTimer=window.setInterval(advanceOrderStatuses,1800);
  window.addEventListener('pageshow',advanceOrderStatuses);
  // Backfill missing chat order cards from local orders created by the earlier build.
- window.setTimeout(()=>{for(const order of db.orders){if(!order.contactId&&!order.groupId)continue;const detail={orderId:order.id,orderKind:order.kind,placedBy:order.placedBy||'user',orderNo:order.orderNo,items:order.items||[],total:order.total,contactId:order.contactId||'',groupId:order.groupId||'',chatContextType:order.chatContextType||(order.groupId?'group':order.contactId?'single':'none'),senderName:order.senderName||'',recipient:order.recipient||'',address:order.address||'',createdAt:Number(order.createdAt)||0,isRestoreReplay:true};window.dispatchEvent(new CustomEvent('lr-life-order-created',{detail}))}},900);
- window.LoveRecordLifeApps={...(window.LoveRecordLifeApps||{}),__lrLifeMarketReady:true,open,close,refreshCatalog,createAIOrder,createAITestOrder,createAIOrderForContext,isOrderIntent,inferOrderKind,findProductsInText,detectAcceptedOffer,getCatalogPrompt,unlistedProductRequest,formatLocalDateTime,localOrderDigits,normalizeLegacyOrderNumber,getCatalog:(kind)=>((catalog[kind==='shop'?'shop':'food']||[]).map(p=>({...p}))),getCatalogNames,chooseCatalogProduct,chinaTimeZone:CHINA_TIME_ZONE,getOrders:()=>db.orders.slice(),getCart:()=>({food:{...cart.food},shop:{...cart.shop}}),getCustomProducts:()=>db.customProducts.slice()};
+ window.setTimeout(()=>{for(const order of db.orders){if(order.chatHistorySuppressed||(!order.contactId&&!order.groupId))continue;const detail={orderId:order.id,orderKind:order.kind,placedBy:order.placedBy||'user',orderNo:order.orderNo,items:order.items||[],total:order.total,contactId:order.contactId||'',groupId:order.groupId||'',chatContextType:order.chatContextType||(order.groupId?'group':order.contactId?'single':'none'),senderName:order.senderName||'',recipient:order.recipient||'',address:order.address||'',createdAt:Number(order.createdAt)||0,isRestoreReplay:true};window.dispatchEvent(new CustomEvent('lr-life-order-created',{detail}))}},900);
+ window.LoveRecordLifeApps={...(window.LoveRecordLifeApps||{}),__lrLifeMarketReady:true,open,close,refreshCatalog,createAIOrder,createAITestOrder,createAIOrderForContext,isOrderIntent,inferOrderKind,findProductsInText,detectAcceptedOffer,getCatalogPrompt,unlistedProductRequest,formatLocalDateTime,localOrderDigits,normalizeLegacyOrderNumber,getCatalog:(kind)=>((catalog[kind==='shop'?'shop':'food']||[]).map(p=>({...p}))),getCatalogNames,chooseCatalogProduct,chinaTimeZone:CHINA_TIME_ZONE,getOrders:()=>db.orders.slice(),clearConversationChatHistory, getCart:()=>({food:{...cart.food},shop:{...cart.shop}}),getCustomProducts:()=>db.customProducts.slice()};
  installStyle();
 })();

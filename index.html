@@ -2423,7 +2423,8 @@ const CHAT_HISTORY_TOMBSTONES_KEY='lr-chat-history-tombstones-v1';
 function readChatHistoryTombstones(){try{const value=JSON.parse(localStorage.getItem(CHAT_HISTORY_TOMBSTONES_KEY)||'{}');return value&&typeof value==='object'?value:{}}catch{return {}}}
 window.LRChatHistoryTombstones={
  markCleared(type,id){const key=String(type||'single')+':'+String(id||'');if(!key.split(':').slice(1).join(':'))return false;try{const all=readChatHistoryTombstones();all[key]=Date.now();localStorage.setItem(CHAT_HISTORY_TOMBSTONES_KEY,JSON.stringify(all));return true}catch(error){console.warn('[LOVE RECORD] chat-history tombstone save failed',error);return false}},
- blocksRestore(order){if(!order?.isRestoreReplay)return false;const type=order.groupId?'group':'single',id=String(type==='group'?order.groupId:order.contactId||'');if(!id)return false;const clearedAt=Number(readChatHistoryTombstones()[type+':'+id])||0;if(!clearedAt)return false;const createdAt=Number(order.createdAt)||0;return !createdAt||createdAt<=clearedAt}
+ blocksReplay(order){if(order?.chatHistorySuppressed===true)return true;const type=order?.groupId?'group':'single',id=String(type==='group'?order?.groupId:order?.contactId||'');if(!id)return false;const clearedAt=Number(readChatHistoryTombstones()[type+':'+id])||0;if(!clearedAt)return false;const createdAt=Number(order?.createdAt)||0;return !createdAt||createdAt<=clearedAt},
+ blocksRestore(order){return !!order?.isRestoreReplay&&this.blocksReplay(order)}
 };
 function writeChatThreads(a){localStorage.setItem(CHAT_THREADS_KEY,JSON.stringify(a));try{window.dispatchEvent(new CustomEvent('lr-chat-threads-updated',{detail:{contactIds:Object.keys(a||{})}}))}catch(e){}}
 function contactById(id){return (state.people||[]).find(p=>String(p.id)===String(id))}
@@ -3585,7 +3586,7 @@ chatPicker.addEventListener('pointerup',e=>{const b=e.target.closest('#chatConfi
  // The unified action menu is injected by chat-interaction-v11.js; avoid rendering a second plus button.
 window.addEventListener('lr-life-order-created',e=>{
  const o=e.detail||{};
- if(window.LRChatHistoryTombstones?.blocksRestore(o)){console.info('[LOVE RECORD] skipped chat-order restore after history clear',o.orderNo||o.orderId||'');return}
+ if(window.LRChatHistoryTombstones?.blocksReplay(o)){console.info('[LOVE RECORD] skipped chat-order restore after history clear',o.orderNo||o.orderId||'');return}
  const ctx=(()=>{try{return JSON.parse(localStorage.getItem('lr-life-chat-context-v1')||'{}')}catch{return {}}})();
  const kind=o.orderKind==='food'?'food':'shop',placedBy=o.placedBy==='ai'?'ai':'user';
  const names=(o.items||[]).map(x=>(x.name||'商品')+' × '+(x.qty||1)).join('、')||'订单已创建';
@@ -3611,7 +3612,7 @@ window.addEventListener('lr-life-order-created',e=>{
  if(String(activeChatContactId)===cid)renderChat();
 });
 window.addEventListener('lr-life-order-delivered',e=>{
- const o=e.detail||{},kind=o.orderKind==='food'?'外卖':'商品';
+ const o=e.detail||{};if(window.LRChatHistoryTombstones?.blocksReplay(o)){console.info('[LOVE RECORD] skipped delivery notice after history clear',o.orderNo||o.orderId||'');return}const kind=o.orderKind==='food'?'外卖':'商品';
  const msg=(kind==='外卖'?'外卖':'包裹')+'已送达：'+(o.items||[]).map(x=>x.name).filter(Boolean).join('、')+'。记得查收 ♡';
  const groupId=String(o.groupId||'');
  if(groupId&&window.LRGroupChatActions?.appendMessage){window.LRGroupChatActions.appendMessage({senderType:'system',senderId:'life-market',senderNameSnapshot:'生活集市',kind:'text',text:msg},groupId).catch(err=>console.warn('[LOVE RECORD] delivery notice group sync failed',err));return}
@@ -3668,7 +3669,7 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPro
 $('installBtn').onclick=async()=>{if(!deferredPrompt){toast('请打开浏览器菜单 → 添加到主屏幕');return}deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;$('installBox').classList.remove('show')};
 window.addEventListener('appinstalled',()=>{$('installBox').classList.remove('show');toast('已经加入主屏幕啦')});
  
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=29',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=30',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
 
 // Explicitly selected background context provider. Only text/profile fields are exported.
 window.__LOVE_RECORD_GET_BACKGROUND_CONTEXT = async (options = {}) => {
@@ -3758,7 +3759,7 @@ if(loveIntro){
 
 
   <script src="./chat-storage-v6.js?v=99"></script>
-  <script src="./chat-settings-upgrade.js?v=29"></script>
+  <script src="./chat-settings-upgrade.js?v=30"></script>
   <script src="./chat-save-fix.js?v=100"></script>
   <script src="./chat-bubble-split.js?v=18"></script>
   <script src="./chat-interaction-v9.js?v=34"></script>
@@ -4085,11 +4086,11 @@ body.lr-user-app-open{overflow:hidden}
  <div class="lr-user-app-top"><button class="lr-user-app-close" id="lrStoreUserAppClose" type="button" aria-label="关闭应用">‹</button><strong id="lrStoreUserAppTitle">应用</strong><span style="width:34px"></span></div>
  <iframe id="lrStoreUserAppIframe" title="LR 用户应用" sandbox="allow-scripts allow-forms"></iframe>
 </div>
-<script src="./life-apps.js?v=11"></script>
+<script src="./life-apps.js?v=12"></script>
 <script src="./lr-store-runtime.js?v=3"></script>
 <script src="./home-fixed-layout-v1.js?v=9"></script>
 <script src="./lr-group-chat-v1.js?v=46"></script>
-  <script src="./lr-call-system-v1.js?v=7"></script>
+  <script src="./lr-call-system-v1.js?v=8"></script>
 <script src="./lr-sticker-center-v1.js?v=6"></script>
 <script src="./firebase-config.js?v=7"></script>
 <script src="./lr-background-v1.js?v=15"></script>
