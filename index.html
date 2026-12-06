@@ -1147,8 +1147,8 @@ body.launcher-open #launcher .launcher-welcome{ text-shadow:0 1px 12px rgba(255,
 @media (prefers-reduced-motion:reduce){#lr-home-background-fix-layer{transition:none}}
 </style>
 
-<script>try{if(sessionStorage.getItem('lr-skip-intro-once')==='1'){sessionStorage.removeItem('lr-skip-intro-once');document.documentElement.classList.add('lr-skip-intro-once');document.write('<style>.love-intro{display:none!important}</style>')}}catch(e){}</script>
-<script id="lr-launch-lock-flags">try{const p=JSON.parse(localStorage.getItem('lr-launch-preferences-v1')||'{}');if(p.enabled===false)document.documentElement.classList.add('lr-intro-disabled');const l=JSON.parse(localStorage.getItem('lr-lock-screen-settings-v1')||'null');if(l&&l.enabled&&l.salt&&l.hash){document.documentElement.classList.add('lr-lock-active','lr-skip-intro-once');}}catch(e){}</script>
+<script>try{if(sessionStorage.getItem('lr-skip-intro-once')==='1'){sessionStorage.removeItem('lr-skip-intro-once');const p=JSON.parse(localStorage.getItem('lr-launch-preferences-v1')||'{}');const l=JSON.parse(localStorage.getItem('lr-lock-screen-settings-v1')||'null');const lockOn=!!(l&&(l.lockEnabled===true||(l.lockEnabled!==false&&l.enabled&&l.salt&&l.hash)));const shouldPlayAfterLock=lockOn&&p.enabled!==false;if(!shouldPlayAfterLock){document.documentElement.classList.add('lr-skip-intro-once');document.write('<style>.love-intro{display:none!important}</style>')}}}catch(e){}</script>
+<script id="lr-launch-lock-flags">try{const p=JSON.parse(localStorage.getItem('lr-launch-preferences-v1')||'{}');if(p.enabled===false)document.documentElement.classList.add('lr-intro-disabled');const l=JSON.parse(localStorage.getItem('lr-lock-screen-settings-v1')||'null');const lockOn=!!(l&&(l.lockEnabled===true||(l.lockEnabled!==false&&l.enabled&&l.salt&&l.hash)));if(lockOn)document.documentElement.classList.add('lr-lock-active');}catch(e){}</script>
 
 <style id="lr-liquid-glass-color-fix">
 /* Original purple theme: richer lavender liquid-glass app tiles, without desaturating photos or artwork. */
@@ -1446,18 +1446,25 @@ html.lr-lock-active,html.lr-lock-active body{overflow:hidden!important;overscrol
 html.lr-intro-disabled #loveIntro{display:none!important}
 #lrLockScreen{display:none;position:fixed;inset:0;z-index:50000;place-items:center;box-sizing:border-box;padding:calc(24px + env(safe-area-inset-top)) 22px calc(24px + env(safe-area-inset-bottom));background:radial-gradient(circle at 50% 18%,#fff,#eee7f3 58%,#cdbbd8);background-size:cover;background-position:center;color:#fff;font-family:var(--lr-global-font,-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif)}
 html.lr-lock-active #lrLockScreen{display:grid!important}
+html.lr-lock-active #loveIntro{display:none!important;animation-play-state:paused!important}
+html.lr-lock-active #loveIntro *{animation-play-state:paused!important}
 #lrLockScreen:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(23,17,30,.18),rgba(23,17,30,.48));pointer-events:none}
 #lrLockScreen .lr-lock-card{position:relative;width:min(100%,390px);padding:30px 24px 25px;border:1px solid rgba(255,255,255,.64);border-radius:29px;background:rgba(255,255,255,.18);box-shadow:0 20px 60px rgba(20,14,26,.2),inset 0 1px 0 rgba(255,255,255,.55);backdrop-filter:blur(25px) saturate(140%);-webkit-backdrop-filter:blur(25px) saturate(140%);text-align:center}
 #lrLockScreen .lr-lock-mark{width:66px;height:66px;margin:0 auto 18px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.72);border-radius:50%;background:rgba(255,255,255,.22);font-size:29px}
 #lrLockScreen .lr-lock-brand{font:10px/1.6 Georgia,serif;letter-spacing:.28em;opacity:.78}
 #lrLockScreen h1{margin:12px 0 6px;font:400 27px/1.35 Georgia,"Noto Serif SC",serif;letter-spacing:.12em}
 #lrLockScreen p{margin:0 0 19px;font-size:12px;opacity:.82;letter-spacing:.06em}
+#lrLockScreen .lr-lock-swipe{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;min-height:76px;margin:18px auto 0;padding:10px 14px;border:1px solid rgba(255,255,255,.62);border-radius:18px;background:rgba(255,255,255,.16);color:inherit;cursor:pointer;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+#lrLockScreen .lr-lock-swipe .lr-lock-arrow{font-size:26px;line-height:1;animation:lrLockSwipeHint 1.35s ease-in-out infinite}
+#lrLockScreen .lr-lock-swipe span:last-child{font-size:11px;letter-spacing:.12em;opacity:.9}
+@keyframes lrLockSwipeHint{0%,100%{transform:translateY(4px);opacity:.65}50%{transform:translateY(-5px);opacity:1}}
+#lrLockScreen .lr-lock-passcode[hidden]{display:none!important}
 #lrLockScreen input{width:100%;box-sizing:border-box;padding:14px 15px;border:1px solid rgba(255,255,255,.78);border-radius:15px;background:rgba(255,255,255,.82);color:#4c4055;font:inherit;text-align:center;letter-spacing:.18em;outline:none}
 #lrLockScreen button{width:100%;min-height:47px;margin-top:12px;border:1px solid rgba(255,255,255,.62);border-radius:15px;background:linear-gradient(135deg,rgba(255,255,255,.94),rgba(239,224,246,.9));color:#665470;font-family:inherit;font-size:13px;font-weight:600;line-height:1.2;letter-spacing:.12em}
 #lrLockScreen button:disabled{opacity:.55}
 #lrLockScreen .lr-lock-status{min-height:18px;margin-top:12px;font-size:11px;opacity:.9}
 #lrLockScreen.is-unlocking{opacity:0;transition:opacity .26s ease;pointer-events:none}
-@media(prefers-reduced-motion:reduce){#lrLockScreen.is-unlocking{transition:none}}
+@media(prefers-reduced-motion:reduce){#lrLockScreen.is-unlocking{transition:none}#lrLockScreen .lr-lock-swipe .lr-lock-arrow{animation:none}}
 </style>
 </head>
 <body class="launcher-open">
@@ -1466,15 +1473,19 @@ html.lr-lock-active #lrLockScreen{display:grid!important}
     <div class="lr-lock-mark">✧</div>
     <div class="lr-lock-brand">LOVE RECORD</div>
     <h1>欢迎回来</h1>
-    <p>输入锁屏密码，继续你的私人小世界</p>
-    <form id="lrLockForm" autocomplete="off">
+    <p id="lrLockHint">向上滑动，进入你的私人小世界</p>
+    <div class="lr-lock-swipe" id="lrLockSwipe" role="button" tabindex="0" aria-label="向上滑动解锁">
+      <span class="lr-lock-arrow" aria-hidden="true">⌃</span>
+      <span id="lrLockSwipeLabel">向上滑动解锁</span>
+    </div>
+    <form id="lrLockForm" class="lr-lock-passcode" autocomplete="off" hidden>
       <input id="lrLockPassword" type="password" inputmode="text" autocomplete="current-password" maxlength="64" placeholder="锁屏密码" aria-label="锁屏密码">
-      <button id="lrLockSubmit" type="submit">解锁</button>
+      <button id="lrLockSubmit" type="submit">验证并进入</button>
     </form>
     <div class="lr-lock-status" id="lrLockStatus" role="status" aria-live="polite"></div>
   </div>
 </div>
-<script src="./lr-lock-screen-v1.js?v=1"></script>
+<script src="./lr-lock-screen-v1.js?v=2"></script>
 <div id="loveIntro" class="love-intro" aria-label="LOVE RECORD 紫色梦境开场动画" aria-hidden="false">
   <button class="lri-skip" id="loveIntroSkip" type="button" aria-label="跳过开场动画">SKIP　↗</button>
   <div class="lri-scene">
@@ -3767,26 +3778,26 @@ const loveIntro=document.getElementById('loveIntro');
 if(loveIntro){
   const skipIntroOnce=document.documentElement.classList.contains('lr-skip-intro-once');
   const introDisabled=document.documentElement.classList.contains('lr-intro-disabled');
+  const lockActive=document.documentElement.classList.contains('lr-lock-active');
   const reduceIntroMotion=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   let introFinishTimer=null;
   const finishLoveIntro=(skip=false)=>{
     if(introFinishTimer)window.clearTimeout(introFinishTimer);
     loveIntro.setAttribute('aria-hidden','true');
-    if(skip){
-      loveIntro.classList.add('is-skipped');
-      window.setTimeout(()=>{if(loveIntro.isConnected)loveIntro.remove()},420);
-    }else{
-      loveIntro.style.display='none';
-    }
+    if(skip){loveIntro.classList.add('is-skipped');window.setTimeout(()=>{if(loveIntro.isConnected)loveIntro.remove()},420)}
+    else loveIntro.style.display='none';
     document.removeEventListener('keydown',onIntroKeydown);
   };
   const onIntroKeydown=(event)=>{if(event.key==='Escape'&&loveIntro.isConnected)finishLoveIntro(true)};
-  if(skipIntroOnce||introDisabled){loveIntro.style.display='none';loveIntro.setAttribute('aria-hidden','true');}
-  else{
+  const beginLoveIntro=()=>{
+    if(skipIntroOnce||introDisabled){loveIntro.style.display='none';loveIntro.setAttribute('aria-hidden','true');return}
+    loveIntro.style.display='grid';loveIntro.setAttribute('aria-hidden','false');
     document.getElementById('loveIntroSkip')?.addEventListener('click',()=>finishLoveIntro(true),{once:true});
     document.addEventListener('keydown',onIntroKeydown);
     introFinishTimer=window.setTimeout(()=>finishLoveIntro(false),reduceIntroMotion?1120:7300);
-  }
+  };
+  if(lockActive)document.addEventListener('lr:lock-unlocked',beginLoveIntro,{once:true});
+  else beginLoveIntro();
 }
 </script>
 
@@ -4070,7 +4081,7 @@ body.lr-external-app-open{overflow:hidden}
 
 
 
-  <script src="./welcome-tour-v1.js?v=5"></script>
+  <script src="./welcome-tour-v1.js?v=6"></script>
 <script src="./lr-full-backup-v1.js?v=5"></script>
 
 
