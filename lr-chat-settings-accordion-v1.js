@@ -1,0 +1,284 @@
+/* LOVE RECORD · Chat settings accordions
+   Collapses long single/group chat settings without recreating controls or changing storage IDs. */
+(function () {
+  'use strict';
+  if (window.__lrChatSettingsAccordionV1) return;
+  window.__lrChatSettingsAccordionV1 = true;
+
+  const STYLE_ID = 'lr-chat-settings-accordion-style-v1';
+  const byId = id => document.getElementById(id);
+
+  function addStyles() {
+    if (byId(STYLE_ID)) return;
+    const style = document.createElement('style');
+    style.id = STYLE_ID;
+    style.textContent = `
+      /* The single-chat settings screen hid the app bar but kept its 52px top offset,
+         exposing the wallpaper in the empty strip above the settings surface. */
+      #chatSettingsScreen.chat-settings-screen {
+        top:0!important;right:0!important;bottom:0!important;left:0!important;inset:0!important;
+        z-index:130!important;box-sizing:border-box!important;
+        background:var(--bg,#f3eff5)!important;background-image:none!important;
+        padding-top:20px!important;
+        padding-bottom:calc(26px + env(safe-area-inset-bottom))!important;
+      }
+      #chatSettingsScreen .lr-settings-accordion,
+      #lrGroupSettingsPage .lr-settings-accordion {
+        display:block;width:100%;min-width:0;box-sizing:border-box;
+        margin:10px 0;border:1px solid rgba(171,153,181,.22);
+        border-radius:19px;background:rgba(255,255,255,.78);
+        box-shadow:0 5px 16px rgba(89,70,102,.035);overflow:hidden;
+      }
+      .lr-settings-accordion>summary {
+        min-height:54px;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;
+        gap:12px;padding:14px 16px;color:var(--ink,#514758);font-size:15px;line-height:1.4;
+        font-weight:500;letter-spacing:.035em;cursor:pointer;list-style:none;-webkit-tap-highlight-color:transparent;
+      }
+      .lr-settings-accordion>summary::-webkit-details-marker{display:none}
+      .lr-settings-accordion>summary::after {
+        content:'＋';display:grid;place-items:center;flex:none;width:25px;height:25px;
+        border-radius:50%;background:rgba(185,155,199,.15);color:var(--lr-accent,#a88bb8);
+        font-size:16px;line-height:1;transition:transform .18s ease,background .18s ease;
+      }
+      .lr-settings-accordion[open]>summary{border-bottom:1px solid rgba(171,153,181,.13)}
+      .lr-settings-accordion[open]>summary::after{content:'－';background:rgba(185,155,199,.23)}
+      .lr-settings-accordion-body{min-width:0;box-sizing:border-box;padding:13px 15px 15px}
+      #chatSettingsScreen .lr-settings-accordion-body>.card,
+      #chatSettingsScreen .lr-settings-accordion-body>.lr-setting-card,
+      #chatSettingsScreen .lr-settings-accordion-body>.lr-v9-card,
+      #lrGroupSettingsPage .lr-settings-accordion-body>.lr-group-setting-card {
+        margin:0!important;padding:0!important;border:0!important;border-radius:0!important;
+        background:transparent!important;box-shadow:none!important;
+      }
+      #chatSettingsScreen .lr-settings-accordion-body>.lr-setting-card h3,
+      #chatSettingsScreen .lr-settings-accordion-body>.lr-v9-card h3,
+      #lrGroupSettingsPage .lr-settings-accordion-body>.lr-group-setting-card h3 {display:none!important}
+      #chatSettingsScreen .lr-settings-accordion-body>.lr-background-chat-card {display:flex!important;gap:12px!important}
+      #chatSettingsScreen .lr-settings-accordion-body>.lr-narration-card {padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
+      #chatSettingsScreen .lr-settings-accordion-body>.lr-narration-card .lr-narration-heading{gap:8px}
+      #chatSettingsScreen .lr-settings-accordion-body>.lr-narration-card .lr-narration-icon{display:none}
+      #chatSettingsScreen .lr-settings-accordion-body>.lr-narration-card .lr-narration-heading p{font-size:12px}
+      #chatSettingsScreen .lr-settings-accordion-body .lr-css-preset-heading{margin-top:0}
+      #chatSettingsScreen .lr-settings-accordion-body>.lr-avatar-setting-content {display:flex;flex-direction:column;gap:12px}
+      #chatSettingsScreen .lr-settings-accordion-body>.lr-avatar-setting-content .chat-settings-avatar{margin:0 auto 4px}
+      #chatSettingsScreen .lr-settings-accordion-body>.lr-avatar-setting-content .chat-settings-avatar-actions{text-align:center}
+      #chatSettingsScreen .lr-settings-accordion-body label,
+      #lrGroupSettingsPage .lr-settings-accordion-body>label{display:block;margin:10px 0 6px;color:var(--muted,#94889c);font-size:12px}
+      #chatSettingsScreen .lr-settings-accordion-body>.card label{margin-top:0}
+      #lrGroupSettingsPage .lr-settings-accordion-body .lr-group-setting-card .lr-group-background-toggle{margin-top:0!important}
+      #lrGroupSettingsPage .lr-settings-accordion-body>.lr-group-settings-section{margin:0!important;padding:0!important;border:0!important;background:transparent!important}
+      #lrGroupSettingsPage .lr-settings-accordion-body>.lr-group-settings-section>strong,
+      #lrGroupSettingsPage .lr-settings-accordion-body>.lr-group-settings-section .lr-group-section-head>strong{display:none!important}
+      #lrGroupSettingsPage .lr-settings-accordion-body .lr-group-section-head{margin:0 0 10px}
+      #lrGroupSettingsPage .lr-settings-accordion-body .lr-group-image-fields{margin-top:10px}
+      #lrGroupSettingsPage .lr-settings-accordion-body .lr-group-modal-actions{margin-top:10px}
+      #chatSettingsScreen .lr-settings-accordion[data-lr-accordion-key="chat-history"],
+      #chatSettingsScreen .lr-settings-accordion[data-lr-accordion-key="contact-management"],
+      #lrGroupSettingsPage .lr-settings-accordion[data-lr-accordion-key="group-history"] {border-color:rgba(180,148,163,.28)}
+      #chatSettingsScreen .lr-settings-accordion[data-lr-accordion-key="contact-management"]>summary::after,
+      #chatSettingsScreen .lr-settings-accordion[data-lr-accordion-key="chat-history"]>summary::after,
+      #lrGroupSettingsPage .lr-settings-accordion[data-lr-accordion-key="group-history"]>summary::after{color:#a16e80;background:rgba(201,153,170,.13)}
+      @media(max-width:420px){
+        #chatSettingsScreen.chat-settings-screen{padding-left:15px!important;padding-right:15px!important}
+        .lr-settings-accordion{border-radius:17px!important}
+        .lr-settings-accordion>summary{min-height:51px;padding:12px 14px;font-size:14px}
+        .lr-settings-accordion-body{padding:11px 13px 13px}
+      }
+      @media(prefers-reduced-motion:reduce){.lr-settings-accordion>summary::after{transition:none}}
+    `;
+    document.head.appendChild(style);
+  }
+
+  function makeAccordion(parent, nodes, title, key, className) {
+    const list = (Array.isArray(nodes) ? nodes : [nodes]).filter(Boolean).filter(node => node.parentNode === parent);
+    if (!list.length) return null;
+    const existing = parent.querySelector(':scope > details[data-lr-accordion-key="' + key + '"]');
+    if (existing) return existing;
+    const ordered = list.sort((a, b) => {
+      if (a === b) return 0;
+      return Array.prototype.indexOf.call(parent.children, a) - Array.prototype.indexOf.call(parent.children, b);
+    });
+    const details = document.createElement('details');
+    details.className = 'lr-settings-accordion' + (className ? ' ' + className : '');
+    details.dataset.lrAccordionKey = key;
+    const summary = document.createElement('summary');
+    summary.textContent = title;
+    const body = document.createElement('div');
+    body.className = 'lr-settings-accordion-body';
+    parent.insertBefore(details, ordered[0]);
+    details.append(summary, body);
+    ordered.forEach(node => body.appendChild(node));
+    return details;
+  }
+
+  function cardTitle(card, fallback) {
+    const heading = card.querySelector('h3');
+    if (heading && heading.textContent.trim()) return heading.textContent.trim();
+    const copyHeading = card.querySelector('.lr-background-chat-copy h3');
+    return copyHeading?.textContent?.trim() || fallback;
+  }
+
+  function wrapCard(card, title, key) {
+    if (!card || card.closest('details.lr-settings-accordion')) return card?.closest('details.lr-settings-accordion') || null;
+    const parent = card.parentElement;
+    if (!parent) return null;
+    const label = title || cardTitle(card, '设置');
+    const wrapper = makeAccordion(parent, card, label, key);
+    if (!wrapper) return null;
+    const heading = card.querySelector('h3');
+    if (heading) heading.remove();
+    card.classList.add('lr-settings-accordion-inner');
+    return wrapper;
+  }
+
+  function singleBaseAccordions(screen) {
+    if (!screen || screen.dataset.lrBaseAccordions === '1') return;
+    const avatar = screen.querySelector(':scope > .chat-settings-avatar');
+    const avatarActions = avatar?.nextElementSibling;
+    const remarkCard = Array.from(screen.children).find(node => node.classList?.contains('card') && node.querySelector('#chatRemarkInput'));
+    const backgroundCard = Array.from(screen.children).find(node => node.classList?.contains('card') && node.querySelector('#chatChooseBackground, #chatClearBackground, .chat-bg-options'));
+    if (avatar && avatarActions) {
+      avatarActions.classList.add('chat-settings-avatar-actions');
+      const wrapper = makeAccordion(screen, [avatar, avatarActions], '聊天对象资料', 'single-contact-profile');
+      const body = wrapper?.querySelector('.lr-settings-accordion-body');
+      if (body) body.classList.add('lr-avatar-accordion-body');
+    }
+    if (remarkCard) {
+      const wrapper = wrapCard(remarkCard, '备注名称', 'single-remark');
+      const body = wrapper?.querySelector('.lr-settings-accordion-body');
+      body?.querySelector('.sub')?.classList.add('lr-accordion-description');
+    }
+    if (backgroundCard) wrapCard(backgroundCard, '聊天背景', 'single-background');
+    screen.dataset.lrBaseAccordions = '1';
+  }
+
+  function processSingle(screen) {
+    if (!screen) return;
+    singleBaseAccordions(screen);
+    const extra = byId('lr-chat-settings-extra');
+    if (extra && screen.contains(extra)) {
+      Array.from(extra.children).forEach((card, index) => {
+        if (!card.matches('section.lr-setting-card')) return;
+        const fallback = ['我的资料','后台活动','自主发消息','时间感知','旁白模式','回复条数','AI 阅读设置','聊天记录','联系人管理'][index] || '聊天设置';
+        const heading = cardTitle(card, fallback);
+        const key = card.id === 'lrChatBackgroundActivityCard' ? 'background-activity'
+          : card.id === 'lrChatForegroundAutonomousCard' ? 'foreground-autonomous'
+          : card.id === 'lrChatTimeAwarenessCard' ? 'time-awareness'
+          : card.id === 'lrChatNarrationCard' ? 'narration'
+          : /聊天记录/.test(heading) ? 'chat-history'
+          : /联系人管理/.test(heading) ? 'contact-management'
+          : 'single-extra-' + (card.id || index);
+        wrapCard(card, heading, key);
+      });
+    }
+    const v9 = byId('lrChatV9Settings');
+    if (v9 && screen.contains(v9)) {
+      Array.from(v9.children).forEach((card, index) => {
+        if (!card.matches('section.lr-v9-card')) return;
+        const heading = cardTitle(card, 'AI 设置');
+        const key = /聊天界面自定义 CSS/.test(heading) ? 'custom-css'
+          : /自动总结长期记忆/.test(heading) ? 'auto-memory'
+          : /长期记忆/.test(heading) ? 'long-memory'
+          : 'single-ai-' + index;
+        wrapCard(card, heading, key);
+      });
+    }
+    moveSingleDataManagement(screen, extra, v9);
+  }
+
+  function moveSingleDataManagement(screen, extra, v9) {
+    const save = byId('chatSaveSettings');
+    if (!screen || !save) return;
+    const history = screen.querySelector('details[data-lr-accordion-key="chat-history"]');
+    const contacts = screen.querySelector('details[data-lr-accordion-key="contact-management"]');
+    // Keep history and contact management after every appearance/AI setting, immediately before Save.
+    const ordered = [history, contacts].filter(Boolean);
+    let anchor = save;
+    for (let i = ordered.length - 1; i >= 0; i--) {
+      const item = ordered[i];
+      if (item.parentElement !== screen || item.nextElementSibling !== anchor) screen.insertBefore(item, anchor);
+      anchor = item;
+    }
+  }
+
+  function wrapGroupBasicFields(sheet) {
+    if (sheet.dataset.lrBasicAccordion === '1') return;
+    const name = byId('lrGroupEditName'), announcement = byId('lrGroupEditAnnouncement');
+    if (!name || !announcement || name.parentElement !== sheet || announcement.parentElement !== sheet) return;
+    const labelFor = id => Array.from(sheet.children).find(node => node.tagName === 'LABEL' && node.htmlFor === id);
+    const items = [labelFor('lrGroupEditName'), name, labelFor('lrGroupEditAnnouncement'), announcement].filter(Boolean);
+    makeAccordion(sheet, items, '群聊名称与公告', 'group-basic');
+    sheet.dataset.lrBasicAccordion = '1';
+  }
+
+  function wrapGroupMiscFields(sheet) {
+    if (sheet.dataset.lrMiscAccordion === '1') return;
+    const reply = byId('lrGroupReplyLimit'), background = byId('lrGroupBackground');
+    const labelFor = id => Array.from(sheet.children).find(node => node.tagName === 'LABEL' && node.htmlFor === id);
+    const images = Array.from(sheet.children).find(node => node.classList?.contains('lr-group-image-fields'));
+    const items = [labelFor('lrGroupReplyLimit'), reply, labelFor('lrGroupBackground'), background, images].filter(Boolean);
+    if (items.length) {
+      makeAccordion(sheet, items, '消息与群聊外观', 'group-message-appearance');
+      sheet.dataset.lrMiscAccordion = '1';
+    }
+  }
+
+  function processGroup() {
+    const page = byId('lrGroupSettingsPage');
+    const sheet = page?.querySelector(':scope > .lr-group-sheet');
+    if (!sheet) return;
+    wrapGroupBasicFields(sheet);
+    wrapGroupMiscFields(sheet);
+    Array.from(sheet.children).forEach((card, index) => {
+      if (card.matches('section.lr-group-setting-card')) {
+        const heading = cardTitle(card, '群聊设置');
+        const key = card.id === 'lrGroupHistorySettings' ? 'group-history'
+          : card.id === 'lrGroupCssSettings' ? 'group-custom-css'
+          : card.id === 'lrGroupAutoMemorySettings' ? 'group-auto-memory'
+          : card.id === 'lrGroupLongMemorySettings' ? 'group-long-memory'
+          : card.classList.contains('lr-group-my-profile') ? 'group-my-profile'
+          : 'group-setting-' + (card.id || index);
+        wrapCard(card, heading, key);
+      } else if (card.classList?.contains('lr-group-settings-section')) {
+        const title = card.querySelector('#lrGroupManageMembers') ? '群成员管理'
+          : (card.querySelector(':scope > strong')?.textContent?.trim() || '添加成员');
+        const key = card.querySelector('#lrGroupManageMembers') ? 'group-member-management' : 'group-add-members';
+        if (!card.closest('details.lr-settings-accordion')) makeAccordion(sheet, card, title, key);
+        const heading = card.querySelector(':scope > strong');
+        if (heading) heading.style.display = 'none';
+      }
+    });
+    moveGroupHistoryToBottom(sheet);
+  }
+
+  function moveGroupHistoryToBottom(sheet) {
+    const history = sheet.querySelector('details[data-lr-accordion-key="group-history"]');
+    const actions = sheet.querySelector(':scope > .lr-group-modal-actions');
+    if (history && actions && history.parentElement === sheet && history.nextElementSibling !== actions) sheet.insertBefore(history, actions);
+  }
+
+  function start() {
+    addStyles();
+    const single = byId('chatSettingsScreen');
+    if (single) {
+      processSingle(single);
+      const observer = new MutationObserver(() => processSingle(single));
+      observer.observe(single, {childList:true, subtree:true});
+    }
+    processGroup();
+    const groupPage = byId('lrGroupSettingsPage');
+    if (groupPage) {
+      const observer = new MutationObserver(() => processGroup());
+      observer.observe(groupPage, {childList:true, subtree:true});
+    }
+    // The app can create the single-chat and group settings screens lazily in a future revision.
+    const rootObserver = new MutationObserver(() => {
+      if (!byId('lrChatSettingsAccordionRoot') && byId('chatSettingsScreen')) processSingle(byId('chatSettingsScreen'));
+      processGroup();
+    });
+    rootObserver.observe(document.body, {childList:true, subtree:true});
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, {once:true});
+  else start();
+})();
