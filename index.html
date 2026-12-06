@@ -1148,6 +1148,7 @@ body.launcher-open #launcher .launcher-welcome{ text-shadow:0 1px 12px rgba(255,
 </style>
 
 <script>try{if(sessionStorage.getItem('lr-skip-intro-once')==='1'){sessionStorage.removeItem('lr-skip-intro-once');document.documentElement.classList.add('lr-skip-intro-once');document.write('<style>.love-intro{display:none!important}</style>')}}catch(e){}</script>
+<script id="lr-launch-lock-flags">try{const p=JSON.parse(localStorage.getItem('lr-launch-preferences-v1')||'{}');if(p.enabled===false)document.documentElement.classList.add('lr-intro-disabled');const l=JSON.parse(localStorage.getItem('lr-lock-screen-settings-v1')||'null');if(l&&l.enabled&&l.salt&&l.hash){document.documentElement.classList.add('lr-lock-active','lr-skip-intro-once');}}catch(e){}</script>
 
 <style id="lr-liquid-glass-color-fix">
 /* Original purple theme: richer lavender liquid-glass app tiles, without desaturating photos or artwork. */
@@ -1440,8 +1441,40 @@ body.music-open.dark-mode #music.active::before{background-image:linear-gradient
 #chatMessages .lr-chat-sticker-row .lr-chat-sticker-label{display:none}
 #chatMessages .lr-chat-sticker-row .lr-chat-sticker-loading,#chatMessages .lr-chat-sticker-row .lr-chat-sticker-error{font-size:12px;opacity:.7;padding:10px}
 </style>
+<style id="lr-local-lock-screen-style">
+html.lr-lock-active,html.lr-lock-active body{overflow:hidden!important;overscroll-behavior:none!important}
+html.lr-intro-disabled #loveIntro{display:none!important}
+#lrLockScreen{display:none;position:fixed;inset:0;z-index:50000;place-items:center;box-sizing:border-box;padding:calc(24px + env(safe-area-inset-top)) 22px calc(24px + env(safe-area-inset-bottom));background:radial-gradient(circle at 50% 18%,#fff,#eee7f3 58%,#cdbbd8);background-size:cover;background-position:center;color:#fff;font-family:var(--lr-global-font,-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif)}
+html.lr-lock-active #lrLockScreen{display:grid!important}
+#lrLockScreen:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(23,17,30,.18),rgba(23,17,30,.48));pointer-events:none}
+#lrLockScreen .lr-lock-card{position:relative;width:min(100%,390px);padding:30px 24px 25px;border:1px solid rgba(255,255,255,.64);border-radius:29px;background:rgba(255,255,255,.18);box-shadow:0 20px 60px rgba(20,14,26,.2),inset 0 1px 0 rgba(255,255,255,.55);backdrop-filter:blur(25px) saturate(140%);-webkit-backdrop-filter:blur(25px) saturate(140%);text-align:center}
+#lrLockScreen .lr-lock-mark{width:66px;height:66px;margin:0 auto 18px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.72);border-radius:50%;background:rgba(255,255,255,.22);font-size:29px}
+#lrLockScreen .lr-lock-brand{font:10px/1.6 Georgia,serif;letter-spacing:.28em;opacity:.78}
+#lrLockScreen h1{margin:12px 0 6px;font:400 27px/1.35 Georgia,"Noto Serif SC",serif;letter-spacing:.12em}
+#lrLockScreen p{margin:0 0 19px;font-size:12px;opacity:.82;letter-spacing:.06em}
+#lrLockScreen input{width:100%;box-sizing:border-box;padding:14px 15px;border:1px solid rgba(255,255,255,.78);border-radius:15px;background:rgba(255,255,255,.82);color:#4c4055;font:inherit;text-align:center;letter-spacing:.18em;outline:none}
+#lrLockScreen button{width:100%;min-height:47px;margin-top:12px;border:1px solid rgba(255,255,255,.62);border-radius:15px;background:linear-gradient(135deg,rgba(255,255,255,.94),rgba(239,224,246,.9));color:#665470;font-family:inherit;font-size:13px;font-weight:600;line-height:1.2;letter-spacing:.12em}
+#lrLockScreen button:disabled{opacity:.55}
+#lrLockScreen .lr-lock-status{min-height:18px;margin-top:12px;font-size:11px;opacity:.9}
+#lrLockScreen.is-unlocking{opacity:0;transition:opacity .26s ease;pointer-events:none}
+@media(prefers-reduced-motion:reduce){#lrLockScreen.is-unlocking{transition:none}}
+</style>
 </head>
 <body class="launcher-open">
+<div id="lrLockScreen" aria-hidden="true">
+  <div class="lr-lock-card">
+    <div class="lr-lock-mark">✧</div>
+    <div class="lr-lock-brand">LOVE RECORD</div>
+    <h1>欢迎回来</h1>
+    <p>输入锁屏密码，继续你的私人小世界</p>
+    <form id="lrLockForm" autocomplete="off">
+      <input id="lrLockPassword" type="password" inputmode="text" autocomplete="current-password" maxlength="64" placeholder="锁屏密码" aria-label="锁屏密码">
+      <button id="lrLockSubmit" type="submit">解锁</button>
+    </form>
+    <div class="lr-lock-status" id="lrLockStatus" role="status" aria-live="polite"></div>
+  </div>
+</div>
+<script src="./lr-lock-screen-v1.js?v=1"></script>
 <div id="loveIntro" class="love-intro" aria-label="LOVE RECORD 紫色梦境开场动画" aria-hidden="false">
   <button class="lri-skip" id="loveIntroSkip" type="button" aria-label="跳过开场动画">SKIP　↗</button>
   <div class="lri-scene">
@@ -3733,6 +3766,7 @@ window.__LOVE_RECORD_GET_BACKGROUND_CONTEXT = async (options = {}) => {
 const loveIntro=document.getElementById('loveIntro');
 if(loveIntro){
   const skipIntroOnce=document.documentElement.classList.contains('lr-skip-intro-once');
+  const introDisabled=document.documentElement.classList.contains('lr-intro-disabled');
   const reduceIntroMotion=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   let introFinishTimer=null;
   const finishLoveIntro=(skip=false)=>{
@@ -3747,7 +3781,7 @@ if(loveIntro){
     document.removeEventListener('keydown',onIntroKeydown);
   };
   const onIntroKeydown=(event)=>{if(event.key==='Escape'&&loveIntro.isConnected)finishLoveIntro(true)};
-  if(skipIntroOnce){loveIntro.style.display='none';loveIntro.setAttribute('aria-hidden','true');}
+  if(skipIntroOnce||introDisabled){loveIntro.style.display='none';loveIntro.setAttribute('aria-hidden','true');}
   else{
     document.getElementById('loveIntroSkip')?.addEventListener('click',()=>finishLoveIntro(true),{once:true});
     document.addEventListener('keydown',onIntroKeydown);
@@ -3888,7 +3922,7 @@ document.addEventListener('click',function(e){
   if(b){e.preventDefault();location.href='./shiyi.html';}
 });
 </script>
-<script src="./lr-appearance-enhancements-v1.js?v=4"></script>
+<script src="./lr-appearance-enhancements-v1.js?v=5"></script>
 <script src="./global-font.js?v=101"></script>
 
 <script>
