@@ -1,0 +1,493 @@
+/* LOVE RECORD LR17 · visual chat UI editor
+   Shared live-preview editor for private and group chats. Visual CSS is stored
+   inside each conversation's existing chatCustomCss field; manual CSS remains intact.
+*/
+(function () {
+  'use strict';
+  if (window.__lrChatVisualEditorV1) return;
+  window.__lrChatVisualEditorV1 = true;
+
+  const $ = id => document.getElementById(id);
+  const VISUAL_BLOCK_RE = /\/\*\s*LR_VISUAL_EDITOR_START[\s\S]*?LR_VISUAL_EDITOR_END\s*\*\//g;
+  const GROUP_PRESET_KEY = 'loveRecordGroupChatCssPresetsV1';
+  const DEFAULTS = {
+    aiBg:'#ffffff', aiText:'#403747', userBg:'#cdb4de', userText:'#4a3a55',
+    headerBg:'#f8f4fa', headerText:'#51445c', timestamp:'#a092aa', messageArea:'#f4eff7', messageAreaOpacity:14,
+    composerBg:'#ffffff', inputBg:'#faf7fc', inputText:'#514758',
+    primaryBg:'#a98bbc', primaryText:'#ffffff', secondaryBg:'#f1eaf5', secondaryText:'#65536f',
+    accent:'#b99bc8', border:'#ffffff', menuBg:'#fffdfd', menuText:'#5b4e62', cardBg:'#f7f1fa', cardText:'#6c5877', announcementBg:'#efe7f4', announcementText:'#81718b', quoteBg:'#efe8f2', avatarBg:'#e8dfed', avatarText:'#806b8a', systemBg:'#ffffff', systemText:'#a094a5', divider:'#e6dce9', mediaBg:'#f4eff7', mediaBorder:'#ffffff',
+    radius:22, paddingX:14, paddingY:10, bubbleWidth:82, fontSize:14, lineHeight:17,
+    shadowBlur:22, shadowOpacity:10, blur:16, borderWidth:1, buttonRadius:16, menuRadius:16, cardRadius:16, avatarRadius:50, mediaRadius:12, mediaShadowBlur:12, messageGap:14
+  };
+  const FIELDS = [
+    {title:'消息气泡', items:[
+      ['aiBg','角色气泡背景','color'],['aiText','角色气泡文字','color'],['userBg','我的气泡背景','color'],['userText','我的气泡文字','color'],
+      ['radius','气泡圆角','range',8,36,'px'],['paddingX','气泡左右内边距','range',8,26,'px'],['paddingY','气泡上下内边距','range',6,22,'px'],
+      ['shadowBlur','气泡阴影范围','range',0,40,'px'],['shadowOpacity','气泡阴影浓度','range',0,35,'%'],['blur','毛玻璃模糊','range',0,30,'px'],['border','气泡边框颜色','color'],['borderWidth','边框粗细','range',0,4,'px'],['bubbleWidth','气泡最大宽度','range',48,90,'%'],['fontSize','气泡文字大小','range',11,20,'px'],['lineHeight','气泡行高','range',12,22,'/10']
+    ]},
+    {title:'顶部与聊天区域', items:[
+      ['headerBg','顶部导航背景','color'],['headerText','顶部昵称文字','color'],['timestamp','时间与辅助文字','color'],
+      ['messageArea','聊天区域底色','color'],['messageAreaOpacity','聊天区域底色透明度','range',0,65,'%'],['accent','全局强调色','color'],['quoteBg','引用预览背景','color'],['announcementBg','群公告背景','color'],['announcementText','群公告文字','color'],['avatarBg','头像底色','color'],['avatarText','头像文字','color'],['systemBg','系统提示背景','color'],['systemText','系统提示文字','color'],['divider','分割线颜色','color'],['avatarRadius','头像圆角','range',8,50,'%'],['messageGap','消息之间的间距','range',4,28,'px']
+    ]},
+    {title:'输入栏与操作按钮', items:[
+      ['composerBg','输入栏外框背景','color'],['inputBg','输入框背景','color'],['inputText','输入文字颜色','color'],
+      ['primaryBg','主按钮背景（发送 / API）','color'],['primaryText','主按钮文字','color'],['secondaryBg','辅助按钮背景（＋ / @）','color'],['secondaryText','辅助按钮图标','color'],['menuBg','菜单与弹窗背景','color'],['menuText','菜单与弹窗文字','color'],['menuRadius','菜单圆角','range',8,30,'px'],['cardBg','信息卡片背景','color'],['cardText','信息卡片文字','color'],['cardRadius','信息卡片圆角','range',8,30,'px'],['mediaBg','图片 / 表情包底色','color'],['mediaBorder','图片 / 表情包边框','color'],['mediaRadius','图片 / 表情包圆角','range',0,28,'px'],['mediaShadowBlur','图片 / 表情包阴影','range',0,32,'px'],['buttonRadius','按钮圆角','range',6,28,'px']
+    ]}
+  ];
+
+  function clamp(value, min, max) { return Math.max(min, Math.min(max, Number(value) || min)); }
+  function cleanColor(value, fallback) { return /^#[0-9a-f]{6}$/i.test(String(value || '')) ? value : fallback; }
+  const NUMBER_LIMITS = {
+    radius:[8,36], paddingX:[8,26], paddingY:[6,22], bubbleWidth:[48,90], fontSize:[11,20], lineHeight:[12,22],
+    shadowBlur:[0,40], shadowOpacity:[0,35], blur:[0,30], borderWidth:[0,4], buttonRadius:[6,28], menuRadius:[8,30], cardRadius:[8,30], avatarRadius:[8,50], mediaRadius:[0,28], mediaShadowBlur:[0,32],
+    messageAreaOpacity:[0,65], messageGap:[4,28]
+  };
+  function normalizeConfig(input) {
+    const out = {...DEFAULTS};
+    Object.keys(DEFAULTS).forEach(key => {
+      if (typeof DEFAULTS[key] === 'number') {
+        const [min,max] = NUMBER_LIMITS[key] || [0,100];
+        out[key] = clamp(input?.[key] ?? DEFAULTS[key], min, max);
+      } else out[key] = cleanColor(input?.[key], DEFAULTS[key]);
+    });
+    return out;
+  }
+  function encodeConfig(config) {
+    const bytes = new TextEncoder().encode(JSON.stringify(config));
+    let binary = '';
+    bytes.forEach(byte => { binary += String.fromCharCode(byte); });
+    return btoa(binary);
+  }
+  function decodeConfig(value) {
+    try {
+      const binary = atob(value);
+      const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
+      return JSON.parse(new TextDecoder().decode(bytes));
+    } catch (_) { return null; }
+  }
+  function configFromCss(css) {
+    const match = String(css || '').match(/LR_VISUAL_EDITOR_CONFIG:([A-Za-z0-9+/=]+)/);
+    return match ? decodeConfig(match[1]) : null;
+  }
+  function removeVisualBlock(css) { return String(css || '').replace(VISUAL_BLOCK_RE, '').trim(); }
+  function rgba(hex, opacity) {
+    const raw = String(hex || '#ffffff').replace('#','');
+    const r = parseInt(raw.slice(0,2),16), g = parseInt(raw.slice(2,4),16), b = parseInt(raw.slice(4,6),16);
+    return `rgba(${r},${g},${b},${clamp(opacity,0,100)/100})`;
+  }
+  function shadow(config) { return `0 7px ${config.shadowBlur}px ${rgba('#4d3a5b', config.shadowOpacity)}`; }
+
+  function rulesFor(scope, c) {
+    const single = scope === 'single';
+    const root = single ? '#chatConversation' : '#lrGroupConversation';
+    const aiBubble = single
+      ? `${root} .chat-message-row.ai .chat-bubble.ai:not(.lr-transfer-bubble), ${root} .chat-message-row.ai .lr-ai-message-stack .chat-bubble.ai`
+      : `${root} .lr-group-message-row.is-character .lr-group-message-bubble:not(.lr-transfer-bubble)`;
+    const userBubble = single
+      ? `${root} .chat-message-row.user .chat-bubble.user:not(.lr-transfer-bubble)`
+      : `${root} .lr-group-message-row.is-user .lr-group-message-bubble:not(.lr-transfer-bubble)`;
+    const timeSelector = single ? `${root} .lr-message-time, ${root} .lr-chat-time-divider` : `${root} .lr-group-message-name, ${root} .lr-group-message-name time, ${root} .lr-group-time-divider`;
+    const composer = single ? `${root} .chat-compose` : `${root} .lr-group-compose`;
+    const input = single ? `${root} .chat-compose textarea` : `${root} .lr-group-compose textarea`;
+    const primary = single ? `${root} #chatSend, ${root} #lrAskAI` : `${root} .lr-group-send, ${root} .lr-group-ai-call`;
+    const secondary = single ? `${root} .chat-compose-plus, ${root} #lrChatPlus` : `${root} .lr-group-plus, ${root} .lr-group-at`;
+    const head = single ? `${root} .chat-person-head` : `${root} .lr-group-head`;
+    const title = single ? `${root} .chat-person-meta strong, ${root} .chat-person-meta span` : `${root} .lr-group-head-copy strong, ${root} .lr-group-head-copy small`;
+    const messageArea = single ? `${root} #chatMessages` : `${root} .lr-group-messages`;
+    const menus = single ? `#lrChatPlusMenu .lr-chat-action-sheet, #lrThoughtModal .lr-thought-sheet, #lrScheduleModal .lr-action-sheet, #lrTransferModal .lr-action-sheet, #lrLocationModal .lr-action-sheet, #lrStickerModal .lr-sticker-sheet, .lr-message-menu` : `${root} .lr-group-plus-menu .lr-chat-action-sheet, ${root} .lr-group-mention-menu, .lr-group-message-action-menu`;
+    const cards = single ? `${root} .lr-location-card, ${root} .lr-order-card-compact, ${root} .lr-transfer-card` : `${root} .lr-group-location-card, ${root} .lr-group-transfer-card, ${root} .lr-group-order-card, ${root} .lr-order-card-compact`;
+    const quotes = single ? `${root} .lr-quote-preview` : `${root} .lr-group-quoted-message`;
+    const announcement = single ? '' : `${root} .lr-group-announcement`;
+    const media = single ? `${root} .lr-chat-image,${root} .lr-sticker-image` : `${root} .lr-group-chat-image,${root} .lr-group-sticker-image`;
+    return `
+${root}{--lr-ve-accent:${c.accent};--lr-accent:${c.accent};}
+${head}{background:${rgba(c.headerBg,94)};color:${c.headerText};border-color:${rgba(c.border,82)};backdrop-filter:blur(${c.blur}px) saturate(145%);-webkit-backdrop-filter:blur(${c.blur}px) saturate(145%);}
+${title}{color:${c.headerText};}
+${timeSelector}{color:${c.timestamp};}
+${messageArea}{background-color:${rgba(c.messageArea,c.messageAreaOpacity)} !important;gap:${c.messageGap}px;}
+${single ? `${root} .chat-message-row .chat-bubble:not(.lr-transfer-bubble)` : `${root} .lr-group-message-content`}{max-width:min(${c.bubbleWidth}%,430px);}
+${root} .chat-message-avatar,${root} .lr-group-message-avatar{background:${c.avatarBg};color:${c.avatarText};border-radius:${c.avatarRadius}%;}
+${single ? `${root} .chat-time-divider,${root} .lr-chat-time-divider` : `${root} .lr-group-system-message span`}{background:${rgba(c.systemBg,72)};color:${c.systemText};border-color:${c.divider};}
+${root} .chat-message-row,${root} .lr-group-message-row{border-color:${c.divider};}
+${root} .lr-group-message-name,${root} .lr-group-message-name time{color:${c.timestamp};}
+${aiBubble}{box-sizing:border-box;background:${c.aiBg};color:${c.aiText};border:${c.borderWidth}px solid ${rgba(c.border,78)};border-radius:${c.radius}px;padding:${c.paddingY}px ${c.paddingX}px;font-size:${c.fontSize}px;line-height:${c.lineHeight/10};box-shadow:${shadow(c)};backdrop-filter:blur(${c.blur}px) saturate(145%);-webkit-backdrop-filter:blur(${c.blur}px) saturate(145%);}
+${userBubble}{box-sizing:border-box;background:${c.userBg};color:${c.userText};border:${c.borderWidth}px solid ${rgba(c.border,78)};border-radius:${c.radius}px;padding:${c.paddingY}px ${c.paddingX}px;font-size:${c.fontSize}px;line-height:${c.lineHeight/10};box-shadow:${shadow(c)};backdrop-filter:blur(${c.blur}px) saturate(145%);-webkit-backdrop-filter:blur(${c.blur}px) saturate(145%);}
+${composer}{background:${rgba(c.composerBg,94)} !important;border:1px solid ${rgba(c.border,92)} !important;border-radius:${Math.min(32,c.buttonRadius+9)}px;box-shadow:0 6px 22px ${rgba('#4d3a5b',Math.max(3,c.shadowOpacity-3))};backdrop-filter:blur(${c.blur}px) saturate(145%);-webkit-backdrop-filter:blur(${c.blur}px) saturate(145%);}
+${input}{background:${c.inputBg} !important;color:${c.inputText} !important;border-color:${rgba(c.border,90)} !important;border-radius:${Math.max(10,c.buttonRadius)}px;}
+${primary}{background:${c.primaryBg} !important;color:${c.primaryText} !important;border-color:${c.primaryBg} !important;border-radius:${c.buttonRadius}px;box-shadow:0 5px 15px ${rgba(c.primaryBg,Math.max(4,c.shadowOpacity))};}
+${secondary}{background:${c.secondaryBg};color:${c.secondaryText};border-color:${rgba(c.border,95)};border-radius:${c.buttonRadius}px;}
+${menus}{background:${c.menuBg};color:${c.menuText};border-color:${rgba(c.border,88)};border-radius:${c.menuRadius}px;}
+${menus} button{color:${c.menuText};border-color:${rgba(c.border,70)};}
+${single ? '#lrChatPlusMenu .lr-chat-action-item, .lr-message-menu button' : `${root} .lr-group-plus-menu .lr-chat-action-item,${root} .lr-chat-action-item, .lr-group-message-action-menu button`}{background:transparent;color:${c.menuText};border-color:${rgba(c.border,65)};}
+${cards}{background:${c.cardBg};color:${c.cardText};border-color:${rgba(c.border,90)};border-radius:${c.cardRadius}px;}
+${cards} :is(strong,b,span,small,p){color:inherit;}
+${quotes}{background:${c.quoteBg};border-left-color:${c.accent};color:${c.cardText};}
+${media}{background:${c.mediaBg};outline:1px solid ${rgba(c.mediaBorder,78)};border-radius:${c.mediaRadius}px;box-shadow:0 5px ${c.mediaShadowBlur}px ${rgba('#4d3a5b',Math.max(3,c.shadowOpacity-2))};}
+${root} .chat-hint,${root} .lr-group-hint{color:${c.timestamp};background:transparent;}
+${root} .lr-group-message-toolbar{background:${rgba(c.composerBg,94)};color:${c.inputText};border-color:${rgba(c.border,90)};}
+${root} .lr-group-time-divider span{background:${rgba(c.systemBg,72)};color:${c.systemText};border-color:${c.divider};}
+${single ? '#lrChatPlusMenu .lr-chat-action-item' : `${root} .lr-group-plus-menu .lr-chat-action-item,${root} .lr-group-message-toolbar button`}{color:${c.menuText};}
+${single ? '#lrChatPlusMenu .lr-chat-action-item:active, .lr-message-menu button:active' : `${root} .lr-group-plus-menu .lr-chat-action-item:active,${root} .lr-group-mention-menu button:active, .lr-group-message-action-menu button:active`}{background:${rgba(c.accent,16)};}
+${single ? '#lrChatPlusMenu .lr-chat-action-icon' : `${root} .lr-chat-action-icon`}{color:${c.accent};}
+${announcement ? `${announcement}{background:${c.announcementBg};color:${c.announcementText};}` : ''}
+${root} .lr-group-announcement, ${root} .lr-quote-preview, ${root} .lr-group-quoted-message{border-color:${rgba(c.accent,50)};}
+`;
+  }
+  function generatedBlock(scope, config) {
+    const c = normalizeConfig(config);
+    return `/* LR_VISUAL_EDITOR_START\nLR_VISUAL_EDITOR_CONFIG:${encodeConfig(c)}\n*/\n${rulesFor(scope,c)}\n/* LR_VISUAL_EDITOR_END */`;
+  }
+  function composedCss(existing, scope, config) {
+    const manual = removeVisualBlock(existing);
+    const result = [generatedBlock(scope, config), manual].filter(Boolean).join('\n\n');
+    if (result.length > 30000) throw new Error('当前自定义 CSS 已接近 30000 字符上限，请先精简手写 CSS，再应用可视化样式。');
+    return result;
+  }
+
+  function ensureStyles() {
+    if ($('lr-chat-visual-editor-style')) return;
+    const style = document.createElement('style');
+    style.id = 'lr-chat-visual-editor-style';
+    style.textContent = `
+      .lr-ve-launch-row{display:grid;grid-template-columns:1fr;gap:8px;margin:12px 0}
+      .lr-ve-launch{width:100%;min-height:44px;border:1px solid rgba(180,154,193,.34);border-radius:14px;background:linear-gradient(135deg,#c5acd2,#a98ab9);color:#fff;font:inherit;font-size:13px;letter-spacing:.02em;box-shadow:0 6px 15px rgba(115,86,133,.12)}
+      .lr-group-css-presets{display:grid;gap:9px;margin:13px 0 4px;padding:13px;border:1px solid rgba(180,154,193,.24);border-radius:16px;background:rgba(249,245,251,.88)}
+      .lr-group-css-presets-title{font-size:13px;font-weight:600;color:#665571}
+      .lr-group-css-presets input,.lr-group-css-presets select{width:100%;min-width:0;min-height:42px;box-sizing:border-box;border:1px solid #e5dce9;border-radius:12px;background:#fff;color:#574b60;padding:9px 11px;font:inherit;font-size:12px}
+      .lr-group-css-presets-row{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+      .lr-group-css-presets button{min-height:39px;padding:7px 9px;border:1px solid #e3d8e9;border-radius:999px;background:#fff;color:#65556d;font:inherit;font-size:11px}
+      .lr-group-css-presets button.primary{background:#b89bc7;color:#fff;border-color:#b89bc7}
+      .lr-group-css-presets small{color:#9b8da3;font-size:10px;line-height:1.55}
+      #lrVisualEditorModal{position:fixed;inset:0;z-index:2147483600;display:none;align-items:flex-end;justify-content:center;padding:0;background:rgba(37,28,43,.42);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
+      #lrVisualEditorModal.is-open{display:flex}
+      #lrVisualEditorModal .lr-ve-sheet{width:min(100%,720px);max-height:min(92dvh,900px);display:flex;flex-direction:column;overflow:hidden;border-radius:25px 25px 0 0;background:#faf7fc;color:#514758;box-shadow:0 -12px 45px rgba(44,31,54,.18);padding:14px 15px calc(14px + env(safe-area-inset-bottom))}
+      .lr-ve-head{display:flex;align-items:center;gap:12px;padding:2px 2px 12px;border-bottom:1px solid rgba(166,146,178,.19)}
+      .lr-ve-head-copy{flex:1;min-width:0}.lr-ve-head-copy small{display:block;color:#a091aa;font-size:9px;letter-spacing:2.5px}.lr-ve-head-copy strong{display:block;margin-top:3px;font:500 20px Georgia,serif;color:#51445c}
+      .lr-ve-close{width:36px;height:36px;border:0;border-radius:50%;background:#eee7f2;color:#776681;font-size:22px}
+      .lr-ve-scroll{min-height:0;overflow:auto;overscroll-behavior:contain;padding:12px 1px}
+      .lr-ve-preview{padding:12px;border:1px solid rgba(184,163,195,.32);border-radius:18px;background:#f2edf5}
+      .lr-ve-preview-label{margin:0 0 8px;color:#9b8da3;font-size:9px;letter-spacing:2px}
+      .lr-ve-preview-announcement{margin:0 0 8px;padding:8px 10px;border-radius:10px;background:#efe7f4;color:#81718b;font-size:10px;line-height:1.45}
+      .lr-ve-preview-head{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:13px 13px 0 0;font-size:11px;font-weight:600}.lr-ve-preview-avatar{width:26px;height:26px;display:grid;place-items:center;flex:none;background:#e8dfed;color:#806b8a;border-radius:50%;font-size:10px}
+      .lr-ve-preview-area{display:grid;gap:8px;padding:10px;min-height:116px;border-radius:0 0 13px 13px;background:#f4eff7}
+      .lr-ve-preview-bubble{width:fit-content;max-width:86%;padding:10px 13px;font-size:12px;line-height:1.6;white-space:normal;overflow-wrap:anywhere}
+      .lr-ve-preview-bubble.user{justify-self:end}
+      .lr-ve-preview-system{justify-self:center;padding:4px 9px;border-radius:99px;background:rgba(255,255,255,.72);color:#a094a5;font-size:9px}
+      .lr-ve-preview-quote{padding:6px 8px;border-left:3px solid #b99bc8;border-radius:0 8px 8px 0;background:#efe8f2;color:#6c5877;font-size:10px}
+      .lr-ve-preview-card{padding:8px 10px;border:1px solid rgba(255,255,255,.75);border-radius:11px;background:#f7f1fa;color:#6c5877;font-size:10px}.lr-ve-preview-media{width:54px;height:48px;display:grid;place-items:center;margin-left:auto;border:1px solid #fff;border-radius:12px;background:#f4eff7;color:#897495;font-size:20px}
+      .lr-ve-preview-menu{display:flex;gap:6px;margin-top:7px;padding:7px;border-radius:12px;background:#fffdfd;color:#5b4e62;font-size:9px}
+      .lr-ve-preview-bottom{display:flex;align-items:center;gap:7px;margin-top:9px;padding:8px;border-radius:15px;background:#fff}
+      .lr-ve-preview-input{flex:1;min-width:0;padding:8px 10px;border-radius:11px;background:#faf7fc;color:#514758;font-size:11px}
+      .lr-ve-preview-button{padding:8px 13px;border-radius:12px;font-size:11px;white-space:nowrap}
+      .lr-ve-group{margin-top:13px;padding:12px;border:1px solid rgba(179,159,190,.25);border-radius:17px;background:rgba(255,255,255,.8)}
+      .lr-ve-group h4{margin:0 0 10px;font:500 14px Georgia,serif;color:#695a73}
+      .lr-ve-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+      .lr-ve-field{min-width:0;display:grid;gap:6px}.lr-ve-field label{font-size:11px;color:#81748a;line-height:1.35}
+      .lr-ve-color-row{display:flex;align-items:center;gap:7px;min-width:0}.lr-ve-color-row input[type=color]{width:39px;height:34px;flex:none;padding:2px;border:1px solid #e5dce9;border-radius:9px;background:#fff}
+      .lr-ve-color-row code{min-width:0;color:#97899f;font-size:10px}
+      .lr-ve-range-row{display:flex;align-items:center;gap:8px}.lr-ve-range-row input{flex:1;min-width:0;accent-color:#ac8fbd}.lr-ve-range-row output{min-width:38px;text-align:right;color:#806e8b;font-size:10px;font-variant-numeric:tabular-nums}
+      .lr-ve-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding-top:10px;border-top:1px solid rgba(166,146,178,.18)}
+      .lr-ve-actions button{min-height:43px;border:1px solid #e2d7e8;border-radius:999px;background:#fff;color:#685873;font:inherit;font-size:12px}
+      .lr-ve-actions .primary{background:#ad90bd;color:#fff;border-color:#ad90bd}
+      .lr-ve-hint{margin:8px 2px 0;color:#9a8da2;font-size:10px;line-height:1.55}
+      @media(min-width:680px){#lrVisualEditorModal{align-items:center;padding:20px}#lrVisualEditorModal .lr-ve-sheet{border-radius:25px;max-height:90dvh}.lr-ve-fields{grid-template-columns:repeat(3,minmax(0,1fr))}}
+      @media(max-width:380px){#lrVisualEditorModal .lr-ve-sheet{padding-left:11px;padding-right:11px}.lr-ve-fields{gap:8px}.lr-ve-group{padding:10px}}
+    `;
+    document.head.appendChild(style);
+  }
+
+  function makeModal() {
+    if ($('lrVisualEditorModal')) return $('lrVisualEditorModal');
+    const modal = document.createElement('div');
+    modal.id = 'lrVisualEditorModal';
+    modal.setAttribute('aria-hidden','true');
+    modal.innerHTML = `
+      <section class="lr-ve-sheet" role="dialog" aria-modal="true" aria-label="可视化聊天界面编辑器">
+        <header class="lr-ve-head"><div class="lr-ve-head-copy"><small>LOVE RECORD · LIVE DESIGN</small><strong>可视化聊天界面编辑器</strong></div><button class="lr-ve-close" type="button" data-lr-ve-close aria-label="关闭">×</button></header>
+        <div class="lr-ve-scroll">
+          <section class="lr-ve-preview" id="lrVePreview">
+            <div class="lr-ve-preview-label">实时预览 · 样式会同步到当前聊天</div>
+            <div class="lr-ve-preview-head" id="lrVePreviewHead"><span class="lr-ve-preview-avatar" id="lrVePreviewAvatar">沈</span><span id="lrVePreviewContactName">沈序　在线</span></div>
+            <div class="lr-ve-preview-announcement" id="lrVePreviewAnnouncement">群公告 · 今晚记得早点休息 ♡</div>
+            <div class="lr-ve-preview-area" id="lrVePreviewArea">
+              <div class="lr-ve-preview-system" id="lrVePreviewSystem">今天 22:00</div>
+              <div class="lr-ve-preview-quote" id="lrVePreviewQuote">引用 · 明天一起去吃饭吗？</div>
+              <div class="lr-ve-preview-bubble ai" id="lrVePreviewAi">今天晚上想吃什么？我来安排。</div>
+              <div class="lr-ve-preview-bubble user" id="lrVePreviewUser">想吃番茄牛肉意面～</div>
+              <div class="lr-ve-preview-card" id="lrVePreviewCard">生活集市 · 番茄牛肉意面　¥28.00</div><div class="lr-ve-preview-media" id="lrVePreviewMedia">♡</div>
+            </div>
+            <div class="lr-ve-preview-menu" id="lrVePreviewMenu"><span>＋ 图片</span><span>♡ 表情</span><span>↗ 转账</span></div>
+            <div class="lr-ve-preview-bottom" id="lrVePreviewBottom"><div class="lr-ve-preview-input" id="lrVePreviewInput">发送一条消息……</div><span class="lr-ve-preview-button" id="lrVePreviewAlt">＋</span><span class="lr-ve-preview-button" id="lrVePreviewPrimary">发送</span></div>
+          </section>
+          <div id="lrVeFields"></div>
+          <p class="lr-ve-hint">调整时会即时生成 CSS 并预览；原有手写 CSS 会保留在后面。高级样式仍可继续在下方 CSS 编辑框里手动修改。</p>
+        </div>
+        <footer class="lr-ve-actions"><button type="button" data-lr-ve-close>完成</button><button type="button" class="primary" id="lrVeSave">应用并保存</button></footer>
+      </section>`;
+    document.body.appendChild(modal);
+    modal.addEventListener('click', event => {
+      if (event.target === modal || event.target.closest('[data-lr-ve-close]')) closeModal();
+    });
+    modal.querySelector('#lrVeSave').addEventListener('click', saveCurrent);
+    return modal;
+  }
+
+  let currentScope = 'single';
+  let currentConfig = normalizeConfig(DEFAULTS);
+  let currentTextarea = null;
+
+  function buildFields() {
+    const host = $('lrVeFields');
+    if (!host || host.dataset.built === '1') return;
+    host.dataset.built = '1';
+    host.innerHTML = FIELDS.map(group => `<section class="lr-ve-group"><h4>${group.title}</h4><div class="lr-ve-fields">${group.items.map(item => {
+      const [id,label,type,min,max,unit] = item;
+      if (type === 'color') return `<div class="lr-ve-field"><label for="lrVe_${id}">${label}</label><div class="lr-ve-color-row"><input id="lrVe_${id}" type="color" data-lr-ve-field="${id}"><code id="lrVe_${id}_value"></code></div></div>`;
+      return `<div class="lr-ve-field"><label for="lrVe_${id}">${label}</label><div class="lr-ve-range-row"><input id="lrVe_${id}" type="range" min="${min}" max="${max}" step="1" data-lr-ve-field="${id}"><output id="lrVe_${id}_value"></output></div></div>`;
+    }).join('')}</div></section>`).join('');
+    host.addEventListener('input', event => {
+      const field = event.target.closest('[data-lr-ve-field]');
+      if (!field) return;
+      const key = field.dataset.lrVeField;
+      currentConfig[key] = field.type === 'range' ? Number(field.value) : field.value;
+      syncFieldValues();
+      updatePreview();
+      writeToTextarea(true);
+    });
+  }
+
+  function syncFieldValues() {
+    document.querySelectorAll('#lrVeFields [data-lr-ve-field]').forEach(input => {
+      const value = currentConfig[input.dataset.lrVeField];
+      input.value = String(value);
+      const output = $('lrVe_' + input.dataset.lrVeField + '_value');
+      if (output) output.textContent = input.type === 'range' ? `${input.dataset.lrVeField==='lineHeight'?(Number(value)/10).toFixed(1)+'×':value}${['shadowOpacity','messageAreaOpacity','bubbleWidth','avatarRadius'].includes(input.dataset.lrVeField)?'%':input.dataset.lrVeField==='lineHeight'?'':'px'}` : value;
+      const code = output;
+      if (code && input.type === 'color') code.textContent = value;
+    });
+  }
+
+  function updatePreview() {
+    const c = currentConfig;
+    const head = $('lrVePreviewHead'), area = $('lrVePreviewArea'), ai = $('lrVePreviewAi'), user = $('lrVePreviewUser');
+    const bottom = $('lrVePreviewBottom'), input = $('lrVePreviewInput'), alt = $('lrVePreviewAlt'), primary = $('lrVePreviewPrimary');
+    if (!head || !area || !ai || !user || !bottom) return;
+    head.style.cssText = `background:${rgba(c.headerBg,94)};color:${c.headerText};border:1px solid ${rgba(c.border,82)};backdrop-filter:blur(${c.blur}px);`;
+    area.style.cssText = `background:${rgba(c.messageArea,c.messageAreaOpacity)};gap:${c.messageGap}px;`;
+    const avatar = $('lrVePreviewAvatar');
+    if (avatar) avatar.style.cssText = `background:${c.avatarBg};color:${c.avatarText};border-radius:${c.avatarRadius}%;`;
+    const media = $('lrVePreviewMedia');
+    if (media) media.style.cssText = `background:${c.mediaBg};border:1px solid ${c.mediaBorder};border-radius:${c.mediaRadius}px;box-shadow:0 5px ${c.mediaShadowBlur}px ${rgba('#4d3a5b',Math.max(3,c.shadowOpacity-2))};`;
+    const announcement = $('lrVePreviewAnnouncement');
+    if (announcement) announcement.style.cssText = `background:${c.announcementBg};color:${c.announcementText};`;
+    const system = $('lrVePreviewSystem');
+    if (system) system.style.cssText = `background:${rgba(c.systemBg,72)};color:${c.systemText};border:1px solid ${c.divider};`;
+    const quote = $('lrVePreviewQuote');
+    if (quote) quote.style.cssText = `background:${c.quoteBg};color:${c.cardText};border-left:3px solid ${c.accent};`;
+    const card = $('lrVePreviewCard');
+    if (card) card.style.cssText = `background:${c.cardBg};color:${c.cardText};border:1px solid ${c.border};`;
+    const menu = $('lrVePreviewMenu');
+    if (menu) menu.style.cssText = `background:${c.menuBg};color:${c.menuText};border:1px solid ${rgba(c.border,88)};`;
+    [ai,user].forEach(node => {node.style.cssText = `max-width:${c.bubbleWidth}%;padding:${c.paddingY}px ${c.paddingX}px;border:${c.borderWidth}px solid ${rgba(c.border,78)};border-radius:${c.radius}px;box-shadow:${shadow(c)};backdrop-filter:blur(${c.blur}px);font-size:${c.fontSize}px;line-height:${c.lineHeight/10};`});
+    ai.style.background = c.aiBg; ai.style.color = c.aiText;
+    user.style.background = c.userBg; user.style.color = c.userText;
+    bottom.style.cssText = `background:${rgba(c.composerBg,94)};border:1px solid ${rgba(c.border,92)};border-radius:${Math.min(32,c.buttonRadius+9)}px;`;
+    input.style.cssText = `background:${c.inputBg};color:${c.inputText};border-radius:${Math.max(10,c.buttonRadius)}px;`;
+    alt.style.cssText = `background:${c.secondaryBg};color:${c.secondaryText};border-radius:${c.buttonRadius}px;`;
+    primary.style.cssText = `background:${c.primaryBg};color:${c.primaryText};border-radius:${c.buttonRadius}px;`;
+  }
+
+  function getTextarea(scope) { return scope === 'single' ? $('lrChatCustomCss') : $('lrGroupCustomCss'); }
+  function dispatchTextarea(textarea) {
+    if (!textarea) return;
+    textarea.dispatchEvent(new Event('input',{bubbles:true}));
+    textarea.dispatchEvent(new Event('change',{bubbles:true}));
+  }
+  function writeToTextarea(dispatch) {
+    if (!currentTextarea) return false;
+    try {
+      currentTextarea.value = composedCss(currentTextarea.value,currentScope,currentConfig);
+      if (dispatch) dispatchTextarea(currentTextarea);
+      return true;
+    } catch (error) {
+      notify(error?.message || '无法生成可视化 CSS');
+      return false;
+    }
+  }
+  function applyGeneratedToActual(css) {
+    if (currentScope === 'single') {
+      const style = $('lr-chat-custom-css');
+      if (style) {
+        // The standard V9 input handler owns the scoped style element.
+        dispatchTextarea(currentTextarea);
+      }
+    } else {
+      dispatchTextarea(currentTextarea);
+    }
+  }
+
+  function openModal(scope) {
+    const textarea = getTextarea(scope);
+    if (!textarea) return;
+    currentScope = scope;
+    currentTextarea = textarea;
+    const existing = textarea.value || '';
+    currentConfig = normalizeConfig(configFromCss(existing) || DEFAULTS);
+    makeModal(); buildFields();
+    const announcementFields = ['announcementBg','announcementText'];
+    announcementFields.forEach(key => { const input = document.querySelector(`#lrVeFields [data-lr-ve-field="${key}"]`); if (input) input.closest('.lr-ve-field').hidden = scope === 'single'; });
+    const announcementPreview = $('lrVePreviewAnnouncement');
+    if (announcementPreview) announcementPreview.hidden = scope === 'single';
+    const previewContactName = $('lrVePreviewContactName');
+    if (previewContactName) previewContactName.textContent = scope === 'single' ? '沈序　在线' : '我们的群　3 位成员';
+    const previewAvatar = $('lrVePreviewAvatar'); if (previewAvatar) previewAvatar.textContent = scope === 'single' ? '沈' : '群';
+    const previewLabel = document.querySelector('#lrVePreview .lr-ve-preview-label');
+    if (previewLabel) previewLabel.textContent = scope === 'single' ? '单聊实时预览 · 样式同步至当前联系人' : '群聊实时预览 · 样式同步至当前群聊';
+    syncFieldValues(); updatePreview();
+    const modal = $('lrVisualEditorModal');
+    modal.classList.add('is-open'); modal.setAttribute('aria-hidden','false');
+    document.body.style.overflow = 'hidden';
+  }
+  function closeModal() {
+    const modal = $('lrVisualEditorModal');
+    if (!modal) return;
+    modal.classList.remove('is-open'); modal.setAttribute('aria-hidden','true');
+    document.body.style.overflow = '';
+  }
+
+  function notify(text) {
+    if (typeof window.toast === 'function') window.toast(text);
+    else if (typeof window.notify === 'function') window.notify(text);
+    else alert(text);
+  }
+  async function saveCurrent() {
+    if (!currentTextarea) return;
+    if (!writeToTextarea(true)) return;
+    const css = currentTextarea.value || '';
+    try {
+      if (currentScope === 'single') {
+        const id = String(window.__lrGetActiveChatContactId?.() || window.LRGroupChatHost?.getActiveChatContactId?.() || '');
+        if (!id) throw new Error('没有识别到当前联系人，请重新打开单聊设置。');
+        const host = window.LRGroupChatHost;
+        if (!host?.saveChatMeta || !host?.getChatMeta) throw new Error('聊天存储接口尚未就绪，请刷新页面重试。');
+        const saved = await host.saveChatMeta(id,{...(host.getChatMeta(id)||{}),chatCustomCss:css});
+        if (typeof editingChatMeta !== 'undefined' && editingChatMeta) editingChatMeta.chatCustomCss = css;
+        if (saved && saved.chatCustomCss !== css) throw new Error('CSS 保存校验失败，请重试。');
+        notify('可视化样式已应用并保存 ♡');
+      } else {
+        const actions = window.LRGroupChatActions;
+        if (!actions?.saveSettings) throw new Error('群聊保存接口尚未就绪，请点击页面底部「保存设置」。');
+        await actions.saveSettings();
+        if ($('lrGroupSettingsPage') && !$('lrGroupSettingsPage').hidden) return; // saveGroupSettings already reported its own failure.
+      }
+      closeModal();
+    } catch (error) {
+      notify('保存失败：' + (error?.message || '请重试'));
+    }
+  }
+
+  function ensureSingleTools() {
+    const textarea = $('lrChatCustomCss');
+    if (!textarea) return false;
+    const section = textarea.closest('section');
+    if (!section || section.querySelector('#lrSingleVisualEditorButton')) return true;
+    const row = document.createElement('div'); row.className = 'lr-ve-launch-row';
+    row.innerHTML = '<button id="lrSingleVisualEditorButton" class="lr-ve-launch" type="button">✦ 打开可视化气泡与界面编辑器</button>';
+    const label = section.querySelector('label[for="lrChatCustomCss"]');
+    (label || textarea).insertAdjacentElement('beforebegin',row);
+    row.querySelector('button').addEventListener('click',()=>openModal('single'));
+    return true;
+  }
+
+  function readGroupPresets() {
+    try { const value = JSON.parse(localStorage.getItem(GROUP_PRESET_KEY) || '[]'); return Array.isArray(value) ? value.filter(item => item && typeof item.name === 'string' && typeof item.css === 'string') : []; }
+    catch (_) { return []; }
+  }
+  function writeGroupPresets(items) { localStorage.setItem(GROUP_PRESET_KEY,JSON.stringify(items)); }
+  function ensureGroupTools() {
+    const textarea = $('lrGroupCustomCss'), section = $('lrGroupCssSettings');
+    if (!textarea || !section) return false;
+    if (!section.querySelector('#lrGroupVisualEditorButton')) {
+      const row = document.createElement('div'); row.className = 'lr-ve-launch-row';
+      row.innerHTML = '<button id="lrGroupVisualEditorButton" class="lr-ve-launch" type="button">✦ 打开可视化气泡与界面编辑器</button>';
+      const label = section.querySelector('label[for="lrGroupCustomCss"]');
+      (label || textarea).insertAdjacentElement('beforebegin',row);
+      row.querySelector('button').addEventListener('click',()=>openModal('group'));
+    }
+    if (!section.querySelector('#lrGroupCssPresetManager')) {
+      const manager = document.createElement('div');
+      manager.id = 'lrGroupCssPresetManager'; manager.className = 'lr-group-css-presets';
+      manager.innerHTML = `
+        <div class="lr-group-css-presets-title">群聊 CSS 主题预设</div>
+        <input id="lrGroupCssPresetName" maxlength="40" type="text" placeholder="输入预设名称，例如：奶油紫玻璃">
+        <div class="lr-group-css-presets-row"><select id="lrGroupCssPresetSelect"><option value="">选择已保存的主题</option></select><button type="button" id="lrGroupCssPresetApply" class="primary">应用主题</button></div>
+        <div class="lr-group-css-presets-row"><button type="button" id="lrGroupCssPresetSave" class="primary">保存当前 CSS</button><button type="button" id="lrGroupCssPresetDelete">删除预设</button></div>
+        <div class="lr-group-css-presets-row"><button type="button" id="lrGroupCssPresetExport">导出主题</button><button type="button" id="lrGroupCssPresetImport">导入主题</button><input id="lrGroupCssPresetFile" type="file" accept="application/json,.json" hidden></div>
+        <small>群聊主题预设保存在当前浏览器，与单聊预设分开管理；应用后请点击页面底部「保存设置」。</small>`;
+      const actions = section.querySelector('.lr-group-setting-actions');
+      (actions || textarea).insertAdjacentElement('afterend',manager);
+      const select = manager.querySelector('#lrGroupCssPresetSelect');
+      const refresh = selected => {
+        const items = readGroupPresets(); select.innerHTML = '<option value="">选择已保存的主题</option>';
+        items.forEach((item,index)=>{const option=document.createElement('option');option.value=String(index);option.textContent=item.name;select.appendChild(option)});
+        if (selected !== undefined && items[selected]) select.value=String(selected);
+      };
+      refresh();
+      manager.querySelector('#lrGroupCssPresetSave').addEventListener('click',()=>{
+        const name=manager.querySelector('#lrGroupCssPresetName').value.trim(), css=textarea.value||'';
+        if(!name||!css.trim()){notify('请填写预设名称，并确保 CSS 内容不为空');return}
+        const items=readGroupPresets(),index=items.findIndex(x=>x.name.toLowerCase()===name.toLowerCase());
+        if(index>=0&&!confirm('同名预设已存在，是否覆盖？'))return;
+        const item={name,css,updatedAt:Date.now()}; if(index>=0)items[index]=item;else items.push(item);
+        writeGroupPresets(items);refresh(index>=0?index:items.length-1);notify('群聊 CSS 主题已保存 ♡');
+      });
+      manager.querySelector('#lrGroupCssPresetApply').addEventListener('click',()=>{
+        const item=readGroupPresets()[Number(select.value)]; if(!item){notify('请先选择一个预设');return}
+        textarea.value=item.css;dispatchTextarea(textarea);manager.querySelector('#lrGroupCssPresetName').value=item.name;notify('主题已载入，请点击页面底部「保存设置」');
+      });
+      manager.querySelector('#lrGroupCssPresetDelete').addEventListener('click',()=>{
+        const items=readGroupPresets(),index=Number(select.value);if(!items[index]){notify('请先选择一个预设');return}
+        if(!confirm('确定删除「'+items[index].name+'」吗？'))return;items.splice(index,1);writeGroupPresets(items);refresh();
+      });
+      manager.querySelector('#lrGroupCssPresetExport').addEventListener('click',()=>{
+        const blob=new Blob([JSON.stringify(readGroupPresets(),null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='love-record-group-css-presets.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+      });
+      const file=manager.querySelector('#lrGroupCssPresetFile');
+      manager.querySelector('#lrGroupCssPresetImport').addEventListener('click',()=>file.click());
+      file.addEventListener('change',async()=>{
+        const picked=file.files?.[0];if(!picked)return;
+        try{const incoming=JSON.parse(await picked.text()),arr=Array.isArray(incoming)?incoming:[incoming],items=readGroupPresets();arr.forEach(item=>{if(!item||typeof item.name!=='string'||typeof item.css!=='string')return;const i=items.findIndex(x=>x.name.toLowerCase()===item.name.toLowerCase());const normalized={name:item.name.slice(0,40),css:item.css.slice(0,30000),updatedAt:Date.now()};if(i>=0)items[i]=normalized;else items.push(normalized)});writeGroupPresets(items);refresh();notify('群聊 CSS 主题导入完成 ♡')}catch(error){notify('导入失败：请选择 LOVE RECORD 导出的 JSON 文件')}finally{file.value=''}
+      });
+    }
+    return true;
+  }
+
+  function installTopBackgroundFix() {
+    if ($('lr-group-settings-wallpaper-fix')) return;
+    const style=document.createElement('style');style.id='lr-group-settings-wallpaper-fix';
+    style.textContent=`
+      /* Settings is a solid work surface; never let the active chat wallpaper bleed into its top gap. */
+      body.chat-conversation-open.lr-group-settings-open::before{background-color:var(--bg,#f3eff5)!important;background-image:none!important;}
+      body.chat-conversation-open.lr-group-settings-open .app{background-color:var(--bg,#f3eff5)!important;background-image:none!important;}
+      body.chat-conversation-open.lr-group-settings-open #systemAppbar{background:rgba(250,247,252,.99)!important;background-color:rgba(250,247,252,.99)!important;background-image:none!important;border-bottom:1px solid rgba(169,151,179,.14)!important;box-shadow:0 3px 12px rgba(70,50,80,.04)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;}
+      body.chat-conversation-open.lr-group-settings-open #chat.chat-page.is-group-settings,
+      body.chat-conversation-open.lr-group-settings-open #chat.chat-page.is-group-settings::before,
+      body.chat-conversation-open.lr-group-settings-open #lrGroupSettingsPage{background-color:var(--bg,#f3eff5)!important;background-image:none!important;}
+      body.chat-conversation-open.lr-group-settings-open #chat.chat-page.is-group-settings{position:relative!important;isolation:isolate!important;}
+      body.chat-conversation-open.lr-group-settings-open #chat.chat-page.is-group-settings::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:var(--bg,#f3eff5)!important;}
+      body.chat-conversation-open.lr-group-settings-open #lrGroupSettingsPage{position:relative!important;z-index:2!important;isolation:isolate!important;}
+      body.chat-conversation-open.lr-group-settings-open #lrGroupSettingsPage::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:var(--bg,#f3eff5)!important;}
+      body.chat-conversation-open.lr-group-settings-open #lrGroupSettingsPage>.lr-group-sheet{position:relative;z-index:1;}
+    `;
+    document.head.appendChild(style);
+  }
+
+  function init() {
+    ensureStyles(); makeModal(); installTopBackgroundFix();
+    ensureSingleTools(); ensureGroupTools();
+    const rootObserver = new MutationObserver(() => { ensureSingleTools(); ensureGroupTools(); });
+    rootObserver.observe(document.body,{childList:true,subtree:true});
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',init,{once:true});
+  else init();
+})();

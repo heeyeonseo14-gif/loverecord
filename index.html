@@ -1864,7 +1864,7 @@ body.music-open.dark-mode #music.active::before{background-image:linear-gradient
    <h3>聊天界面自定义 CSS</h3>
    <div class="sub">可自定义当前群聊的完整界面：群聊顶部、公告、聊天背景、成员头像与名称、消息排布、时间戳和十分钟时间分割、引用预览、气泡、图片/表情包/转账/位置/订单卡、输入栏、加号菜单、@ 菜单及消息操作菜单。CSS 自动限定在当前群聊，不影响单聊或其他群聊。可点击「填入完整示例 CSS」后直接修改。</div>
    <label for="lrGroupCustomCss">CSS 代码</label>
-   <textarea id="lrGroupCustomCss" class="lr-group-css-editor" maxlength="12000" spellcheck="false" placeholder="可点击「填入完整示例 CSS」，再按自己的喜好修改。"></textarea>
+   <textarea id="lrGroupCustomCss" class="lr-group-css-editor" maxlength="30000" spellcheck="false" placeholder="可点击「填入完整示例 CSS」，再按自己的喜好修改。"></textarea>
    <div class="lr-group-setting-actions"><button class="btn" id="lrGroupCssExample" type="button">填入完整示例 CSS</button><button class="btn" id="lrGroupCssClear" type="button">清空自定义样式</button></div>
   </section>
   <section class="lr-group-setting-card" id="lrGroupAutoMemorySettings">
@@ -3668,7 +3668,7 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPro
 $('installBtn').onclick=async()=>{if(!deferredPrompt){toast('请打开浏览器菜单 → 添加到主屏幕');return}deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;$('installBox').classList.remove('show')};
 window.addEventListener('appinstalled',()=>{$('installBox').classList.remove('show');toast('已经加入主屏幕啦')});
  
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=25',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=29',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
 
 // Explicitly selected background context provider. Only text/profile fields are exported.
 window.__LOVE_RECORD_GET_BACKGROUND_CONTEXT = async (options = {}) => {
@@ -3758,10 +3758,10 @@ if(loveIntro){
 
 
   <script src="./chat-storage-v6.js?v=99"></script>
-  <script src="./chat-settings-upgrade.js?v=28"></script>
+  <script src="./chat-settings-upgrade.js?v=29"></script>
   <script src="./chat-save-fix.js?v=100"></script>
   <script src="./chat-bubble-split.js?v=18"></script>
-  <script src="./chat-interaction-v9.js?v=31"></script>
+  <script src="./chat-interaction-v9.js?v=33"></script>
   <script src="./chat-interaction-v11.js?v=55"></script>
   <script src="./chat-ux-v13.js?v=100"></script>
   
@@ -4088,7 +4088,7 @@ body.lr-user-app-open{overflow:hidden}
 <script src="./life-apps.js?v=11"></script>
 <script src="./lr-store-runtime.js?v=3"></script>
 <script src="./home-fixed-layout-v1.js?v=9"></script>
-<script src="./lr-group-chat-v1.js?v=44"></script>
+<script src="./lr-group-chat-v1.js?v=45"></script>
   <script src="./lr-call-system-v1.js?v=7"></script>
 <script src="./lr-sticker-center-v1.js?v=6"></script>
 <script src="./firebase-config.js?v=7"></script>
@@ -4272,6 +4272,7 @@ body.chat-conversation-open.lr-chat-wallpaper-active #systemAppbar .system-appba
 }
 </style>
 
-<script src="./lr-chat-settings-accordion-v1.js?v=1"></script>
+<script src="./lr-chat-settings-accordion-v1.js?v=2"></script>
+<script src="./lr-chat-visual-editor-v1.js?v=4"></script>
 </body>
 </html>

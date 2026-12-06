@@ -573,12 +573,12 @@
   function scopePrivateChatCss(input) {
     const css = String(input || '').replace(/<\/style/gi, '');
     const root = '#chatConversation';
-    const portalRoots = ['#lrChatPlusMenu','#lrThoughtModal','#lrScheduleModal','#lrTransferModal','#lrLocationModal','#lrTransferDecision','#lrStickerModal'];
+    const portalRoots = ['#lrChatPlusMenu','#lrThoughtModal','#lrScheduleModal','#lrTransferModal','#lrLocationModal','#lrTransferDecision','#lrStickerModal','.lr-message-menu'];
     const findOpen = (text, from) => { let quote='', comment=false, escape=false, paren=0; for(let i=from;i<text.length;i++){const c=text[i],n=text[i+1];if(comment){if(c==='*'&&n==='/'){comment=false;i++}continue}if(quote){if(escape){escape=false;continue}if(c==='\\'){escape=true;continue}if(c===quote)quote='';continue}if(c==='/'&&n==='*'){comment=true;i++;continue}if(c==='"'||c==="'"){quote=c;continue}if(c==='('||c==='[')paren++;else if(c===')'||c===']')paren=Math.max(0,paren-1);else if(c==='{'&&paren===0)return i}return -1; };
     const findClose = (text, open) => { let depth=1,quote='',comment=false,escape=false; for(let i=open+1;i<text.length;i++){const c=text[i],n=text[i+1];if(comment){if(c==='*'&&n==='/'){comment=false;i++}continue}if(quote){if(escape){escape=false;continue}if(c==='\\'){escape=true;continue}if(c===quote)quote='';continue}if(c==='/'&&n==='*'){comment=true;i++;continue}if(c==='"'||c==="'"){quote=c;continue}if(c==='{')depth++;else if(c==='}'&&--depth===0)return i}return text.length; };
     const splitSelectors = text => { const out=[];let start=0,depth=0,quote='';for(let i=0;i<text.length;i++){const c=text[i];if(quote){if(c==='\\'){i++;continue}if(c===quote)quote='';continue}if(c==='"'||c==="'"){quote=c;continue}if(c==='('||c==='[')depth++;else if(c===')'||c===']')depth=Math.max(0,depth-1);else if(c===','&&depth===0){out.push(text.slice(start,i));start=i+1}}out.push(text.slice(start));return out; };
     const scoped = sel => {
-      const value=sel.trim();if(!value)return value;
+      const value=sel.replace(/\/\*[\s\S]*?\*\//g,'').trim();if(!value)return value;
       if(value===root||value.startsWith(root+' ')||value.startsWith(root+':')||value.startsWith(root+'['))return value;
       if(portalRoots.some(x=>value===x||value.startsWith(x+' ')||value.startsWith(x+':')||value.startsWith(x+'[')))return 'html:not([data-lr-group-chat-mode]) body.chat-conversation-open '+value;
       return root+' '+value;
@@ -616,7 +616,7 @@
         <h3>自定义聊天 CSS</h3>
         <div class="sub">可自定义当前单聊的完整界面：顶部资料栏、聊天背景、消息排布、头像、时间戳与时间分割、引用预览、气泡、图片/表情包/转账/位置卡、输入栏、加号菜单、AI 按钮及聊天弹窗。CSS 自动限定在当前单聊，不影响群聊与其他联系人。</div>
         <label for="lrChatCustomCss">CSS 代码</label>
-        <textarea id="lrChatCustomCss" maxlength="12000" spellcheck="false" placeholder="/* 透明液态玻璃示例：聊天背景照片由背景设置管理，请勿给 #chatMessages 设置 background 或 background-image */\n#chatMessages .chat-message-row .chat-bubble { backdrop-filter: blur(20px) saturate(145%); -webkit-backdrop-filter: blur(20px) saturate(145%); border: 1px solid rgba(255,255,255,.72); box-shadow: 0 8px 24px rgba(40,40,40,.08); }\n#chatMessages .chat-message-row.ai .chat-bubble { background: rgba(255,255,255,.58); color: #333; }\n#chatMessages .chat-message-row.user .chat-bubble { background: rgba(255,255,255,.34); color: #333; }"></textarea>
+        <textarea id="lrChatCustomCss" maxlength="30000" spellcheck="false" placeholder="/* 透明液态玻璃示例：聊天背景照片由背景设置管理，请勿给 #chatMessages 设置 background 或 background-image */\n#chatMessages .chat-message-row .chat-bubble { backdrop-filter: blur(20px) saturate(145%); -webkit-backdrop-filter: blur(20px) saturate(145%); border: 1px solid rgba(255,255,255,.72); box-shadow: 0 8px 24px rgba(40,40,40,.08); }\n#chatMessages .chat-message-row.ai .chat-bubble { background: rgba(255,255,255,.58); color: #333; }\n#chatMessages .chat-message-row.user .chat-bubble { background: rgba(255,255,255,.34); color: #333; }"></textarea>
         <div class="lr-v9-actions"><button class="btn" id="lrResetChatCss" type="button">恢复默认 CSS</button></div>
       </section>
       <section class="lr-v9-card">

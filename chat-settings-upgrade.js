@@ -393,6 +393,7 @@
     editingChatMeta.personaId = $('lrPersonaSelect').value;
     editingChatMeta.worldId = $('lrWorldSelect').value;
     editingChatMeta.memoryCount = clampMemory($('lrMemoryCount').value);
+    editingChatMeta.chatCustomCss = String($('lrChatCustomCss')?.value || editingChatMeta.chatCustomCss || '').slice(0,30000);
     editingChatMeta.replyCount = clampReplyCount($('lrReplyCount')?.value || editingChatMeta.replyCount || 4);
     editingChatMeta.narrationEnabled = $('lrChatNarration').checked;
     editingChatMeta.strongTimeAwarenessEnabled = document.getElementById('lrChatStrongTimeAwareness')?.checked !== false;
