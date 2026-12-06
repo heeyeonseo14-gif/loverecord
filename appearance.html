@@ -130,16 +130,16 @@ body{background:#f7f7f7;color:#171717;padding:12px 13px 30px;font-family:var(--l
       <div class="actions"><button class="action" id="lockBgClear" type="button">恢复默认背景</button></div>
       <p class="hint" id="lockBgStatus" style="margin-top:8px">尚未设置自定义锁屏背景。</p>
     </section>
-    <section class="panel"><h2>PASSCODE · 锁屏密码</h2><p class="hint">可以只启用滑动锁屏，不设置密码时上滑即可进入；设置密码后，上滑会唤出密码验证。密码为可选项，支持数字或文字，至少 4 位。</p>
+    <section class="panel"><h2>PASSCODE · 锁屏密码</h2><p class="hint">可以只启用点击锁屏，不设置密码时点击解锁卡片即可进入；设置密码后，点击解锁卡片会唤出密码验证。密码为可选项，支持数字或文字，至少 4 位。</p>
       <div class="lock-password-box">
-        <label class="lock-enable-row" for="lockSwipeToggle" style="display:flex;align-items:center;gap:10px;margin:0 0 14px"><input id="lockSwipeToggle" type="checkbox" style="width:20px;height:20px;accent-color:var(--lr-accent,var(--accent))"><span>启用滑动锁屏（无需密码也能进入）</span></label>
+        <label class="lock-enable-row" for="lockSwipeToggle" style="display:flex;align-items:center;gap:10px;margin:0 0 14px"><input id="lockSwipeToggle" type="checkbox" style="width:20px;height:20px;accent-color:var(--lr-accent,var(--accent))"><span>启用点击锁屏（无需密码也能进入）</span></label>
         <label for="lockPassword">设置新密码（可选）</label><input id="lockPassword" type="password" autocomplete="new-password" maxlength="64" placeholder="输入至少 4 位密码">
         <label for="lockPasswordConfirm">确认新密码</label><input id="lockPasswordConfirm" type="password" autocomplete="new-password" maxlength="64" placeholder="再次输入密码">
-        <button class="action primary" id="lockPasswordSave" type="button" style="width:100%;margin-top:5px">保存密码并开启滑动锁屏</button>
+        <button class="action primary" id="lockPasswordSave" type="button" style="width:100%;margin-top:5px">保存密码并开启点击锁屏</button>
         <div class="lock-status" id="lockPasswordStatus" role="status" aria-live="polite"></div>
       </div>
-      <div class="actions"><button class="action" id="lockPasswordDisable" type="button">移除密码，保留滑动锁屏</button><button class="action" id="lockScreenDisable" type="button">完全关闭锁屏</button></div>
-      <p class="hint" style="margin-top:10px">安全说明：密码仅以加盐哈希保存在当前浏览器，不保存明文；不设置密码时仅需上滑。此锁屏用于本机进入保护，不等同于聊天数据加密；清除浏览器网站数据可能同时清除锁屏设置。</p>
+      <div class="actions"><button class="action" id="lockPasswordDisable" type="button">移除密码，保留点击锁屏</button><button class="action" id="lockScreenDisable" type="button">完全关闭锁屏</button></div>
+      <p class="hint" style="margin-top:10px">安全说明：密码仅以加盐哈希保存在当前浏览器，不保存明文；不设置密码时点击解锁卡片即可进入。此锁屏用于本机进入保护，不等同于聊天数据加密；清除浏览器网站数据可能同时清除锁屏设置。</p>
     </section>
   </div>
   <div class="settings-content" data-settings-content="glass" hidden>
@@ -168,7 +168,7 @@ async function assetGet(key){const db=await openDB();return new Promise((resolve
 async function assetDelete(key){const db=await openDB();return new Promise((resolve,reject)=>{const tx=db.transaction(STORE,'readwrite');tx.objectStore(STORE).delete(key);tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>{db.close();reject(tx.error)}})}
 function normalizeTheme(){if(!presets[a.preset])a.preset='purple';a.ios=false;a.liquid=false;if(a.bg==='liquid'||a.bg==='ios'||!bgs[a.bg])a.bg=presets[a.preset]?.bg||'soft';if(a.accent==='#007aff')a.accent='#b79bc7';if(!a.themeMode)a.themeMode=presets[a.preset]?.themeMode||'purple'}
 function readLegacy(){try{const s=JSON.parse(localStorage.getItem(KEY)||'{}');const old=s.bgData;delete s.bgData;a={...defaults,...s};normalizeTheme();return old||null}catch(e){return null}}
-function showSaved(message='已自动保存'){ $('status').querySelector('span').textContent=message;$('status').classList.add('show');clearTimeout(timer);timer=setTimeout(()=>$('status').classList.remove('show'),1600)}
+function showSaved(message='已自动保存',duration=2400){ $('status').querySelector('span').textContent=message;$('status').classList.add('show');clearTimeout(timer);timer=setTimeout(()=>$('status').classList.remove('show'),duration)}
 async function save(){const cfg={...a};delete cfg.bgData;try{await assetPut('settings',cfg);try{localStorage.setItem(KEY,JSON.stringify(cfg))}catch(e){}showSaved()}catch(e){alert('保存失败：'+(e?.message||'本地数据库不可用'))}}
 function installFont(blob,name){try{if(fontFace){document.fonts.delete(fontFace);fontFace=null}if(!blob)return;const url=URL.createObjectURL(blob);fontFace=new FontFace('LRCustomFont',`url(${url})`);fontFace.load().then(f=>{document.fonts.add(f);document.documentElement.style.setProperty('--lr-global-font','"LRCustomFont",sans-serif')}).catch(()=>{});}catch(e){}}
 function fontStack(){return a.font==='custom'&&a.customFontName?'"LRCustomFont",sans-serif':(fonts[a.font]||fonts.system).value}
@@ -263,17 +263,29 @@ function renderLockPreview(){const el=$('lockPreview');if(!el)return;el.style.ba
 function readLockConfig(){let cfg={};try{cfg=JSON.parse(localStorage.getItem(LOCK_CONFIG_KEY)||'{}')||{}}catch(e){}return cfg}
 function isSwipeLockEnabled(cfg){return !!(cfg&&(cfg.lockEnabled===true||(cfg.lockEnabled!==false&&cfg.enabled&&cfg.salt&&cfg.hash)))}
 function hasLockPassword(cfg){return !!(cfg&&cfg.salt&&cfg.hash&&cfg.passwordEnabled!==false)}
+function lockFeedback(message,success=true){
+ const el=$('lockPasswordStatus');if(el){el.textContent=message;el.dataset.state=success?'success':'error';el.style.color=success?'#65846f':'#a35f69';}
+ showSaved(message,3600);
+}
+function persistLockConfig(cfg){
+ const serialized=JSON.stringify(cfg);
+ localStorage.setItem(LOCK_CONFIG_KEY,serialized);
+ const check=JSON.parse(localStorage.getItem(LOCK_CONFIG_KEY)||'null');
+ if(!check||check.updatedAt!==cfg.updatedAt||check.lockEnabled!==cfg.lockEnabled)throw new Error('浏览器没有确认保存结果');
+ return check;
+}
 async function initLockSettings(){
  try{lockBackgroundData=await assetGet('lock-screen-background')}catch(e){lockBackgroundData=null}
  renderLockPreview();
  const cfg=readLockConfig(),enabled=isSwipeLockEnabled(cfg),password=hasLockPassword(cfg);
  $('lockSwipeToggle').checked=enabled;
- $('lockPasswordStatus').textContent=password?'锁屏密码已启用；上滑后需要验证。':(enabled?'滑动锁屏已启用，无需密码即可上滑进入。':'滑动锁屏目前关闭。');
+ $('lockPasswordStatus').textContent=password?'锁屏密码已启用；点击解锁卡片后需要验证。':(enabled?'点击锁屏已启用，无需密码即可点击进入。':'点击锁屏目前关闭。');
  $('lockPasswordDisable').disabled=!password;
 }
 $('lockSwipeToggle').addEventListener('change',e=>{
  const cfg=readLockConfig();cfg.lockEnabled=!!e.target.checked;cfg.enabled=!!e.target.checked;cfg.passwordEnabled=hasLockPassword(cfg);cfg.updatedAt=Date.now();
- try{localStorage.setItem(LOCK_CONFIG_KEY,JSON.stringify(cfg));$('lockPasswordStatus').textContent=e.target.checked?(hasLockPassword(cfg)?'滑动锁屏已开启，上滑后需要密码验证。':'滑动锁屏已开启，无需密码即可进入。'):'滑动锁屏已关闭。';showSaved(e.target.checked?'滑动锁屏已开启':'滑动锁屏已关闭')}catch(err){e.target.checked=!e.target.checked;$('lockPasswordStatus').textContent='保存失败：浏览器存储不可用'}
+ try{persistLockConfig(cfg);lockFeedback(e.target.checked?(hasLockPassword(cfg)?'点击锁屏已开启，点击后需要密码验证。':'点击锁屏已开启，无需密码即可进入。'):'点击锁屏已关闭。');}
+ catch(err){e.target.checked=!e.target.checked;lockFeedback('保存失败：'+(err?.message||'浏览器存储不可用'),false)}
 });
 $('lockBgFile').addEventListener('change',async e=>{
  const file=e.target.files?.[0];if(!file)return;
@@ -287,25 +299,23 @@ $('lockBgFile').addEventListener('change',async e=>{
 $('lockBgClear').addEventListener('click',async()=>{lockBackgroundData=null;await assetDelete('lock-screen-background').catch(()=>{});renderLockPreview();showSaved('已恢复默认锁屏背景')});
 $('lockPasswordSave').addEventListener('click',async()=>{
  const password=$('lockPassword').value,confirmPassword=$('lockPasswordConfirm').value;
- if(password.length<4||password.length>64){$('lockPasswordStatus').textContent='密码长度需要为 4–64 位。';return}
- if(password!==confirmPassword){$('lockPasswordStatus').textContent='两次输入的密码不一致。';return}
+ if(password.length<4||password.length>64){lockFeedback('密码长度需要为 4–64 位。',false);return}
+ if(password!==confirmPassword){lockFeedback('两次输入的密码不一致。',false);return}
  try{
   const salt=crypto.getRandomValues(new Uint8Array(16)),iterations=180000,hash=await deriveLockHash(password,salt,iterations);
   const cfg={...readLockConfig(),enabled:true,lockEnabled:true,passwordEnabled:true,salt:bytesToBase64(salt),hash:bytesToBase64(hash),iterations,updatedAt:Date.now()};
-  localStorage.setItem(LOCK_CONFIG_KEY,JSON.stringify(cfg));$('lockSwipeToggle').checked=true;$('lockPassword').value='';$('lockPasswordConfirm').value='';$('lockPasswordStatus').textContent='密码已保存。下次打开时先上滑，再输入密码。';$('lockPasswordDisable').disabled=false;showSaved('锁屏密码已启用');
- }catch(err){$('lockPasswordStatus').textContent='保存失败：'+(err?.message||'请检查浏览器存储权限')}
+  persistLockConfig(cfg);$('lockSwipeToggle').checked=true;$('lockPassword').value='';$('lockPasswordConfirm').value='';$('lockPasswordDisable').disabled=false;lockFeedback('密码已成功保存，点击解锁卡片后需要验证。');
+ }catch(err){lockFeedback('保存失败：'+(err?.message||'请检查浏览器存储权限'),false)}
 });
 $('lockPasswordDisable').addEventListener('click',()=>{
- const cfg=readLockConfig();if(!hasLockPassword(cfg)){ $('lockPasswordStatus').textContent='目前没有已启用的锁屏密码。';return }
- if(!confirm('确定移除密码吗？滑动锁屏会保留，之后上滑即可直接进入。'))return;
+ const cfg=readLockConfig();if(!hasLockPassword(cfg)){lockFeedback('当前没有已启用的密码，无需移除。',false);return}
  cfg.enabled=true;cfg.lockEnabled=true;cfg.passwordEnabled=false;cfg.salt=null;cfg.hash=null;cfg.iterations=null;cfg.updatedAt=Date.now();
- try{localStorage.setItem(LOCK_CONFIG_KEY,JSON.stringify(cfg));$('lockSwipeToggle').checked=true;$('lockPasswordStatus').textContent='密码已移除，滑动锁屏仍然开启。';$('lockPasswordDisable').disabled=true;showSaved('已移除密码，保留滑动锁屏')}catch(e){$('lockPasswordStatus').textContent='移除失败：浏览器存储不可用'}
+ try{persistLockConfig(cfg);$('lockSwipeToggle').checked=true;$('lockPasswordDisable').disabled=true;lockFeedback('密码已成功移除，点击锁屏仍然开启。')}catch(e){lockFeedback('移除密码失败：'+(e?.message||'浏览器存储不可用'),false)}
 });
 $('lockScreenDisable').addEventListener('click',()=>{
- const cfg=readLockConfig();if(!isSwipeLockEnabled(cfg)){ $('lockPasswordStatus').textContent='滑动锁屏已经关闭。';return }
- if(!confirm('确定完全关闭滑动锁屏吗？已保存的密码会保留，之后可以重新启用。'))return;
+ const cfg=readLockConfig();if(!isSwipeLockEnabled(cfg)){$('lockSwipeToggle').checked=false;lockFeedback('点击锁屏已经处于关闭状态。');return}
  cfg.lockEnabled=false;cfg.enabled=false;cfg.updatedAt=Date.now();
- try{localStorage.setItem(LOCK_CONFIG_KEY,JSON.stringify(cfg));$('lockSwipeToggle').checked=false;$('lockPasswordStatus').textContent=hasLockPassword(cfg)?'滑动锁屏已关闭，密码已保留。':'滑动锁屏已关闭。';showSaved('滑动锁屏已关闭')}catch(e){$('lockPasswordStatus').textContent='关闭失败：浏览器存储不可用'}
+ try{persistLockConfig(cfg);$('lockSwipeToggle').checked=false;lockFeedback(hasLockPassword(cfg)?'锁屏已成功关闭，密码已保留；重新启用时仍可使用。':'锁屏已成功关闭。')}catch(e){lockFeedback('关闭锁屏失败：'+(e?.message||'浏览器存储不可用'),false)}
 });
 async function init(){const legacy=readLegacy();try{const cfg=await assetGet('settings');if(cfg)a={...defaults,...cfg};normalizeTheme();bgData=await assetGet('homepage-background');if(!bgData&&legacy){bgData=legacy;await assetPut('homepage-background',legacy).catch(()=>{})}const font=await assetGet('custom-font');if(font&&a.font==='custom')installFont(font,a.customFontName)}catch(e){if(legacy)bgData=legacy}normalizeTheme();render();updateIntroToggle();await renderHomeIconEditor();await initLockSettings();apply()}
 
