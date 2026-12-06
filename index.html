@@ -2419,6 +2419,12 @@ function writeChatContacts(a){const value=[...new Set((a||[]).map(String))];chat
 window.__lrChatContactsReady=(async()=>{try{const [ids,storedPeople]=await Promise.all([loadChatContactIdsIndexedDB(),loadPeopleFromIndexedDB()]);if(storedPeople.length){const map=new Map((Array.isArray(state.people)?state.people:[]).map(x=>[String(x.id),x]));storedPeople.forEach(x=>{if(x&&x.id)map.set(String(x.id),x)});state.people=Array.from(map.values())}if(ids.length){chatContactIdsCache=[...new Set([...chatContactIdsCache,...ids])];try{localStorage.setItem(CHAT_CONTACTS_KEY,JSON.stringify(chatContactIdsCache))}catch{}if(typeof renderChat==='function')renderChat()}}catch(e){console.warn('[LOVE RECORD] chat contact index restore skipped',e)}})();
 
 function readChatThreads(){try{return JSON.parse(localStorage.getItem(CHAT_THREADS_KEY)||'{}')}catch{return {}}}
+const CHAT_HISTORY_TOMBSTONES_KEY='lr-chat-history-tombstones-v1';
+function readChatHistoryTombstones(){try{const value=JSON.parse(localStorage.getItem(CHAT_HISTORY_TOMBSTONES_KEY)||'{}');return value&&typeof value==='object'?value:{}}catch{return {}}}
+window.LRChatHistoryTombstones={
+ markCleared(type,id){const key=String(type||'single')+':'+String(id||'');if(!key.split(':').slice(1).join(':'))return false;try{const all=readChatHistoryTombstones();all[key]=Date.now();localStorage.setItem(CHAT_HISTORY_TOMBSTONES_KEY,JSON.stringify(all));return true}catch(error){console.warn('[LOVE RECORD] chat-history tombstone save failed',error);return false}},
+ blocksRestore(order){if(!order?.isRestoreReplay)return false;const type=order.groupId?'group':'single',id=String(type==='group'?order.groupId:order.contactId||'');if(!id)return false;const clearedAt=Number(readChatHistoryTombstones()[type+':'+id])||0;if(!clearedAt)return false;const createdAt=Number(order.createdAt)||0;return !createdAt||createdAt<=clearedAt}
+};
 function writeChatThreads(a){localStorage.setItem(CHAT_THREADS_KEY,JSON.stringify(a));try{window.dispatchEvent(new CustomEvent('lr-chat-threads-updated',{detail:{contactIds:Object.keys(a||{})}}))}catch(e){}}
 function contactById(id){return (state.people||[]).find(p=>String(p.id)===String(id))}
 window.LRGroupChatHost={getPeople:()=>Array.isArray(state.people)?state.people.slice():[],getSelfPersonas:()=>Array.isArray(state.selfPersonas)?state.selfPersonas.slice():[],getPerson:id=>contactById(id)||null,getApiConfig:()=>({apiBase:String(state.apiBase||'').trim(),apiKey:String(state.apiKey||'').trim(),apiModel:String(state.apiModel||'').trim()}),getChatMeta:id=>chatMeta(String(id)),saveChatMeta:async(id,patch)=>{const current=chatMeta(String(id));if(typeof window.saveChatMetaSafely==='function')return await window.saveChatMetaSafely(String(id),{...current,...patch});return writeChatMeta(String(id),{...current,...patch})},getWorldBookPrompt:()=>getWorldBookPromptContext(),waitForWorldBooks:()=>worldBooksReady,getWorldBooks:()=>Array.isArray(state.worlds)?state.worlds.slice():[],getWorldBookPromptById:id=>{const w=(Array.isArray(state.worlds)?state.worlds:[]).find(x=>String(x.id)===String(id));if(!w)return '';const entries=worldEntriesFor(w);const lines=entries.map(e=>[e.note,e.content].filter(Boolean).join('：')).filter(Boolean);const legacy=[w.description,w.locations,w.rules].map(x=>String(x||'').trim()).filter(Boolean);return ('【'+String(w.name||'未命名世界书')+'】\n'+(lines.length?lines.join('\n'):legacy.join('\n'))).slice(0,18000)},getChatThreads:()=>readChatThreads(),getActiveChatContactId:()=>activeChatContactId,setActiveChatContact:id=>{activeChatContactId=String(id||'')},toast,esc,contactName:id=>{const p=contactById(id);return p?(chatMeta(id).remark||p.name||'联系人'):'已删除联系人'}};
@@ -2582,6 +2588,7 @@ function renderChat(){
  if(!detail){
   document.documentElement.style.removeProperty('--lr-active-chat-wallpaper-image');
   document.documentElement.style.removeProperty('--lr-active-chat-wallpaper-color');
+  document.body.classList.remove('lr-chat-wallpaper-active');
   activeChatContactId='';conversation.hidden=true;list.hidden=false;
   $('systemAppTitle').textContent='CHAT';
   $('systemAppbarAction').innerHTML='＋';$('systemAppbarAction').setAttribute('aria-label','添加联系人');
@@ -2600,6 +2607,7 @@ function renderChat(){
  /* One viewport-wide wallpaper is shared by the system app bar, message area and composer. */
  document.documentElement.style.setProperty('--lr-active-chat-wallpaper-color',meta.background||'#f7f3f9');
  document.documentElement.style.setProperty('--lr-active-chat-wallpaper-image',chatBg);
+ document.body.classList.toggle('lr-chat-wallpaper-active',!!meta.backgroundImage);
  conversationSurface.style.setProperty('background-color','transparent','important');
  conversationSurface.style.setProperty('background-image','none','important');
  conversationSurface.style.setProperty('background-attachment','scroll','important');
@@ -2609,7 +2617,7 @@ function renderChat(){
  chatSurface.style.setProperty('background-position','center center','important');
  chatSurface.style.setProperty('background-repeat','no-repeat','important');
  chatSurface.style.setProperty('background-attachment','fixed','important'); chatSurface.style.setProperty('filter','none','important');
- if(topBack){topBack.removeAttribute('data-launch-home');topBack.onclick=()=>{activeChatContactId='';renderChat()};}
+ if(topBack){topBack.removeAttribute('data-launch-home');topBack.onclick=e=>{e.preventDefault();e.stopImmediatePropagation();activeChatContactId='';renderChat()};}
  $('chatPersonAvatar').textContent=(p.name||'♡').slice(0,1);$('chatPersonName').textContent=p.name||'未命名联系人';$('chatPersonRole').textContent=p.role||'AI 联系人';
  const threads=readChatThreads(),items=threads[activeChatContactId]||[];
  let previousAt=null;
@@ -3577,6 +3585,7 @@ chatPicker.addEventListener('pointerup',e=>{const b=e.target.closest('#chatConfi
  // The unified action menu is injected by chat-interaction-v11.js; avoid rendering a second plus button.
 window.addEventListener('lr-life-order-created',e=>{
  const o=e.detail||{};
+ if(window.LRChatHistoryTombstones?.blocksRestore(o)){console.info('[LOVE RECORD] skipped chat-order restore after history clear',o.orderNo||o.orderId||'');return}
  const ctx=(()=>{try{return JSON.parse(localStorage.getItem('lr-life-chat-context-v1')||'{}')}catch{return {}}})();
  const kind=o.orderKind==='food'?'food':'shop',placedBy=o.placedBy==='ai'?'ai':'user';
  const names=(o.items||[]).map(x=>(x.name||'商品')+' × '+(x.qty||1)).join('、')||'订单已创建';
@@ -3659,7 +3668,7 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPro
 $('installBtn').onclick=async()=>{if(!deferredPrompt){toast('请打开浏览器菜单 → 添加到主屏幕');return}deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;$('installBox').classList.remove('show')};
 window.addEventListener('appinstalled',()=>{$('installBox').classList.remove('show');toast('已经加入主屏幕啦')});
  
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=24',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=25',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
 
 // Explicitly selected background context provider. Only text/profile fields are exported.
 window.__LOVE_RECORD_GET_BACKGROUND_CONTEXT = async (options = {}) => {
@@ -3749,7 +3758,7 @@ if(loveIntro){
 
 
   <script src="./chat-storage-v6.js?v=99"></script>
-  <script src="./chat-settings-upgrade.js?v=27"></script>
+  <script src="./chat-settings-upgrade.js?v=28"></script>
   <script src="./chat-save-fix.js?v=100"></script>
   <script src="./chat-bubble-split.js?v=18"></script>
   <script src="./chat-interaction-v9.js?v=31"></script>
@@ -4076,10 +4085,10 @@ body.lr-user-app-open{overflow:hidden}
  <div class="lr-user-app-top"><button class="lr-user-app-close" id="lrStoreUserAppClose" type="button" aria-label="关闭应用">‹</button><strong id="lrStoreUserAppTitle">应用</strong><span style="width:34px"></span></div>
  <iframe id="lrStoreUserAppIframe" title="LR 用户应用" sandbox="allow-scripts allow-forms"></iframe>
 </div>
-<script src="./life-apps.js?v=10"></script>
+<script src="./life-apps.js?v=11"></script>
 <script src="./lr-store-runtime.js?v=3"></script>
 <script src="./home-fixed-layout-v1.js?v=9"></script>
-<script src="./lr-group-chat-v1.js?v=43"></script>
+<script src="./lr-group-chat-v1.js?v=44"></script>
   <script src="./lr-call-system-v1.js?v=7"></script>
 <script src="./lr-sticker-center-v1.js?v=6"></script>
 <script src="./firebase-config.js?v=7"></script>
@@ -4239,6 +4248,28 @@ body.chat-conversation-open #lrGroupMessages{background:transparent!important;ba
 .lr-group-message-content{min-width:0}
 @media(max-width:360px){.lr-order-card-compact{width:min(246px,calc(100vw - 112px));padding:9px 10px 8px}.lr-order-card-compact.chat-order-card.glass-order-card{width:min(246px,calc(100vw - 112px))!important;padding:9px 10px 8px!important}#lrGroupConversation .lr-order-card-compact{width:min(246px,calc(100vw - 112px));padding:9px 10px 8px}.lr-order-card-compact .lr-order-card-title{font-size:11px}}
 @media(prefers-reduced-transparency:reduce){.lr-order-card-compact,.lr-order-card-compact.chat-order-card.glass-order-card{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(205,185,218,.96)}}
+</style>
+
+<style id="lr-chat-wallpaper-title-contrast-v1">
+/* When a custom chat photo is active, keep the top title/navigation legible on bright and dark images. */
+body.chat-conversation-open.lr-chat-wallpaper-active #systemAppbar{
+  background:rgba(255,255,255,.78)!important;
+  background-image:linear-gradient(180deg,rgba(255,255,255,.86),rgba(250,247,252,.70))!important;
+  border-bottom:1px solid rgba(255,255,255,.76)!important;
+  box-shadow:0 4px 18px rgba(42,31,52,.09)!important;
+  -webkit-backdrop-filter:blur(24px) saturate(150%)!important;
+  backdrop-filter:blur(24px) saturate(150%)!important;
+}
+body.chat-conversation-open.lr-chat-wallpaper-active #systemAppbar #systemAppTitle{
+  color:#51445c!important;text-shadow:0 1px 1px rgba(255,255,255,.8)!important;font-weight:600!important;
+}
+body.chat-conversation-open.lr-chat-wallpaper-active #systemAppbar .system-back{
+  background:rgba(255,255,255,.92)!important;color:#65546f!important;
+  border:1px solid rgba(255,255,255,.96)!important;box-shadow:0 3px 12px rgba(63,47,73,.10)!important;
+}
+body.chat-conversation-open.lr-chat-wallpaper-active #systemAppbar .system-appbar-mark{
+  color:#826b91!important;text-shadow:0 1px 2px rgba(255,255,255,.9)!important;
+}
 </style>
 
 </body>

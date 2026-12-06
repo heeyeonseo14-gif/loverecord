@@ -301,7 +301,9 @@
   function deleteCurrentThread() {
     if (!activeChatContactId) return;
     if (!confirm('确定要删除与「' + (chatShownName(contactById(activeChatContactId)) || '这位联系人') + '」的全部聊天记录吗？删除后无法恢复。')) return;
-    const all = readChatThreads(); all[activeChatContactId] = []; writeChatThreads(all);
+    const contactId = String(activeChatContactId);
+    try { window.LRChatHistoryTombstones?.markCleared('single', contactId); } catch (error) { console.warn('[LOVE RECORD] single-chat history tombstone skipped', error); }
+    const all = readChatThreads(); all[contactId] = []; writeChatThreads(all);
     document.getElementById('lrSearchResults').innerHTML = '<div class="lr-empty">聊天记录已删除。</div>';
     renderChat(); toast('聊天记录已删除');
   }
