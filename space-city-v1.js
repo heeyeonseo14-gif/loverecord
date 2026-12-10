@@ -25,15 +25,39 @@
     {id:'shop',name:'生活商店',icon:'🛍️',type:'shop',x:53,y:69,desc:'服装与日常用品',open:'09:00–22:00'},
     {id:'studio',name:'兴趣工作室',icon:'🎨',type:'studio',x:81,y:70,desc:'音乐、阅读和创作',open:'08:00–22:00'}
   ];
+  // Hybrid expansion: original central district is preserved; new districts are additive.
+  const EXPANSION_AREAS=['生活街区','河畔公园','文创街区'];
+  const EXPANSION_BUILDINGS=[
+    {id:'bakery',name:'晨光面包房',icon:'🥐',type:'bakery',x:24,y:28,area:'生活街区',desc:'新鲜面包、甜点与早餐',open:'07:00–21:00'},
+    {id:'library',name:'城市图书馆',icon:'📚',type:'library',x:50,y:28,area:'生活街区',desc:'阅读、学习与安静时光',open:'08:00–21:00'},
+    {id:'flower',name:'花间花店',icon:'🌷',type:'flower',x:76,y:28,area:'生活街区',desc:'鲜花、绿植与小礼物',open:'09:00–20:00'},
+    {id:'teahouse',name:'河畔茶屋',icon:'🍵',type:'teahouse',x:24,y:28,area:'河畔公园',desc:'临水休憩与下午茶',open:'09:00–22:00'},
+    {id:'pier',name:'星光码头',icon:'⚓',type:'pier',x:50,y:28,area:'河畔公园',desc:'沿河散步、看日落',open:'全天'},
+    {id:'plaza',name:'喷泉广场',icon:'⛲',type:'plaza',x:76,y:28,area:'河畔公园',desc:'城市活动与居民聚会',open:'全天'},
+    {id:'boutique',name:'衣橱精品店',icon:'👗',type:'boutique',x:24,y:28,area:'文创街区',desc:'服装、鞋履与配饰',open:'10:00–22:00'},
+    {id:'gallery',name:'像素画廊',icon:'🖼️',type:'gallery',x:50,y:28,area:'文创街区',desc:'展览、手作与艺术创作',open:'10:00–20:00'},
+    {id:'cinema',name:'星幕影院',icon:'🎬',type:'cinema',x:76,y:28,area:'文创街区',desc:'电影与夜间娱乐',open:'12:00–24:00'}
+  ];
+  function ensureHybridMap(target){
+    if(!target)return;
+    target.map=target.map||{};
+    target.map.buildings=Array.isArray(target.map.buildings)?target.map.buildings:clone(BUILDINGS);
+    const seen=new Set(target.map.buildings.map(b=>String(b.id)));
+    target.map.buildings.forEach(b=>{if(!b.area)b.area='中心城区'});
+    EXPANSION_BUILDINGS.forEach(b=>{if(!seen.has(b.id))target.map.buildings.push(clone(b))});
+    target.map.unlockedAreas=[...new Set([...(target.map.unlockedAreas||['中心城区']),'中心城区',...EXPANSION_AREAS])];
+    if(!target.map.activeArea||!target.map.unlockedAreas.includes(target.map.activeArea))target.map.activeArea='中心城区';
+  }
+
   const CLOTHES={
-    hair:[['hair-short','清爽短发'],['hair-pixie','精灵短发'],['hair-bob','齐肩短发'],['hair-long','顺直长发'],['hair-wave','柔软波浪长发'],['hair-curl','蓬松卷发'],['hair-tie','低束发'],['hair-sidepart','侧分短发'],['hair-middle','中分长发'],['hair-ponytail','高马尾'],['hair-highponytail','活力高马尾'],['hair-lowponytail','低马尾'],['hair-twin','双马尾'],['hair-bun','丸子头'],['hair-halfup','半扎发'],['hair-braid','双侧编发'],['hair-frenchbraid','法式编发'],['hair-wolf','层次狼尾'],['hair-mullet','短狼尾'],['hair-curtain','八字刘海']],
-    top:[['top-tee','基础 T 恤'],['top-shirt','日常衬衫'],['top-knit','柔软针织衫'],['top-hoodie','连帽卫衣'],['top-cardigan','开衫'],['top-sweater','宽松毛衣'],['top-blouse','荷叶边衬衫'],['top-turtleneck','高领针织'],['top-offshoulder','露肩上衣'],['top-sailor','水手领上衣'],['top-polo','POLO 衫'],['top-vest','针织背心']],
-    bottom:[['bottom-pants','直筒长裤'],['bottom-jeans','牛仔裤'],['bottom-skirt','A 字半身裙'],['bottom-shorts','休闲短裤'],['bottom-wide','阔腿裤'],['bottom-cargo','工装裤'],['bottom-pleated','百褶短裙'],['bottom-long-skirt','飘逸长裙'],['bottom-leggings','贴身长裤'],['bottom-culottes','西装阔腿短裤']],
-    dress:[['dress-simple','简约连衣裙'],['dress-knit','针织连衣裙'],['dress-shirt','衬衫裙'],['dress-floral','碎花连衣裙'],['dress-summer','夏日吊带裙'],['dress-pinafore','背带裙'],['dress-party','派对裙'],['dress-long','长款连衣裙']],
-    outer:[['outer-none','不穿外套'],['outer-jacket','短夹克'],['outer-coat','长风衣'],['outer-cardigan','薄开衫'],['outer-denim','牛仔外套'],['outer-puffer','轻羽绒服'],['outer-blazer','西装外套'],['outer-hooded','连帽外套']],
-    shoes:[['shoes-sneaker','休闲运动鞋'],['shoes-leather','复古皮鞋'],['shoes-boots','短靴'],['shoes-sandal','凉鞋'],['shoes-loafer','乐福鞋'],['shoes-canvas','帆布鞋']],
-    accessory:[['acc-none','不佩戴配饰'],['acc-glasses','眼镜'],['acc-hat','帽子'],['acc-bag','斜挎包'],['acc-necklace','项链'],['acc-earrings','耳饰'],['acc-ribbon','发带蝴蝶结'],['acc-beret','贝雷帽']],
-    sleep:[['sleep-set','睡衣套装'],['sleep-nightgown','柔软睡裙'],['sleep-tee','宽松家居服'],['sleep-pajama','棉质睡衣'],['sleep-robe','轻柔浴袍'],['sleep-shorts','短袖短裤套装']],
+    hair:[['hair-short','清爽短发'],['hair-pixie','精灵短发'],['hair-bob','齐肩短发'],['hair-long','顺直长发'],['hair-wave','柔软波浪长发'],['hair-curl','蓬松卷发'],['hair-tie','低束发'],['hair-sidepart','侧分短发'],['hair-middle','中分长发'],['hair-ponytail','高马尾'],['hair-highponytail','活力高马尾'],['hair-lowponytail','低马尾'],['hair-twin','双马尾'],['hair-bun','丸子头'],['hair-halfup','半扎发'],['hair-braid','双侧编发'],['hair-frenchbraid','法式编发'],['hair-wolf','层次狼尾'],['hair-mullet','短狼尾'],['hair-curtain','八字刘海'],['hair-hime','姬发式'],['hair-highbun','高丸子头'],['hair-lowbun','低丸子头'],['hair-fishtail','鱼骨辫'],['hair-messy','慵懒碎发'],['hair-longcurl','大卷长发'],['hair-shortlayer','层次短发']],
+    top:[['top-tee','基础 T 恤'],['top-shirt','日常衬衫'],['top-knit','柔软针织衫'],['top-hoodie','连帽卫衣'],['top-cardigan','开衫'],['top-sweater','宽松毛衣'],['top-blouse','荷叶边衬衫'],['top-turtleneck','高领针织'],['top-offshoulder','露肩上衣'],['top-sailor','水手领上衣'],['top-polo','POLO 衫'],['top-vest','针织背心'],['top-camisole','细肩带背心'],['top-lace','蕾丝上衣'],['top-crop','短款上衣'],['top-sports','运动上衣'],['top-sweatshirt','圆领卫衣'],['top-denim','牛仔衬衫']],
+    bottom:[['bottom-pants','直筒长裤'],['bottom-jeans','牛仔裤'],['bottom-skirt','A 字半身裙'],['bottom-shorts','休闲短裤'],['bottom-wide','阔腿裤'],['bottom-cargo','工装裤'],['bottom-pleated','百褶短裙'],['bottom-long-skirt','飘逸长裙'],['bottom-leggings','贴身长裤'],['bottom-culottes','西装阔腿短裤'],['bottom-flare','微喇牛仔裤'],['bottom-micro','迷你短裙'],['bottom-tailored','西装长裤'],['bottom-jogger','束脚运动裤']],
+    dress:[['dress-simple','简约连衣裙'],['dress-knit','针织连衣裙'],['dress-shirt','衬衫裙'],['dress-floral','碎花连衣裙'],['dress-summer','夏日吊带裙'],['dress-pinafore','背带裙'],['dress-party','派对裙'],['dress-long','长款连衣裙'],['dress-satin','缎面吊带裙'],['dress-collar','娃娃领连衣裙'],['dress-knitmaxi','针织长裙'],['dress-ribbon','蝴蝶结连衣裙']],
+    outer:[['outer-none','不穿外套'],['outer-jacket','短夹克'],['outer-coat','长风衣'],['outer-cardigan','薄开衫'],['outer-denim','牛仔外套'],['outer-puffer','轻羽绒服'],['outer-blazer','西装外套'],['outer-hooded','连帽外套'],['outer-varsity','棒球夹克'],['outer-trench','长款风衣'],['outer-fleece','绒感外套']],
+    shoes:[['shoes-sneaker','休闲运动鞋'],['shoes-leather','复古皮鞋'],['shoes-boots','短靴'],['shoes-sandal','凉鞋'],['shoes-loafer','乐福鞋'],['shoes-canvas','帆布鞋'],['shoes-maryjane','玛丽珍鞋'],['shoes-platform','厚底鞋'],['shoes-heels','低跟鞋']],
+    accessory:[['acc-none','不佩戴配饰'],['acc-glasses','眼镜'],['acc-hat','帽子'],['acc-bag','斜挎包'],['acc-necklace','项链'],['acc-earrings','耳饰'],['acc-ribbon','发带蝴蝶结'],['acc-beret','贝雷帽'],['acc-scarf','围巾'],['acc-watch','手表'],['acc-flower','花朵发饰'],['acc-backpack','双肩包'],['acc-purse','小手提包'],['acc-bowtie','领结']],
+    sleep:[['sleep-set','睡衣套装'],['sleep-nightgown','柔软睡裙'],['sleep-tee','宽松家居服'],['sleep-pajama','棉质睡衣'],['sleep-robe','轻柔浴袍'],['sleep-shorts','短袖短裤套装'],['sleep-cloud','云朵睡衣'],['sleep-floral','碎花睡衣']],
     face:[]
   };
   const REL_LABELS={friend:'朋友',lover:'恋人',spouse:'夫妻',family:'家人',parent:'父母 → 子女',child:'子女 → 父母',sibling:'兄弟姐妹',grandparent:'祖父母 / 外祖父母 → 孙辈',grandchild:'孙辈 → 祖父母 / 外祖父母',relative:'其他亲属'};
@@ -143,7 +167,7 @@
     residents.forEach((r,i)=>{r.position={x:18+(i%4)*20,y:50+Math.floor(i/4)*8};});
     const perf=Number(navigator.deviceMemory||4),cores=Number(navigator.hardwareConcurrency||4);
     const suggested=clamp(Math.round(Math.min(48,Math.max(12,perf*5+cores*1.5))),8,48);
-    return {id:uid('city'),name:String(name||'我的像素城市').slice(0,50),createdAt:now(),updatedAt:now(),worldNow:now(),lastRealAt:now(),personaRef:persona?{id:persona.id,snapshot:clone(persona)}:null,settings:{...clone(DEFAULT_SETTINGS),residentLimit:suggested},map:{width:100,height:100,unlockedAreas:['中心城区'],activeArea:'中心城区',buildings:BUILDINGS.map(b=>({...b,area:'中心城区'})),weather:'sunny',season:'spring',roads:[]},residents,relationships:[],families:[],logs:[{id:uid('log'),at:now(),title:'城市正式启用',detail:'第一批居民入住了这座城市。',kind:'system'}],events:[],photos:[],calendar:[],currentLocation:'home',currentController:residents[0]?.id||'',worldBooks:linkedWorldBooks,storyLinks:[],createdVia:'SPACE CITY'};
+    return {id:uid('city'),name:String(name||'我的像素城市').slice(0,50),createdAt:now(),updatedAt:now(),worldNow:now(),lastRealAt:now(),personaRef:persona?{id:persona.id,snapshot:clone(persona)}:null,settings:{...clone(DEFAULT_SETTINGS),residentLimit:suggested},map:{width:100,height:100,unlockedAreas:['中心城区',...EXPANSION_AREAS],activeArea:'中心城区',buildings:[...BUILDINGS.map(b=>({...b,area:'中心城区'})),...clone(EXPANSION_BUILDINGS)],weather:'sunny',season:'spring',roads:[]},residents,relationships:[],families:[],logs:[{id:uid('log'),at:now(),title:'城市正式启用',detail:'第一批居民入住了这座城市。',kind:'system'}],events:[],photos:[],calendar:[],currentLocation:'home',currentController:residents[0]?.id||'',worldBooks:linkedWorldBooks,storyLinks:[],createdVia:'SPACE CITY'};
   }
   async function persist(){
     if(!world)return;
@@ -194,7 +218,7 @@
           <nav class="sc-tabs"><button class="active" data-sc-tab="map">城市</button><button data-sc-tab="residents">居民</button><button data-sc-tab="relations">关系与家庭</button><button data-sc-tab="records">生活档案</button><button data-sc-tab="settings">设置</button></nav>
           <div id="scViewMap" class="sc-view">
             <div class="sc-map-meta"><span id="scAreaName">中心城区</span><span><select id="scAreaSelect" class="sc-small-select" aria-label="选择城市区域"></select><button class="sc-text-btn" data-sc-action="add-building">＋ 新建筑</button><button class="sc-text-btn" data-sc-action="expand-area">＋ 解锁新区</button></span></div>
-            <div id="scTownMap" class="sc-town-map"><div class="sc-map-river"></div><div class="sc-road sc-road-a"></div><div class="sc-road sc-road-b"></div><div id="scBuildings" class="sc-building-grid"></div><div id="scSprites"></div></div>
+            <div id="scTownMap" class="sc-town-map"><div class="sc-map-river"></div><div class="sc-road sc-road-a"></div><div class="sc-road sc-road-b"></div><div id="scMapDecor" class="sc-map-decor" aria-hidden="true"></div><div id="scMapFx" class="sc-map-fx" aria-hidden="true"></div><div id="scBuildings" class="sc-building-grid"></div><div id="scSprites"></div></div>
             <div class="sc-map-help">点击建筑进入室内 · 点击空地移动当前角色</div>
             <section class="sc-control-panel"><div class="sc-control-info"><b>手动控制</b><select id="scControllerSelect" class="sc-small-select"></select></div><div class="sc-dpad"><button data-sc-move="up">▲</button><button data-sc-move="left">◀</button><button data-sc-move="down">▼</button><button data-sc-move="right">▶</button></div><button class="sc-btn sc-soft" data-sc-action="stop-control">暂停控制角色</button></section>
             <div class="sc-shortcuts"><button data-sc-action="open-closet">👕 换装</button><button data-sc-action="add-resident">＋ 添加居民</button><button data-sc-action="random-event">✦ 生活事件</button><button data-sc-action="calendar">▦ 家庭日历</button></div>
@@ -384,6 +408,7 @@
 #space.lr-space-city-shell .sc-room-person{will-change:left,top;}
 @media(prefers-reduced-motion:reduce){#space.lr-space-city-shell .sc-pixel-animated .sc-pixel-frame{animation:none!important;opacity:0!important}#space.lr-space-city-shell .sc-pixel-animated .sc-pixel-frame-0{opacity:1!important}}
 `;
+    st.textContent += '\n/* SPACE CITY 2.0 · HIGH DETAIL B-PROPORTION PIXEL WORLD */\n#space.lr-space-city-shell .sc-town-map{\n  position:relative;isolation:isolate;min-height:540px;\n  background-color:#9fbe86!important;\n  background-image:\n    repeating-linear-gradient(0deg,rgba(255,255,255,.045) 0 2px,transparent 2px 16px),\n    repeating-linear-gradient(90deg,rgba(61,100,67,.055) 0 2px,transparent 2px 16px),\n    linear-gradient(90deg,transparent 0 47%,#d9c69a 47% 54%,transparent 54%),\n    linear-gradient(0deg,transparent 0 45%,#d9c69a 45% 53%,transparent 53%),\n    linear-gradient(135deg,#b8d39a,#94b982 55%,#b7cf91);\n  background-size:16px 16px,16px 16px,100% 100%,100% 100%,100% 100%;\n  border:5px solid #607b5e!important;box-shadow:inset 0 0 0 5px #d6e1b9,0 8px 22px rgba(61,84,55,.18)!important;\n}\n#space.lr-space-city-shell .sc-town-map:before{z-index:1;border:3px solid rgba(78,113,75,.36);box-shadow:inset 0 0 0 4px rgba(244,244,208,.24)}\n#space.lr-space-city-shell .sc-map-river{z-index:0;background:repeating-linear-gradient(0deg,#83bfce 0 9px,#8bc9d4 9px 18px)!important;border-left:5px solid #5c9eae!important;border-right:5px solid #5c9eae!important;box-shadow:inset 5px 0 rgba(255,255,255,.22),inset -5px 0 rgba(255,255,255,.22)}\n#space.lr-space-city-shell .sc-road{z-index:1;background:repeating-linear-gradient(90deg,#e9d9b6 0 18px,#e4d0a7 18px 20px)!important;border-color:#b9a47e!important;box-shadow:inset 0 4px #f5e9cb,inset 0 -4px #d1bd96}\n#space.lr-space-city-shell .sc-road-b{background:repeating-linear-gradient(0deg,#e9d9b6 0 18px,#e4d0a7 18px 20px)!important}\n#space.lr-space-city-shell .sc-map-decor{position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden}\n#space.lr-space-city-shell .sc-map-decoration{position:absolute;display:block;width:42px;height:50px;transform:translate(-50%,-50%);animation:scDecorFloat 4.8s ease-in-out infinite;animation-delay:var(--sc-decor-delay,0s);filter:drop-shadow(2px 3px 0 rgba(63,75,55,.20))}\n#space.lr-space-city-shell .sc-map-decoration img{display:block;width:100%;height:100%;object-fit:contain;image-rendering:pixelated}\n#space.lr-space-city-shell .sc-decor-tree{width:45px;height:54px}\n#space.lr-space-city-shell .sc-decor-bench{width:40px;height:46px}\n#space.lr-space-city-shell .sc-decor-flower{width:38px;height:45px}\n#space.lr-space-city-shell .sc-decor-lamp{width:31px;height:48px}\n#space.lr-space-city-shell .sc-map-fx{position:absolute;inset:0;z-index:5;pointer-events:none;overflow:hidden;opacity:.7}\n#space.lr-space-city-shell .sc-map-fx:before{content:"";position:absolute;inset:-20%;background-image:radial-gradient(circle,rgba(255,255,255,.55) 0 1px,transparent 2px),radial-gradient(circle,rgba(255,255,255,.32) 0 1px,transparent 2px);background-size:43px 51px,71px 67px;background-position:4px 6px,25px 21px;animation:scAmbientDrift 18s linear infinite}\n#space.lr-space-city-shell .sc-map-fx[data-weather="rain"]:before{background-image:repeating-linear-gradient(105deg,transparent 0 13px,rgba(224,245,249,.48) 14px 15px,transparent 16px 27px);background-size:100% 100%;animation:scRainDrift .8s linear infinite;opacity:.55}\n#space.lr-space-city-shell .sc-map-fx[data-weather="snow"]:before{background-image:radial-gradient(circle,rgba(255,255,255,.9) 0 2px,transparent 3px),radial-gradient(circle,rgba(255,255,255,.7) 0 1px,transparent 2px);background-size:53px 61px,83px 79px;animation:scSnowDrift 8s linear infinite}\n#space.lr-space-city-shell .sc-town-map[data-area="生活街区"]{background-color:#b0c98e!important;background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.05) 0 2px,transparent 2px 16px),linear-gradient(90deg,transparent 0 15%,#ddcba9 15% 22%,transparent 22% 75%,#ddcba9 75% 82%,transparent 82%),linear-gradient(0deg,transparent 0 44%,#ddcba9 44% 51%,transparent 51%),linear-gradient(145deg,#c0d69c,#9cbd88)!important}\n#space.lr-space-city-shell .sc-town-map[data-area="河畔公园"]{background-color:#98c6a0!important;background-image:linear-gradient(90deg,transparent 0 68%,#79b5c4 68% 100%),repeating-linear-gradient(0deg,rgba(255,255,255,.08) 0 2px,transparent 2px 17px),linear-gradient(0deg,transparent 0 38%,#e7d5ad 38% 47%,transparent 47%),linear-gradient(145deg,#b6d39a,#83b78b)!important}\n#space.lr-space-city-shell .sc-town-map[data-area="文创街区"]{background-color:#b6b0c8!important;background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.06) 0 2px,transparent 2px 16px),linear-gradient(90deg,transparent 0 18%,#d9c8b3 18% 25%,transparent 25% 75%,#d9c8b3 75% 82%,transparent 82%),linear-gradient(0deg,transparent 0 46%,#d9c8b3 46% 54%,transparent 54%),linear-gradient(145deg,#c7bfd2,#a2b9b7)!important}\n#space.lr-space-city-shell .sc-building-art{height:100px!important;filter:drop-shadow(3px 5px 0 rgba(58,73,53,.22))!important}\n#space.lr-space-city-shell .sc-building-art img{width:min(100%,128px)!important;height:100px!important;image-rendering:pixelated;object-fit:contain}\n#space.lr-space-city-shell .sc-building b{background:#fff3d9;border:2px solid #786c68;box-shadow:3px 3px 0 #ad9a82;border-radius:2px;padding:4px 6px;font-size:9px}\n#space.lr-space-city-shell .sc-building small{color:#617b5c!important;font-size:8px}\n#space.lr-space-city-shell .sc-sprite{width:52px!important;height:84px!important;transform:translate(-50%,-88%)!important;filter:drop-shadow(2px 3px 0 rgba(55,45,55,.24));}\n#space.lr-space-city-shell .sc-room-person{width:54px!important;height:86px!important;transform:translate(-50%,-88%)!important;}\n#space.lr-space-city-shell .sc-sprite-label{top:calc(100% - 2px);font-size:8px;padding:3px 5px;border:2px solid #7b6c74;background:#fff5d8;box-shadow:2px 2px 0 #b4a18a;z-index:2}\n#space.lr-space-city-shell .sc-pixel-character-high{image-rendering:pixelated;image-rendering:crisp-edges;object-fit:contain}\n#space.lr-space-city-shell .sc-pixel-animated{transform-origin:50% 92%}\n#space.lr-space-city-shell .sc-motion-idle{animation:scCharacterBreathe 2.8s ease-in-out infinite}\n#space.lr-space-city-shell .sc-motion-walk{animation:scCharacterWalk .46s steps(2,end) infinite}\n#space.lr-space-city-shell .sc-motion-run{animation:scCharacterRun .32s steps(2,end) infinite}\n#space.lr-space-city-shell .sc-motion-dance{animation:scCharacterDance .58s steps(2,end) infinite}\n#space.lr-space-city-shell .sc-motion-talk{animation:scCharacterTalk .76s ease-in-out infinite}\n#space.lr-space-city-shell .sc-closet-stage{background:radial-gradient(ellipse at 50% 28%,#fffdf6 0,#f0e3e8 49%,#d9cbdc 100%)!important;border:2px solid #e6d7e7!important}\n#space.lr-space-city-shell .sc-closet-mirror{width:190px!important;height:250px!important;border-radius:96px 96px 14px 14px!important;background:linear-gradient(145deg,#fff8ed,#e9dce8 58%,#c5b2cf)!important}\n#space.lr-space-city-shell .sc-closet-avatar{width:148px!important;height:218px!important}\n#space.lr-space-city-shell .sc-closet-avatar .sc-pixel-character{width:100%!important;height:100%!important;object-fit:contain}\n#space.lr-space-city-shell .sc-clothes-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}\n#space.lr-space-city-shell .sc-clothes-item{display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;min-height:0!important;padding:9px!important;border-radius:13px!important;background:linear-gradient(145deg,#fffdf9,#f7f0f5)!important;gap:6px!important}\n#space.lr-space-city-shell .sc-cloth-thumb{display:grid!important;width:100%!important;height:100px!important;flex:none!important;place-items:center!important;border-radius:10px!important;background:linear-gradient(145deg,#f2eaf2,#fff9f0)!important}\n#space.lr-space-city-shell .sc-cloth-pixel-preview{width:100%!important;height:100%!important;display:grid!important;place-items:center!important;overflow:hidden!important}\n#space.lr-space-city-shell .sc-clothing-thumb-image{width:100%!important;height:100%!important;object-fit:contain!important;image-rendering:pixelated!important;padding:5px;box-sizing:border-box}\n#space.lr-space-city-shell .sc-cloth-name{font:600 11px/1.4 sans-serif!important;text-align:center!important;color:#65566b!important;min-height:30px;display:flex;align-items:center;justify-content:center}\n#space.lr-space-city-shell .sc-cloth-check{position:static!important;display:block;text-align:center;font:9px sans-serif!important;color:#a28ba5!important}\n#space.lr-space-city-shell .sc-clothes-item.active .sc-cloth-check{color:#73537f!important;font-weight:700}\n#space.lr-space-city-shell .sc-lookbook-card>span{width:78px!important;height:96px!important;overflow:hidden!important;background:linear-gradient(145deg,#efe4ef,#fff8ed)!important}\n#space.lr-space-city-shell .sc-lookbook-card .sc-pixel-animated{width:100%;height:100%}\n#space.lr-space-city-shell .sc-lookbook-card .sc-pixel-character{width:100%;height:100%;object-fit:contain}\n@keyframes scDecorFloat{0%,100%{transform:translate(-50%,-50%) translateY(0)}50%{transform:translate(-50%,-50%) translateY(-2px)}}\n@keyframes scAmbientDrift{from{transform:translateY(-2%)}to{transform:translateY(2%)}}\n@keyframes scRainDrift{from{transform:translateY(-12%)}to{transform:translateY(12%)}}\n@keyframes scSnowDrift{from{transform:translate(-1%,-3%)}to{transform:translate(2%,5%)}}\n@keyframes scCharacterBreathe{0%,100%{transform:translateY(0)}50%{transform:translateY(-1px)}}\n@keyframes scCharacterWalk{0%,100%{transform:translateY(0)}50%{transform:translateY(-1px)}}\n@keyframes scCharacterRun{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-2px) rotate(-1deg)}}\n@keyframes scCharacterDance{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-2px) rotate(1deg)}}\n@keyframes scCharacterTalk{0%,100%{transform:translateY(0)}50%{transform:translateY(-.5px)}}\n@media(max-width:430px){#space.lr-space-city-shell .sc-town-map{min-height:560px}#space.lr-space-city-shell .sc-sprite{width:48px!important;height:78px!important}#space.lr-space-city-shell .sc-room-person{width:50px!important;height:82px!important}#space.lr-space-city-shell .sc-closet-mirror{width:172px!important;height:230px!important}#space.lr-space-city-shell .sc-closet-avatar{width:136px!important;height:202px!important}#space.lr-space-city-shell .sc-cloth-thumb{height:92px!important}}\n@media(prefers-reduced-motion:reduce){#space.lr-space-city-shell .sc-map-decoration,#space.lr-space-city-shell .sc-map-fx:before,#space.lr-space-city-shell .sc-pixel-animated,#space.lr-space-city-shell .sc-motion-idle,#space.lr-space-city-shell .sc-motion-walk,#space.lr-space-city-shell .sc-motion-run,#space.lr-space-city-shell .sc-motion-dance,#space.lr-space-city-shell .sc-motion-talk{animation:none!important}}\n';
     // The complete SPACE CITY stylesheet is already assembled above.
     document.head.appendChild(st);
   }
@@ -419,7 +444,7 @@
       if(m.roomPath.length&&m.roomPathIndex>=m.roomPath.length){m.roomPath=[];m.roomPathIndex=0;m.roomTargetAction='';m.roomTargetFurniture=''}
       if(m.path.length&&m.pathIndex>=m.path.length){m.path=[];m.pathIndex=0;m.targetBuildingId=''}
       if(!r.position||!Number.isFinite(Number(r.position.x))||!Number.isFinite(Number(r.position.y)))r.position={x:50,y:60};
-      r.position={x:clamp(r.position.x,3,97),y:clamp(r.position.y,5,95)};
+      r.position={x:clamp(r.position.x,5,95),y:clamp(r.position.y,8,90)};
     });
   }
   function normalizePixelLooks(){
@@ -457,10 +482,10 @@
     const rowShape=(cx,y,widths,c)=>widths.forEach((w,i)=>{if(w>0)paint(Math.round(cx-w/2),y+i,w,1,c)});
     const pixel=(x,y,c)=>paint(x,y,1,1,c);
     const rows=(cx,y,widths,colors)=>widths.forEach((w,i)=>{if(w>0)paint(Math.round(cx-w/2),y+i,w,1,Array.isArray(colors)?colors[i%colors.length]:colors)});
-    const expr=r?.expression||'neutral',pose=motion.action||r?.pose||'idle',hairId=o.hair||'hair-wave',topId=o.top||'top-knit',bottomId=o.bottom||'bottom-pants';
+    const expr=r?.expression||'neutral',pose=motion.action||r?.pose||'idle',hairId=o.hair||'hair-wave',topId=o.top||'top-knit',bottomId=o.bottom||'bottom-pants',shoeId=o.shoes||'shoes-sneaker';
     const hairType=hairId.replace('hair-','');
-    const longHair=['long','wave','curl','ponytail','highponytail','lowponytail','twin','halfup','braid','frenchbraid','wolf','mullet','curtain'].includes(hairType);
-    const midHair=['bob','sidepart','middle','bun','pixie','short','tie','sailor'].includes(hairType);
+    const longHair=['long','wave','curl','ponytail','highponytail','lowponytail','twin','halfup','braid','frenchbraid','wolf','mullet','curtain','hime','lowbun','fishtail','longcurl','messy'].includes(hairType);
+    const midHair=['bob','sidepart','middle','bun','highbun','pixie','short','tie','sailor','shortlayer'].includes(hairType);
     const bodyChoice=o.bodyShape||'auto';const bodyShape=bodyChoice!=='auto'?bodyChoice:((/女|female|woman/i.test(String(r?.gender||r?.personaSnapshot?.gender||r?.personaSnapshot?.sex||'')))?'feminine':(/男|male|man/i.test(String(r?.gender||r?.personaSnapshot?.gender||r?.personaSnapshot?.sex||'')))?'masculine':'balanced');
 
     // Hair behind the body: stepped pixel masses, never vector curves or strokes.
@@ -475,6 +500,12 @@
     if(hairType==='halfup'){paint(14,3,12,5,hairLight);paint(16,1,8,3,hair)}
     if(['braid','frenchbraid'].includes(hairType)){for(let i=0;i<6;i++){paint(10+(i%2),17+i*3,3,3,i%2?hairLight:hairShadow);paint(27-(i%2),17+i*3,3,3,i%2?hairShadow:hairLight)}}
     if(hairType==='wolf'||hairType==='mullet'){paint(9,17,4,15,hairShadow);paint(27,17,4,16,hairShadow);paint(13,23,3,8,hairLight)}
+    if(hairType==='hime'){paint(10,15,5,17,hair);paint(25,15,5,17,hair);paint(14,17,4,5,hairLight);paint(22,17,4,5,hairShadow)}
+    if(hairType==='highbun'){paint(15,0,10,7,hair);paint(17,1,6,3,hairLight);paint(28,6,3,8,hairShadow)}
+    if(hairType==='lowbun'){paint(26,17,8,7,hair);paint(29,21,7,7,hairShadow);paint(30,20,3,2,hairLight)}
+    if(hairType==='fishtail'){for(let i=0;i<7;i++){paint(28+(i%2),19+i*2,4,2,i%2?hairLight:hairShadow);paint(30,20+i*2,3,2,hair)}}
+    if(hairType==='messy'){for(let i=0;i<5;i++){paint(12+i*4,3+(i%2),3,4,i%2?hairLight:hairShadow);paint(10+i*5,9+(i%3),3,3,hair)}}
+    if(hairType==='longcurl'){for(let i=0;i<4;i++){paint(9+i%2,22+i*2,4,5,i%2?hairLight:hairShadow);paint(27-i%2,23+i*2,4,5,i%2?hairShadow:hairLight)}}
 
     // Legs, body and shoes. Four-head silhouette with visible limbs.
     const isSit=pose==='sit',isWalk=pose==='walk'||pose==='run';
@@ -483,7 +514,7 @@
     // legs: pixel clusters with step-shaped hems
     if(isSit){paint(14,40,12,5,bottom);paint(12,44,12,4,bottom);paint(22,40,10,5,bottom);paint(25,44,9,4,bottom);paint(10,47,10,4,shoe);paint(27,47,10,4,shoe)}
     else {
-      if(['bottom-skirt','bottom-pleated','bottom-long-skirt','bottom-culottes'].includes(bottomId)||o.dress){
+      if(['bottom-skirt','bottom-pleated','bottom-long-skirt','bottom-culottes','bottom-micro'].includes(bottomId)||o.dress){
         rowShape(20,38,[hip,hip+3,hip+7,hip+9,hip+11,hip+11,hip+9,hip+7],bottom);
         for(let x=14;x<=25;x+=4)paint(x,41,1,4,pantsShadow);
         if(o.dress){rowShape(20,26,[shoulder,shoulder+4,shoulder+2,waist,waist,hip,hip+4,hip+7,hip+9,hip+9,hip+7,hip+5],top)}
@@ -494,11 +525,29 @@
         else {paint(leg1,39,6,11,bottom);paint(leg2,39,6,11,bottom);paint(leg1,48,6,2,pantsShadow);paint(leg2,48,6,2,pantsShadow)}
         if(bottomId==='bottom-jeans'){paint(15,40,1,8,clothLight);paint(23,40,1,8,clothLight)}
         if(bottomId==='bottom-cargo'){paint(13,43,3,4,clothLight);paint(24,43,3,4,clothLight)}
+        if(bottomId==='bottom-flare'){paint(12,47,8,5,bottom);paint(21,47,8,5,bottom);paint(11,51,9,2,pantsShadow);paint(22,51,9,2,pantsShadow)}
+        if(bottomId==='bottom-tailored'){paint(15,40,1,9,clothLight);paint(24,40,1,9,clothLight);paint(18,40,4,1,shade(bottom,24))}
+        if(bottomId==='bottom-jogger'){paint(13,48,7,2,shade(bottom,-30));paint(21,48,7,2,shade(bottom,-30));paint(14,50,5,2,shade(bottom,18));paint(22,50,5,2,shade(bottom,18))}
+        if(bottomId==='bottom-micro'){rowShape(20,38,[hip,hip+3,hip+5,hip+5],bottom);paint(15,42,4,4,skin);paint(21,42,4,4,skin)}
         if(isWalk){const swing=[-1,1,2,-2][motionFrame];paint(12+swing,49,8,2,skin);paint(23-swing,48,7,2,skin)}
       }
-      // shoes with pixels, soles and highlights
-      paint(isWalk?11:13,51,8,3,shoe);paint(isWalk?23:21,51,8,3,shoe);paint(isWalk?11:13,53,8,1,outline);paint(isWalk?23:21,53,8,1,outline);
-      paint(isWalk?13:15,51,3,1,shade(shoe,20));paint(isWalk?25:23,51,3,1,shade(shoe,20));
+      // Shoe silhouettes are distinct pixel clusters, separated from trouser hems to prevent garment overlap.
+      const footA=isWalk?11:13,footB=isWalk?23:21;
+      if(shoeId==='shoes-boots'){
+        paint(footA,47,8,7,outline);paint(footB,47,8,7,outline);paint(footA+1,48,6,5,shoe);paint(footB+1,48,6,5,shoe);paint(footA+1,45,6,3,shade(shoe,-15));paint(footB+1,45,6,3,shade(shoe,-15));paint(footA,54,8,1,outline);paint(footB,54,8,1,outline);
+      }else if(shoeId==='shoes-sandal'){
+        paint(footA,51,8,3,skin);paint(footB,51,8,3,skin);paint(footA,52,8,2,shoe);paint(footB,52,8,2,shoe);paint(footA+1,50,2,2,shade(shoe,20));paint(footA+5,50,2,2,shade(shoe,20));paint(footB+1,50,2,2,shade(shoe,20));paint(footB+5,50,2,2,shade(shoe,20));paint(footA,54,8,1,outline);paint(footB,54,8,1,outline);
+      }else if(shoeId==='shoes-heels'){
+        paint(footA+1,50,6,3,shoe);paint(footB+1,50,6,3,shoe);paint(footA+5,52,2,3,outline);paint(footB+5,52,2,3,outline);paint(footA,54,8,1,outline);paint(footB,54,8,1,outline);paint(footA+2,50,3,1,shade(shoe,24));paint(footB+2,50,3,1,shade(shoe,24));
+      }else if(shoeId==='shoes-maryjane'){
+        paint(footA,51,8,3,shoe);paint(footB,51,8,3,shoe);paint(footA,53,8,1,outline);paint(footB,53,8,1,outline);paint(footA+2,51,4,1,shade(shoe,28));paint(footB+2,51,4,1,shade(shoe,28));paint(footA+3,50,2,1,accColor);paint(footB+3,50,2,1,accColor);
+      }else if(shoeId==='shoes-loafer'){
+        paint(footA,51,8,3,outline);paint(footB,51,8,3,outline);paint(footA+1,50,6,3,shoe);paint(footB+1,50,6,3,shoe);paint(footA+3,51,2,1,shade(shoe,-18));paint(footB+3,51,2,1,shade(shoe,-18));paint(footA,54,8,1,outline);paint(footB,54,8,1,outline);
+      }else{
+        paint(footA,51,8,3,shoe);paint(footB,51,8,3,shoe);paint(footA,53,8,1,outline);paint(footB,53,8,1,outline);paint(footA+2,51,3,1,shade(shoe,20));paint(footB+2,51,3,1,shade(shoe,20));
+        if(shoeId==='shoes-platform'){paint(footA,54,8,2,outline);paint(footB,54,8,2,outline);paint(footA,53,8,1,shade(shoe,-20));paint(footB,53,8,1,shade(shoe,-20));}
+        if(shoeId==='shoes-canvas'){paint(footA+1,52,6,1,'#fff4e5');paint(footB+1,52,6,1,'#fff4e5');}
+      }
     }
 
     // Arms and neck (all contours made from pixel clusters).
@@ -527,6 +576,10 @@
       if(['dress-floral','dress-summer','dress-party','dress-long','dress-pinafore'].includes(dressId)){pixel(15,35,'#f4d4cf');pixel(24,38,'#f4d4cf');pixel(18,42,'#e8c4cf')}
       if(dressId==='dress-pinafore'){paint(15,27,3,2,clothShadow);paint(22,27,3,2,clothShadow)}
       if(dressId==='dress-party'){paint(14,36,12,2,clothLight);pixel(20,32,'#f3d58e')}
+      if(dressId==='dress-satin'){paint(18,27,4,1,clothLight);paint(17,31,1,8,shade(top,35));paint(23,31,1,8,shade(top,-18))}
+      if(dressId==='dress-collar'){paint(15,26,5,4,'#fff4e8');paint(20,27,5,3,'#fff4e8');pixel(20,30,shade(top,-18))}
+      if(dressId==='dress-knitmaxi'){for(let y=34;y<49;y+=3)paint(15,y,10,1,clothLight);paint(19,49,2,3,clothShadow)}
+      if(dressId==='dress-ribbon'){paint(16,28,4,2,'#fff0df');paint(22,28,4,2,'#fff0df');paint(19,29,4,2,shade(top,-20));paint(18,42,5,1,clothLight)}
     }else{
       rowShape(20,25,[shoulder,shoulder+4,shoulder+2,waist+2,waist,waist,waist,waist,waist,waist,waist,waist,waist,waist],top);
       paint(12,27,4,5,top);paint(24,27,4,5,top);paint(12,31,3,4,clothShadow);paint(25,31,3,4,clothShadow);
@@ -541,6 +594,12 @@
       if(topId==='top-turtleneck'){paint(17,24,6,3,clothShadow);paint(18,24,4,1,clothLight)}
       if(topId==='top-polo'){paint(18,26,4,2,'#f4eee5');pixel(21,29,'#f4eee5')}
       if(topId==='top-sailor'){paint(16,26,8,3,'#f4eee8');paint(18,28,4,2,'#7183a0');pixel(20,30,'#f0c6c6')}
+      if(topId==='top-camisole'){paint(15,25,3,5,clothShadow);paint(22,25,3,5,clothShadow);paint(17,27,6,2,clothLight)}
+      if(topId==='top-lace'){for(let y=28;y<37;y+=3){paint(14,y,2,1,'#fff0e9');paint(24,y,2,1,'#fff0e9')}paint(18,27,4,2,light)}
+      if(topId==='top-crop'){paint(15,39,10,2,skin);paint(17,38,6,1,clothLight)}
+      if(topId==='top-sports'){paint(15,27,3,9,clothShadow);paint(22,27,3,9,clothShadow);paint(18,29,4,1,light)}
+      if(topId==='top-sweatshirt'){paint(16,24,8,4,clothShadow);paint(17,36,6,2,clothShadow);paint(19,28,3,3,light)}
+      if(topId==='top-denim'){paint(14,27,3,9,clothShadow);paint(23,27,3,9,clothLight);for(let y=30;y<38;y+=3)pixel(21,y,'#f2e3c7')}
     }
 
     // Outerwear layer: distinct pixel panels over the base outfit.
@@ -553,7 +612,13 @@
       if(o.outer==='outer-hooded'){paint(16,24,8,4,os);paint(18,24,4,2,ol)}
       if(o.outer==='outer-puffer'){paint(14,30,12,2,ol);paint(14,34,12,2,ol);paint(14,38,12,2,os)}
       if(o.outer==='outer-cardigan')for(let y=29;y<38;y+=3){paint(15,y,10,1,ol)}
+      if(o.outer==='outer-varsity'){paint(14,28,12,2,'#fff1d7');paint(18,27,4,12,'#f5e8de');paint(14,37,12,2,os)}
+      if(o.outer==='outer-trench'){paint(14,37,12,5,oc);paint(19,28,2,12,ol);paint(16,40,8,1,os)}
+      if(o.outer==='outer-fleece'){paint(14,28,12,2,ol);for(let y=31;y<39;y+=3)paint(15,y,10,1,shade(oc,12))}
     }
+    // Re-draw visible forearms/hands above the torso and outerwear layers to avoid clipping.
+    const sleeve=o.outer&&o.outer!=='outer-none'?outerColor:top;
+    paint(8,30,4,8,outline);paint(9,30,2,5,sleeve);paint(9,35,3,4,skin);paint(28,30,4,8,outline);paint(29,30,2,5,sleeve);paint(29,35,3,4,skin);
 
     // Head outline and face shape.
     const faceShape=o.faceShape&&o.faceShape!=='auto'?o.faceShape:'oval';
@@ -603,6 +668,12 @@
     if(acc==='acc-earrings'){pixel(11,18,accColor);pixel(28,18,accColor);pixel(11,20,shade(accColor,-18));pixel(28,20,shade(accColor,-18))}
     if(acc==='acc-ribbon'){paint(10,6,4,3,accColor);paint(26,6,4,3,accColor);pixel(19,7,shade(accColor,-20));pixel(20,7,shade(accColor,-20))}
     if(acc==='acc-beret'){paint(12,4,16,4,accColor);paint(15,1,10,4,shade(accColor,15));pixel(25,3,shade(accColor,-20))}
+    if(acc==='acc-scarf'){paint(16,26,8,3,accColor);paint(21,28,3,7,shade(accColor,-18));paint(24,32,3,3,shade(accColor,18))}
+    if(acc==='acc-watch'){paint(28,36,3,4,accColor);paint(28,37,2,2,'#fff2ce')}
+    if(acc==='acc-flower'){paint(10,8,3,3,'#e8a5b6');paint(13,6,3,3,'#fff0d0');paint(16,8,3,3,'#e8a5b6');paint(13,10,3,3,accColor)}
+    if(acc==='acc-backpack'){paint(27,27,7,13,outline);paint(28,28,5,11,accColor);paint(29,31,3,2,shade(accColor,24))}
+    if(acc==='acc-purse'){paint(27,32,7,7,outline);paint(28,33,5,5,accColor);paint(29,30,3,2,shade(accColor,20))}
+    if(acc==='acc-bowtie'){paint(17,27,3,3,accColor);paint(22,27,3,3,accColor);paint(20,28,2,2,shade(accColor,-20))}
     // Pose-specific hands and props; all marks remain pixel clusters.
     if(pose==='read'){paint(17,34,6,1,'#9a789f');paint(16,35,8,4,'#f1e4cb');paint(19,35,1,4,'#9f879d')}
     if(pose==='work'){paint(17,36,7,2,'#a9856b');paint(18,35,4,1,'#e2cda9')}
@@ -641,17 +712,37 @@
       if(motionFrame===3){paint(32,23,2,2,'#8d87a8');paint(34,20,2,2,'#8d87a8');paint(36,17,2,2,'#8d87a8');}
     }
     // Rasterize the actual colour grid to a transparent PNG. No SVG, paths or strokes are emitted.
-    const cacheKey='character:'+JSON.stringify([o,expr,pose,bodyShape,motionFrame,facing,r?.gender||r?.personaSnapshot?.gender||'']);
-    const png=pixelCanvasUrl(cacheKey,W,H,(ctx)=>{
-      const image=ctx.createImageData(W,H);
-      for(let y=0;y<H;y++)for(let x=0;x<W;x++){
-        const color=grid[y][x];if(!color)continue;
-        const n=parseInt(color.slice(1),16),i=(y*W+x)*4;
+    // B-proportion high-detail model: compress the head zone and lengthen torso/legs.
+    // All resampling is nearest-neighbour so every source pixel remains a crisp block.
+    const OUT_W=52,OUT_H=84;
+    const portraitGrid=Array.from({length:OUT_H},()=>Array(OUT_W).fill(''));
+    const mapY=(y)=>{
+      if(pose==='sleep')return Math.min(OUT_H-1,Math.floor(y*OUT_H/H));
+      if(y<24)return Math.min(19,Math.floor(y*(20/24)));
+      if(y<40)return 20+Math.min(27,Math.floor((y-24)*(28/16)));
+      return 48+Math.min(35,Math.floor((y-40)*(36/16)));
+    };
+    for(let sy=0;sy<H;sy++){
+      const dy=mapY(sy),dyNext=sy===H-1?OUT_H:mapY(sy+1);
+      for(let sx=0;sx<W;sx++){
+        const color=grid[sy][sx];if(!color)continue;
+        const dx=Math.min(OUT_W-1,Math.floor(sx*(OUT_W/W)));
+        const dxNext=Math.min(OUT_W,Math.max(dx+1,Math.floor((sx+1)*(OUT_W/W))));
+        for(let yy=dy;yy<Math.max(dy+1,dyNext);yy++)for(let xx=dx;xx<dxNext;xx++)portraitGrid[yy][xx]=color;
+      }
+    }
+    // Fine pixel highlights and garment seams add detail without introducing vector artwork.
+    const cacheKey='character-high-b:'+JSON.stringify([o,expr,pose,bodyShape,motionFrame,facing,r?.gender||r?.personaSnapshot?.gender||'']);
+    const png=pixelCanvasUrl(cacheKey,OUT_W,OUT_H,(ctx)=>{
+      const image=ctx.createImageData(OUT_W,OUT_H);
+      for(let y=0;y<OUT_H;y++)for(let x=0;x<OUT_W;x++){
+        const color=portraitGrid[y][x];if(!color)continue;
+        const n=parseInt(color.slice(1),16),i=(y*OUT_W+x)*4;
         image.data[i]=(n>>16)&255;image.data[i+1]=(n>>8)&255;image.data[i+2]=n&255;image.data[i+3]=255;
       }
       ctx.putImageData(image,0,0);
     });
-    return pixelImg('sc-pixel-character',png,r?.name||'像素居民');
+    return pixelImg('sc-pixel-character sc-pixel-character-high',png,r?.name||'像素居民');
   }
 
   const ANIMATED_POSES=new Set(['idle','walk','run','wave','hug','sit','read','dance','sleep','work','eat','talk','shop']);
@@ -661,13 +752,49 @@
   }
   function sprite(r){
     const motion=r?.motion||{},action=ANIMATED_POSES.has(motion.action)?motion.action:(r?.pose||'idle');
-    const frameDuration=({walk:.52,run:.38,dance:.68,idle:1.8,sleep:2.2,talk:.82,wave:.72,hug:1.05})[action]||1.05;
+    const frameDuration=({walk:.46,run:.32,dance:.58,idle:2.4,sleep:2.8,talk:.76,wave:.64,hug:.92,sit:2.2,read:1.5,work:1.1,eat:.9,shop:.8})[action]||1.05;
     const framed={...r,motion:{...motion,action}};
-    const frames=[0,1,2,3].map(i=>spriteFrame(framed,i).replace('class="sc-pixel-character"','class="sc-pixel-character sc-pixel-frame sc-pixel-frame-'+i+'"'));
+    const frames=[0,1,2,3].map(i=>spriteFrame(framed,i).replace('class="sc-pixel-character sc-pixel-character-high"','class="sc-pixel-character sc-pixel-character-high sc-pixel-frame sc-pixel-frame-'+i+'"'));
     return `<span class="sc-pixel-animated sc-motion-${esc(action)}" style="--sc-frame-duration:${frameDuration}s" aria-label="${esc(r?.name||'像素居民')}">${frames.join('')}</span>`;
   }
+  function mapDecorPng(type='tree',season='spring'){
+    const palettes={spring:['#56865c','#78ad70','#9dce84','#f4c7d0'],summer:['#397a50','#5a9a60','#82b96b','#f0d67e'],autumn:['#916342','#bd8a4c','#dfaa5f','#d98c72'],winter:['#647e8b','#8fa6b2','#c6d7d9','#f4f2e9']};
+    const [dark,mid,light,accent]=palettes[season]||palettes.spring;
+    const url=pixelCanvasUrl('map-decor:'+type+':'+season,48,56,(ctx,R)=>{
+      const edge='#4f5e4d';
+      if(type==='tree'){
+        R(20,38,8,15,'#785844');R(17,47,14,4,'#5f493b');
+        R(11,20,26,20,edge);R(7,15,34,23,dark);R(12,8,25,20,mid);R(18,4,15,15,light);
+        R(12,18,7,7,light);R(28,12,7,8,light);R(22,24,8,5,accent);R(8,31,8,5,mid);
+      }else if(type==='flower'){
+        R(22,25,4,23,'#5e925b');R(9,42,30,8,'#8c6f53');R(6,46,36,5,'#6e5948');
+        for(const [x,y,c] of [[10,12,'#e7a6bb'],[27,8,'#f2d17a'],[17,26,'#c4a9df'],[34,23,'#efb3a0']]){R(x+4,y+5,4,13,'#5e925b');R(x,y+2,12,7,c);R(x+3,y,6,4,'#fff0bd');R(x+3,y+7,6,4,c)}
+      }else if(type==='lamp'){
+        R(22,12,4,38,'#586575');R(15,7,18,5,'#59606e');R(17,2,14,9,'#fff0b4');R(19,4,10,5,'#ffe39a');R(14,49,20,4,'#5a5962');R(17,11,14,2,'#d7d0b6');
+      }else if(type==='bench'){
+        R(8,26,32,6,'#765647');R(10,19,28,6,'#b77e58');R(10,31,4,15,'#70503f');R(34,31,4,15,'#70503f');R(12,22,24,2,'#d6a47c');
+      }else if(type==='bush'){
+        R(7,29,34,15,edge);R(10,23,28,17,dark);R(14,16,20,16,mid);R(18,12,12,12,light);R(12,28,7,5,accent);R(29,23,6,5,light);
+      }else if(type==='fountain'){
+        R(5,37,38,9,'#607f88');R(9,31,30,8,'#8dc5cf');R(14,26,20,7,'#a8dce0');R(21,10,6,18,'#6ca6b3');R(17,7,14,5,'#a9dce0');R(22,2,4,7,'#d7f2e9');
+      }else if(type==='sign'){
+        R(22,16,4,35,'#765846');R(8,8,32,14,'#f1dfb9');R(11,11,26,8,accent);R(15,13,18,3,'#fff4dd');
+      }
+    });
+    return url;
+  }
+  const MAP_DECOR={
+    '中心城区':[['tree',5,16],['tree',91,18],['flower',7,79],['lamp',92,76],['bench',15,91],['bush',84,91]],
+    '生活街区':[['tree',6,15],['flower',91,18],['bench',8,88],['lamp',92,83],['bush',13,46],['tree',88,53]],
+    '河畔公园':[['tree',5,13],['fountain',90,20],['bench',8,86],['flower',91,84],['bush',17,18],['lamp',80,91]],
+    '文创街区':[['tree',6,16],['sign',91,18],['lamp',8,88],['flower',91,86],['bench',18,14],['bush',82,50]]
+  };
+  function mapDecorationMarkup(area,season){
+    return (MAP_DECOR[area]||MAP_DECOR['中心城区']).map(([type,x,y],i)=>`<span class="sc-map-decoration sc-decor-${type}" style="left:${x}%;top:${y}%;--sc-decor-delay:${(i*.23).toFixed(2)}s"><img src="${mapDecorPng(type,season)}" alt=""></span>`).join('');
+  }
+
   function buildingPng(type='home'){
-    const palettes={home:['#bd8197','#f0d7ad','#77546c','#9fc9d0'],cafe:['#c88970','#f3dfbf','#80564b','#f2c985'],shop:['#78a9aa','#f4dfb7','#536e70','#a6d3cf'],park:['#79a96f','#cce0a5','#4f774d','#9bc98b'],school:['#8e91bf','#f2dfb0','#5e6388','#a8cbd4'],studio:['#bd9a70','#f3dfbf','#806549','#b3c6ac'],legacy:['#9d8caf','#f0dfb7','#6e5c7a','#a9c6d1']};
+    const palettes={home:['#bd8197','#f0d7ad','#77546c','#9fc9d0'],cafe:['#c88970','#f3dfbf','#80564b','#f2c985'],shop:['#78a9aa','#f4dfb7','#536e70','#a6d3cf'],park:['#79a96f','#cce0a5','#4f774d','#9bc98b'],school:['#8e91bf','#f2dfb0','#5e6388','#a8cbd4'],studio:['#bd9a70','#f3dfbf','#806549','#b3c6ac'],bakery:['#d99a83','#f5e5c7','#875c60','#b7d5d0'],library:['#9b8bba','#f2e3c9','#665a7e','#a9cbd2'],flower:['#d98eaa','#fff0d1','#875c77','#b1d4b2'],teahouse:['#bd9675','#f4e2c6','#715a4e','#9fc9d0'],pier:['#8b9fb1','#ead8b6','#5b7182','#8ec6d4'],plaza:['#87ad86','#f4e4bd','#5d805e','#9bced1'],boutique:['#c98eaa','#f7e7d1','#7f5e77','#a9cdd2'],gallery:['#a995bd','#f5e6d0','#675b80','#a6c9d2'],cinema:['#68768d','#f2d8b2','#4d536e','#90b8ce'],legacy:['#9d8caf','#f0dfb7','#6e5c7a','#a9c6d1']};
     const [roof,wall,trim,glass]=palettes[type]||palettes.home;
     const src=pixelCanvasUrl('building:'+type,96,82,(ctx,R)=>{
       R(5,75,86,4,'#71815d');R(10,72,76,3,'#e8dfbc');
@@ -685,6 +812,14 @@
       if(type==='shop'){R(18,36,60,7,'#f4e8d2');for(let x=20;x<78;x+=10)R(x,36,5,7,x%20?'#e6a4a7':'#79adb0');R(40,27,16,8,'#e8c4a8');}
       if(type==='school'){R(40,9,16,9,'#d9d9e9');R(31,30,34,6,'#f5e9c9');}
       if(type==='studio'){R(43,24,10,8,'#f5e8c9');R(45,26,6,4,'#d39e91');R(74,31,5,7,'#e4c88a');}
+      if(type==='bakery'){R(18,37,60,6,'#fff0d1');for(let x=20;x<78;x+=12)R(x,37,6,6,x%24?'#e9a7a0':'#f3d18c');R(40,24,16,8,'#f7e9d6');R(43,26,10,4,'#c98d76');R(46,25,4,2,'#f7e2b5')}
+      if(type==='library'){R(18,38,60,5,'#f6e5c8');R(26,47,10,10,'#8ea9c0');R(41,47,10,10,'#d7a37f');R(56,47,10,10,'#9db68b');R(37,25,22,7,'#efe5ce');R(43,27,10,3,'#8b7b9f')}
+      if(type==='flower'){R(18,37,60,6,'#f8e8d0');R(20,48,9,10,'#e5a9bf');R(35,47,9,11,'#f0cc78');R(52,47,9,11,'#b8a3cf');R(66,48,8,10,'#a2c79c')}
+      if(type==='teahouse'){R(30,16,36,8,'#a97862');R(26,22,44,5,'#e7d7b9');R(23,38,54,5,'#f4ead6');R(43,27,14,11,'#9fc8cb')}
+      if(type==='boutique'){R(18,37,60,6,'#fff0e1');R(25,46,11,14,'#d99ab5');R(43,46,11,14,'#9fafd0');R(60,46,11,14,'#b7c99f');R(42,25,14,8,'#f7e8d2')}
+      if(type==='gallery'){R(26,45,14,14,'#e3b7bf');R(46,45,14,14,'#a9c9c6');R(36,24,24,8,'#f3e4d0');R(42,26,12,4,'#b79bbf')}
+      if(type==='cinema'){R(18,37,60,7,'#d9c7df');for(let x=24;x<74;x+=12)R(x,47,7,12,'#5c637d');R(38,21,20,7,'#f1d695');R(43,23,10,3,'#fff1c6')}
+      if(type==='pier'){R(18,37,60,8,'#96755a');R(22,45,5,26,'#795d48');R(67,45,5,26,'#795d48');for(let x=24;x<70;x+=12)R(x,40,7,3,'#d5b68b');R(36,31,26,5,'#9ccbd0');}
     });
     return pixelImg('sc-pixel-building',src,type+' 建筑像素图');
   }
@@ -754,14 +889,17 @@
       world._needsPersonaNotice=true;
     }
   }
-  function openWorld(id){const found=worlds.find(w=>w.id===id);if(!found)return;world=found;activeId=id;world.settings={...clone(DEFAULT_SETTINGS),...(world.settings||{})};if(!world.map)world.map={buildings:clone(BUILDINGS),unlockedAreas:['中心城区']};if(!Array.isArray(world.map.buildings))world.map.buildings=clone(BUILDINGS);if(!Array.isArray(world.residents))world.residents=[];if(!Array.isArray(world.relationships))world.relationships=[];if(!Array.isArray(world.families))world.families=[];if(!Array.isArray(world.logs))world.logs=[];if(!world.worldNow)world.worldNow=now();if(!world.lastRealAt)world.lastRealAt=now();normalizePlayerResident();normalizeLivingData();normalizePixelLooks();normalizeExistingCoupleHomes();const needsPersonaNotice=!!world._needsPersonaNotice;delete world._needsPersonaNotice;$('space').classList.add('sc-city-immersive');$('scLobby').hidden=true;$('scCreatePanel').hidden=true;$('lrSpaceV2Directory').hidden=false;$('scWorld').hidden=false;$('scInterior').hidden=true;$('scWorldName').textContent=world.name;$('scWorldDate').textContent=dateLabel(world.worldNow);setTab('map');renderMap();advanceTime();renderMap();renderLatestLogs();fillController();persist();startTicker();if(needsPersonaNotice)notify('旧版自动生成的用户角色已移除，请添加你在主页创建的自设。')}
+  function openWorld(id){const found=worlds.find(w=>w.id===id);if(!found)return;world=found;activeId=id;world.settings={...clone(DEFAULT_SETTINGS),...(world.settings||{})};if(!world.map)world.map={buildings:clone(BUILDINGS),unlockedAreas:['中心城区']};if(!Array.isArray(world.map.buildings))world.map.buildings=clone(BUILDINGS);ensureHybridMap(world);if(!Array.isArray(world.residents))world.residents=[];if(!Array.isArray(world.relationships))world.relationships=[];if(!Array.isArray(world.families))world.families=[];if(!Array.isArray(world.logs))world.logs=[];if(!world.worldNow)world.worldNow=now();if(!world.lastRealAt)world.lastRealAt=now();normalizePlayerResident();normalizeLivingData();normalizePixelLooks();normalizeExistingCoupleHomes();const needsPersonaNotice=!!world._needsPersonaNotice;delete world._needsPersonaNotice;$('space').classList.add('sc-city-immersive');$('scLobby').hidden=true;$('scCreatePanel').hidden=true;$('lrSpaceV2Directory').hidden=false;$('scWorld').hidden=false;$('scInterior').hidden=true;$('scWorldName').textContent=world.name;$('scWorldDate').textContent=dateLabel(world.worldNow);setTab('map');renderMap();advanceTime();renderMap();renderLatestLogs();fillController();persist();startTicker();if(needsPersonaNotice)notify('旧版自动生成的用户角色已移除，请添加你在主页创建的自设。')}
   function createCity(){const personaId=$('scPersonaSelect').value;const persona=personas().find(p=>String(p.id)===String(personaId));if(!persona){notify('请先在主页创建并选择一个自设，SPACE CITY 不会自动生成用户角色。');return}const name=$('scNewCityName').value.trim()||'我的像素城市';const ids=[...document.querySelectorAll('#scContactChoices input:checked')].map(x=>x.value);const w=worldTemplate(name,ids,personaId);worlds.push(w);activeId=w.id;world=w;persist().then(ok=>{if(ok){renderCityList();openWorld(w.id);notify('城市创建成功！已使用你选择的主页自设。')}else notify('城市创建失败，请检查浏览器存储。')})}
   function renderMap(){if(!world)return;$('scWorldName').textContent=world.name;$('scWorldDate').textContent=dateLabel(world.worldNow);$('scClock').textContent=timeLabel(world.worldNow);$('scWeather').textContent=({sunny:'☀ 晴天',cloudy:'☁ 多云',rain:'☂ 下雨',snow:'❄ 下雪',wind:'༄ 微风'}[world.settings.weather]||'☀ 晴天');$('scSeason').textContent=({spring:'春季',summer:'夏季',autumn:'秋季',winter:'冬季'}[world.settings.season]||'春季');$('scResidentCount').textContent=world.residents.length+' 位居民';$('scAreaName').textContent=world.map.activeArea||'中心城区';const areaSelect=$('scAreaSelect');if(areaSelect){areaSelect.innerHTML=(world.map.unlockedAreas||['中心城区']).map(a=>`<option value="${esc(a)}">${esc(a)}</option>`).join('');areaSelect.value=world.map.activeArea||'中心城区'}
-    const buildings=(world.map.buildings||[]).filter(x=>x.area===(world.map.activeArea||'中心城区')||!x.area);
+    const activeArea=world.map.activeArea||'中心城区';const buildings=(world.map.buildings||[]).filter(x=>x.area===activeArea||!x.area);
+    const town=$('scTownMap');if(town){town.dataset.area=activeArea;town.dataset.season=world.settings.season||world.map.season||'spring';town.dataset.weather=world.settings.weather||world.map.weather||'sunny';}
+    const decor=$('scMapDecor');if(decor)decor.innerHTML=mapDecorationMarkup(activeArea,world.settings.season||'spring');
+    const fx=$('scMapFx');if(fx){fx.dataset.weather=world.settings.weather||'sunny';fx.dataset.season=world.settings.season||'spring';}
     const b=$('scBuildings');b.innerHTML=buildings.map(x=>`<button class="sc-building" data-sc-building="${esc(x.id)}" aria-label="进入${esc(x.name)}"><span class="sc-building-art">${buildingPng(x.type)}</span><b>${esc(x.name)}</b><small>${esc(x.open||'全天')}</small></button>`).join('');
     cacheLivingMapLayout();
     const sprites=$('scSprites');sprites.innerHTML=world.residents.map(r=>{const p=r.position||{x:50,y:52};return `<button class="sc-sprite" style="left:${clamp(p.x,2,96)}%;top:${clamp(p.y,8,94)}%" data-sc-resident="${esc(r.id)}" data-sc-render-key="${esc(spriteSignature(r))}" aria-label="${esc(r.name)}">${sprite(r)}<span class="sc-sprite-label">${esc(r.name)}</span></button>`}).join('');
-    fillController();$('scTownMap').dataset.area=world.map.activeArea||'中心城区';}
+    fillController();}
   function renderLatestLogs(){const box=$('scLatestLogs');if(!box||!world)return;box.innerHTML=(world.logs||[]).slice(0,3).map(l=>`<div class="sc-log"><b>${esc(l.title)}</b><small>${esc(timeLabel(l.at))} · ${esc(l.kind||'生活')}</small><p>${esc(l.detail)}</p></div>`).join('')||'<div class="sc-note">居民正在熟悉这座城市。</div>'}
   function fillController(){const s=$('scControllerSelect');if(!s||!world)return;s.innerHTML=world.residents.map(r=>`<option value="${esc(r.id)}">${esc(r.name)} · ${r.kind==='user'?'用户':r.kind==='char'?'CHAR':'NPC'}</option>`).join('');controlResidentId=world.currentController||world.residents.find(r=>r.kind==='user')?.id||world.residents[0]?.id||'';s.value=controlResidentId}
   function enterInterior(id){const b=world.map.buildings.find(x=>x.id===id);if(!b)return;interiorBuildingId=id;world.currentLocation=id;const moving=currentResident(controlResidentId);if(moving){moving.buildingId=id;moving.status='在 '+b.name+' 活动';moveResident(moving,50,83);moving.roomPosition={x:50,y:79};livingMotion(moving).occupiedFurniture='';setResidentAction(moving,'idle','neutral',moving.status)}persist();$('space').classList.add('sc-city-immersive');$('scWorld').hidden=true;$('scInterior').hidden=false;$('scInteriorName').textContent=b.name;$('scRoomFurniture').innerHTML=furnitureList(b.type).map(f=>`<button class="sc-furniture" style="left:${f[1]}%;top:${f[2]}%" data-sc-furniture="${esc(f[0])}" aria-label="${esc(f[0])}"><span class="sc-furniture-art">${furniturePng(f[0])}</span><span class="sc-furniture-label">${esc(f[0])}</span></button>`).join('');renderInteriorResidents();} 
@@ -811,17 +949,17 @@
     if(!box)return null;
     const residents=world.residents.filter(x=>x.id!==r?.id&&(x.buildingId===buildingId||x.motion?.targetBuildingId===buildingId));
     const slot=residents.length%5,offset=[-5,5,-10,10,0][slot];
-    return {x:clamp((box.left+box.right)/2+offset,4,96),y:clamp(box.bottom+7.5,7,94)};
+    return {x:clamp((box.left+box.right)/2+offset,6,94),y:clamp(box.bottom+9,10,88)};
   }
   function mapObstacles(rect){
     const area=world?.map?.activeArea||'中心城区';
     if(livingMapLayout.area===area&&Object.keys(livingMapLayout.boxes).length){
-      return Object.values(livingMapLayout.boxes).map(b=>({left:b.left-1.2,right:b.right+1.2,top:b.top-.8,bottom:b.bottom+.8}));
+      return Object.values(livingMapLayout.boxes).map(b=>({left:b.left-3.0,right:b.right+3.0,top:b.top-2.0,bottom:b.bottom+2.6}));
     }
     if(!rect?.width||!rect?.height)return [];
     return Array.from($('scBuildings')?.querySelectorAll('[data-sc-building]')||[]).map(btn=>{
       const art=btn.querySelector('.sc-building-art')||btn,rr=art.getBoundingClientRect();
-      return {left:(rr.left-rect.left)/rect.width*100-1.2,right:(rr.right-rect.left)/rect.width*100+1.2,top:(rr.top-rect.top)/rect.height*100-.8,bottom:(rr.bottom-rect.top)/rect.height*100+.8};
+      return {left:(rr.left-rect.left)/rect.width*100-3.0,right:(rr.right-rect.left)/rect.width*100+3.0,top:(rr.top-rect.top)/rect.height*100-2.0,bottom:(rr.bottom-rect.top)/rect.height*100+2.6};
     });
   }
   function roomRect(){const el=$('scRoom');return el?.getBoundingClientRect?.()||null}
@@ -912,7 +1050,7 @@
   }
   function queueResidentToPoint(r,x,y,options={}){
     if(!world||!r)return false;
-    const m=livingMotion(r),target={x:clamp(x,3,97),y:clamp(y,5,95)};
+    const m=livingMotion(r),target={x:clamp(x,5,95),y:clamp(y,8,89)};
     const start=r.position||{x:50,y:60};
     if(Math.hypot(target.x-start.x,target.y-start.y)<1.2){
       r.position=target;
@@ -1062,7 +1200,7 @@
     return {dest:home,status:'睡眠中',action:'sleep'};
   }
   function moveResident(r,x,y){
-    r.position={x:clamp(x,3,97),y:clamp(y,5,95)};
+    r.position={x:clamp(x,5,95),y:clamp(y,8,89)};
     if(r.motion){r.motion.path=[];r.motion.pathIndex=0;r.motion.targetBuildingId='';r.motion.targetStatus='';r.motion.targetAction='';r.motion.action=r.pose||'idle';}
   }
   function dailyRoutine(){
@@ -1227,25 +1365,68 @@
   function closeModal(){$('scModal').hidden=true;openModal=''}
   let closetSlot='hair';
   const SKIN_TONES=['#f9dfc8','#edc5a8','#d9a782','#bd8968','#91634d','#704b3d'];
+  function clothingThumbPng(slot,item,color){
+    const hex=/^#[0-9a-f]{6}$/i.test(String(color||''))?String(color):'#c4a4d3';
+    const n=[...String(item||slot)].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,11);
+    const accent=['#f0d18d','#e6a7b7','#9ec7c1','#b9a6d7','#d69b79','#91a8c7'][n%6];
+    const shade=(v,k)=>{const x=parseInt(v.slice(1),16),r=clamp((x>>16)+k,0,255),g=clamp(((x>>8)&255)+k,0,255),b=clamp((x&255)+k,0,255);return '#'+[r,g,b].map(z=>Math.round(z).toString(16).padStart(2,'0')).join('')};
+    const dark=shade(hex,-38),light=shade(hex,28),edge='#574a58';
+    return pixelCanvasUrl('garment:'+slot+':'+item+':'+hex,64,72,(ctx,R)=>{
+      // subtle pixel display plinth and hanger
+      R(8,63,48,4,'#d9cbd5');R(13,66,38,2,'#eee5e9');
+      if(slot==='hair'){
+        R(20,20,24,29,'#e8c2aa');R(18,17,28,31,edge);R(20,17,24,27,hex);R(17,14,30,12,dark);R(22,9,20,12,hex);R(24,8,13,7,light);R(19,25,4,15,dark);R(41,25,4,17,dark);
+        if(/long|wave|curl|braid|ponytail|twin/.test(item)){R(17,33,7,18,hex);R(42,32,6,20,dark)}
+        if(/bun/.test(item)){R(26,3,14,10,hex);R(29,4,8,4,light)}
+        R(22,25,4,2,'#59464f');R(39,25,4,2,'#59464f');
+      }else if(slot==='top'||slot==='outer'){
+        R(27,5,10,7,edge);R(29,7,6,5,'#f0c9aa');
+        R(15,15,34,4,edge);R(10,18,15,8,edge);R(39,18,15,8,edge);
+        R(13,23,38,31,edge);R(16,24,32,28,hex);R(11,24,9,22,dark);R(44,24,9,22,shade(hex,-18));
+        R(19,27,4,17,light);R(41,27,3,17,dark);R(25,25,14,5,light);R(29,30,6,2,accent);
+        if(/hoodie|hooded/.test(item)){R(24,13,16,9,dark);R(27,15,10,5,light)}
+        if(/shirt|blouse|cardigan|blazer/.test(item)){R(30,29,3,21,'#fff3e5');for(let y=33;y<49;y+=5)R(31,y,1,1,accent)}
+        if(/puffer|fleece/.test(item)){R(17,32,30,3,light);R(17,41,30,3,light);R(17,47,30,2,dark)}
+        if(/camisole/.test(item)){R(20,16,3,9,edge);R(41,16,3,9,edge);R(22,17,2,8,light);R(42,17,2,8,light)}
+        if(/lace/.test(item)){for(let x=18;x<46;x+=5)R(x,50,2,3,'#fff2e9');R(27,24,10,3,light)}
+        if(/crop/.test(item)){R(16,47,32,4,edge);R(18,48,28,2,light)}
+        if(/sports/.test(item)){R(19,31,26,3,light);R(21,39,22,3,dark)}
+        if(/sweatshirt/.test(item)){R(13,20,8,10,dark);R(43,20,8,10,dark);R(23,42,18,5,light)}
+        if(/denim/.test(item)){R(31,25,2,25,'#f0e1c5');for(let y=31;y<49;y+=6)R(33,y,2,2,accent)}
+        if(/varsity/.test(item)){R(16,22,4,29,'#f3e7da');R(44,22,4,29,'#f3e7da');R(25,27,14,3,light)}
+        if(/trench/.test(item)){R(29,26,7,25,dark);R(27,30,3,18,light);R(35,30,3,18,light)}
+        R(15,53,34,3,dark);
+      }else if(slot==='bottom'){
+        R(14,12,36,9,edge);R(17,14,30,6,hex);R(18,21,12,31,edge);R(33,21,13,31,edge);R(20,23,8,26,hex);R(35,23,8,26,hex);R(20,44,8,5,dark);R(35,44,8,5,light);R(18,52,13,5,edge);R(33,52,14,5,edge);R(20,53,9,2,hex);R(35,53,10,2,hex);
+        if(/skirt|pleated|culottes|long/.test(item)){R(13,21,38,34,edge);R(16,23,32,28,hex);for(let x=20;x<45;x+=7)R(x,27,2,22,light)}
+        if(/jeans|cargo/.test(item)){R(21,27,2,18,light);R(39,27,2,18,dark);R(39,39,6,6,accent)}
+      }else if(slot==='dress'||slot==='sleep'){
+        R(27,5,10,7,edge);R(29,7,6,5,'#f0c9aa');R(18,15,28,4,edge);R(13,19,38,5,edge);R(16,23,32,13,hex);R(11,34,42,23,edge);R(14,36,36,18,hex);R(17,39,30,3,light);R(14,55,36,3,dark);R(29,24,6,3,accent);
+        if(/floral|summer|party/.test(item)){R(20,41,4,4,accent);R(38,46,4,4,light);R(30,50,4,3,accent)}
+        if(slot==='sleep'){R(18,26,8,5,light);R(38,26,8,5,light)}
+      }else if(slot==='shoes'){
+        R(9,34,20,16,edge);R(35,34,20,16,edge);R(11,35,16,10,hex);R(37,35,16,10,hex);R(8,47,23,7,dark);R(33,47,23,7,dark);R(13,37,10,2,light);R(39,37,10,2,light);R(15,43,7,2,accent);R(41,43,7,2,accent);
+        if(/maryjane/.test(item)){R(16,39,12,3,edge);R(36,39,12,3,edge);R(21,36,4,4,accent);R(41,36,4,4,accent)}
+        if(/platform/.test(item)){R(8,51,23,5,edge);R(33,51,23,5,edge);R(10,48,19,3,light);R(35,48,19,3,light)}
+        if(/heels/.test(item)){R(25,45,5,12,edge);R(45,45,5,12,edge);R(14,47,15,4,light);R(35,47,15,4,light)}
+      }else if(slot==='accessory'){
+        if(item==='acc-glasses'){R(9,27,20,3,edge);R(36,27,20,3,edge);R(9,30,3,11,edge);R(26,30,3,11,edge);R(36,30,3,11,edge);R(53,30,3,11,edge);R(29,29,7,2,accent);R(13,31,12,7,'#a9d4dc');R(40,31,10,7,'#a9d4dc')}
+        else if(item==='acc-hat'||item==='acc-beret'){R(11,34,42,7,edge);R(15,22,34,15,hex);R(21,17,25,10,light);R(17,35,30,3,dark)}
+        else if(item==='acc-bag'){R(18,20,29,32,edge);R(21,23,23,26,hex);R(23,17,18,7,dark);R(26,30,13,3,light);R(28,41,8,5,accent)}
+        else if(item==='acc-necklace'||item==='acc-earrings'){R(13,16,38,7,edge);R(16,19,32,3,hex);R(30,22,5,25,accent);R(27,43,11,10,light);R(12,24,6,11,accent);R(46,24,6,11,accent)}
+        else if(item==='acc-scarf'){R(14,18,36,9,edge);R(17,20,30,6,hex);R(37,25,10,28,edge);R(40,27,5,23,light);R(40,45,5,8,dark)}
+        else if(item==='acc-watch'){R(26,10,12,48,edge);R(28,13,8,17,hex);R(25,28,14,13,edge);R(27,30,10,9,light);R(30,32,4,5,accent);R(28,46,8,8,dark)}
+        else if(item==='acc-flower'){R(24,30,16,19,edge);R(27,33,10,13,hex);R(24,9,9,10,'#e9a8bf');R(34,6,10,10,'#fff0d2');R(41,14,10,10,'#e9a8bf');R(32,17,10,10,accent);R(29,13,8,8,light)}
+        else if(item==='acc-backpack'){R(15,17,34,40,edge);R(19,21,26,32,hex);R(21,24,22,6,light);R(21,42,22,8,dark);R(10,25,7,25,accent);R(47,25,7,25,accent)}
+        else if(item==='acc-purse'){R(14,26,38,30,edge);R(18,30,30,22,hex);R(20,16,26,13,edge);R(23,19,20,8,light);R(27,39,12,5,accent)}
+        else if(item==='acc-bowtie'){R(12,28,20,15,hex);R(32,28,20,15,hex);R(27,31,10,10,edge);R(29,33,6,6,accent);R(17,31,10,6,light);R(37,31,10,6,light)}
+        else {R(13,22,14,13,hex);R(37,22,14,13,hex);R(26,30,12,10,accent);R(19,15,26,4,light)}
+      }
+    });
+  }
   function clothingArt(slot,item,color,baseResident){
-    const base=baseResident||{name:'像素试衣模特',outfit:clone(DEFAULT_OUTFIT)};
-    const outfit={...clone(DEFAULT_OUTFIT),...(base.outfit||{})};
-    const safeHex=(v,f)=>/^#[0-9a-f]{6}$/i.test(String(v||''))?String(v):f;
-    const c=safeHex(color||'#c4a4d3','#c4a4d3');
-    if(slot==='sleep'){
-      outfit.top='top-knit';outfit.bottom='bottom-pants';outfit.dress='';outfit.outer='outer-none';outfit.topColor=c;outfit.isSleeping=true;outfit.sleepwear=item;
-    }else if(slot==='face'){
-      outfit.skin=c;
-    }else{
-      outfit[slot]=item;
-      const key={hair:'hairColor',top:'topColor',bottom:'bottomColor',dress:'topColor',outer:'outerColor',shoes:'shoeColor',accessory:'accessoryColor'}[slot];
-      if(key)outfit[key]=c;
-      if(slot==='dress')outfit.top='';
-      if(['top','bottom'].includes(slot))outfit.dress='';
-      if(slot==='hair')outfit.hairColor=c;
-    }
-    const model={...base,outfit,expression:'neutral',pose:'idle'};
-    return `<span class="sc-cloth-pixel-preview">${sprite(model)}</span>`;
+    const png=clothingThumbPng(slot,item,color);
+    return `<span class="sc-cloth-pixel-preview sc-clothing-item-art">${pixelImg('sc-clothing-thumb-image',png,item)}</span>`;
   }
   function closetModal(id,slot='hair'){
     const r=currentResident(id||selectedResidentId);if(!r)return;selectedResidentId=r.id;closetSlot=slot;
@@ -1263,8 +1444,8 @@
     $('scModalTitle').textContent=r.name+' · 专属衣帽间';$('scModalKicker').textContent='THE LITTLE WARDROBE · STYLE STUDIO';$('scModal').hidden=false;openModal='衣柜';
     $('scModalBody').dataset.closetResident=r.id;
     $('scModalBody').innerHTML=`<div class="sc-modal-content sc-closet-content">
-      <section class="sc-closet-stage"><div class="sc-closet-stage-top"><span>DAILY LOOK</span><span class="sc-closet-live">● LIVE PREVIEW</span></div><div class="sc-closet-mirror"><div class="sc-closet-mirror-glow"></div><div class="sc-closet-avatar">${previewSprite}</div><div class="sc-closet-plinth"></div></div><div class="sc-closet-caption"><div><small>正在试穿</small><b>${esc(outfitLabel)}</b></div><span class="sc-closet-star">✦</span></div></section>
-      <section class="sc-closet-section"><div class="sc-closet-section-head"><div><small>COLLECTION</small><h3>挑选单品</h3></div><span>${closetSlot==='face'?'4 项面容设置':(CLOTHES[closetSlot]||[]).length+' 件可选'}</span></div><div class="sc-closet-categories">${cats.map(([k,n,ico])=>`<button class="${closetSlot===k?'active':''}" data-sc-slot="${k}"><i>${ico}</i><span>${n}</span></button>`).join('')}</div><div class="sc-closet-picked"><b>${activeCat[1]}</b><span>点击单品，即时预览效果</span></div><div class="sc-clothes-grid ${closetSlot==='face'?'sc-face-grid':''}">${itemChoices}</div></section>
+      <section class="sc-closet-stage"><div class="sc-closet-stage-top"><span>CHARACTER ATELIER · B PROPORTION</span><span class="sc-closet-live">● LIVE PREVIEW</span></div><div class="sc-closet-mirror"><div class="sc-closet-mirror-glow"></div><div class="sc-closet-avatar">${previewSprite}</div><div class="sc-closet-plinth"></div></div><div class="sc-closet-caption"><div><small>正在试穿</small><b>${esc(outfitLabel)}</b></div><span class="sc-closet-star">✦</span></div></section>
+      <section class="sc-closet-section"><div class="sc-closet-section-head"><div><small>COLLECTION</small><h3>挑选单品</h3></div><span>${closetSlot==='face'?'4 项面容设置':(CLOTHES[closetSlot]||[]).length+' 件可选'}</span></div><div class="sc-closet-categories">${cats.map(([k,n,ico])=>`<button class="${closetSlot===k?'active':''}" data-sc-slot="${k}"><i>${ico}</i><span>${n}</span></button>`).join('')}</div><div class="sc-closet-picked"><b>${activeCat[1]}</b><span>选择单品 · 大图即时试穿</span></div><div class="sc-clothes-grid ${closetSlot==='face'?'sc-face-grid':''}">${itemChoices}</div></section>
       <section class="sc-closet-section sc-color-section"><div class="sc-closet-section-head"><div><small>COLOR PALETTE</small><h3>${closetSlot==='face'?'肤色选择':'专属配色'}</h3></div><span>${closetSlot==='face'?SKIN_TONES.length+' 种肤色':COLORS.length+' 种颜色'}</span></div><div class="sc-color-row">${(closetSlot==='face'?SKIN_TONES:COLORS).map(c=>`<button class="sc-color-swatch ${currentColor===c?'active':''}" style="--swatch:${c};background:${c}" data-sc-color="${c}" data-slot="${closetSlot}" aria-label="选择颜色 ${c}"></button>`).join('')}</div></section>
       <section class="sc-closet-section"><div class="sc-closet-section-head"><div><small>MY LOOKBOOK</small><h3>我的穿搭收藏</h3></div><span>${(r.wardrobe.presets||[]).length} 套</span></div><div class="sc-closet-presets">${(r.wardrobe.presets||[]).map((p,i)=>`<button class="sc-lookbook-card" data-sc-outfit-preset="${i}"><span>${sprite({...r,outfit:p.outfit})}</span><b>${esc(p.name)}</b><small>点击套用</small></button>`).join('')||'<div class="sc-closet-empty">还没有收藏穿搭。完成搭配后，可以保存到这里。</div>'}</div></section>
       <div class="sc-closet-actions"><button class="sc-btn sc-soft" data-sc-action="save-outfit">＋ 保存搭配</button><button class="sc-btn sc-soft" data-sc-action="share-outfit">分享穿搭</button><button class="sc-btn ${r.wardrobe.auto===false?'sc-soft':'sc-primary'}" data-sc-action="toggle-auto-outfit">${r.wardrobe.auto===false?'开启自动换装':'自动换装：开启'}</button></div><button class="sc-btn sc-primary sc-full sc-closet-done" data-sc-action="close-modal">完成搭配</button></div>`;
