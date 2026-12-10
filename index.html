@@ -3881,23 +3881,9 @@ if(loveIntro){
 
 <script src="./space-v2.js?v=62"></script>
 <script src="./space-story-v1.js?v=18"></script>
-<script src="./space-city-v1.js?v=18"></script>
+<script src="./space-city-v1.js?v=11"></script>
 <script src="./games-v1.js?v=99"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
-<script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
-</script>
-<script type="module">
-(async()=>{
-  try{
-    const mod=await import("https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js");
-    window.LRSpaceCityGLTFLoader=mod.GLTFLoader;
-    window.dispatchEvent(new Event("lr-space-city-gltf-ready"));
-  }catch(error){console.warn("[SPACE CITY] Optional GLB model loader unavailable; local fallback scene remains active.",error);}
-})();
-</script>
-<script src="./space-city-3d.js?v=1"></script>
-<script src="./space-city-deluxe-v2.js?v=9"></script>
 <script src="./farm-home-3d.js?v=28"></script>
 <style>
 
