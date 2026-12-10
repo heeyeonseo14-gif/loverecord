@@ -38,15 +38,63 @@
     {id:'gallery',name:'像素画廊',icon:'🖼️',type:'gallery',x:76,y:28,area:'文创街区',desc:'展览、手作与艺术创作',open:'10:00–20:00'},
     {id:'cinema',name:'星幕影院',icon:'🎬',type:'cinema',x:50,y:73,area:'文创街区',desc:'电影与夜间娱乐',open:'12:00–24:00'}
   ];
+  function inferLegacyBuildingArea(building){
+    if(!building)return '中心城区';
+    const id=String(building.id||'');
+    const name=String(building.name||'');
+    const desc=String(building.desc||'');
+    const raw=String(building.type||'');
+    const text=(id+' '+name+' '+desc+' '+raw).toLowerCase();
+    // Expansion IDs are authoritative, even when an older save stored the wrong area.
+    const byId={
+      bakery:'生活街区',library:'生活街区',flower:'生活街区',
+      teahouse:'河畔公园',pier:'河畔公园',plaza:'河畔公园',
+      boutique:'文创街区',gallery:'文创街区',cinema:'文创街区'
+    };
+    if(byId[id])return byId[id];
+    // Repair the older custom-store labels that were incorrectly defaulted to the centre.
+    if(/图书馆|阅览|书店|面包房|烘焙|花店|花房|花艺|公寓|住宅|宿舍|生活街区/.test(text))return '生活街区';
+    if(/夜市|广场|海岸|海景|码头|喷泉|茶屋|茶馆|公园|滨海|河畔|海边/.test(text))return '河畔公园';
+    if(/文创|画廊|影院|电影院|精品店|服装店|艺术馆|展览|创意街区/.test(text))return '文创街区';
+    return '中心城区';
+  }
   function ensureHybridMap(target){
     if(!target)return;
     target.map=target.map||{};
     target.map.buildings=Array.isArray(target.map.buildings)?target.map.buildings:clone(BUILDINGS);
+    const knownAreas=new Set(['中心城区',...EXPANSION_AREAS,...(Array.isArray(target.map.unlockedAreas)?target.map.unlockedAreas:[])]);
+    const defaultAreaById=new Map([
+      ...BUILDINGS.map(b=>[b.id,'中心城区']),
+      ...EXPANSION_BUILDINGS.map(b=>[b.id,b.area])
+    ]);
+    const uniqueBuildings=[];
+    const seenIds=new Set();
+    target.map.buildings.forEach(b=>{
+      if(!b||typeof b!=='object')return;
+      const id=String(b.id||'');
+      if(id&&seenIds.has(id))return;
+      if(id)seenIds.add(id);
+      const canonical=defaultAreaById.get(id);
+      if(canonical){b.area=canonical;uniqueBuildings.push(b);return}
+      const inferred=inferLegacyBuildingArea(b);
+      const oldArea=String(b.area||'');
+      // A distinctive place name is authoritative. This repairs old saves whose
+      // expansion buildings were stored in the centre or in the wrong district.
+      if(inferred!=='中心城区')b.area=inferred;
+      else if(!knownAreas.has(oldArea))b.area='中心城区';
+      else b.area=oldArea;
+      if(!Number.isFinite(Number(b.x)))b.x=50;
+      if(!Number.isFinite(Number(b.y)))b.y=50;
+      uniqueBuildings.push(b);
+    });
+    target.map.buildings=uniqueBuildings;
     const seen=new Set(target.map.buildings.map(b=>String(b.id)));
-    target.map.buildings.forEach(b=>{if(!b.area)b.area='中心城区'});
-    EXPANSION_BUILDINGS.forEach(b=>{if(!seen.has(b.id))target.map.buildings.push(clone(b))});
+    EXPANSION_BUILDINGS.forEach(b=>{
+      if(!seen.has(b.id))target.map.buildings.push(clone(b));
+    });
     target.map.unlockedAreas=[...new Set([...(target.map.unlockedAreas||['中心城区']),'中心城区',...EXPANSION_AREAS])];
     if(!target.map.activeArea||!target.map.unlockedAreas.includes(target.map.activeArea))target.map.activeArea='中心城区';
+    target.map.areaMigrationVersion=4;
   }
 
   const CLOTHES={
@@ -388,8 +436,10 @@
 #space.lr-space-city-shell .sc-cloth-thumb{overflow:hidden;}
 #space.lr-space-city-shell .sc-cloth-pixel-preview{width:100%;height:100%;display:grid;place-items:center;overflow:hidden;}
 #space.lr-space-city-shell .sc-cloth-pixel-preview .sc-pixel-character{width:100%;height:100%;max-width:none;object-fit:contain;image-rendering:pixelated;}
-#space.lr-space-city-shell .sc-furniture-art img{width:100%;height:100%;max-width:100px;object-fit:contain;image-rendering:pixelated;}
-#space.lr-space-city-shell .sc-building-art img{width:min(100%,112px);height:88px;object-fit:contain;image-rendering:pixelated;}
+#space.lr-space-city-shell .sc-furniture-art img,
+#space.lr-space-city-shell .sc-pixel-furniture-asset{width:100%;height:100%;max-width:132px;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 3px 1px rgba(58,48,54,.12));}
+#space.lr-space-city-shell .sc-building-art img,
+#space.lr-space-city-shell .sc-building-pixel-asset{width:min(100%,144px);height:92px;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 3px 1px rgba(50,42,48,.16));}
 /* LIVING PIXEL 2.0 · 4-frame raster sprite animation */
 #space.lr-space-city-shell .sc-pixel-animated{position:relative;display:block;width:100%;height:100%;overflow:visible;isolation:isolate;}
 #space.lr-space-city-shell .sc-pixel-animated .sc-pixel-frame{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;animation-duration:var(--sc-frame-duration,1.05s);animation-iteration-count:infinite;animation-timing-function:steps(1,end);animation-fill-mode:both;}
@@ -410,6 +460,47 @@
 `;
     st.textContent += '\n/* SPACE CITY 2.0 · HIGH DETAIL B-PROPORTION PIXEL WORLD */\n#space.lr-space-city-shell .sc-town-map{\n  position:relative;isolation:isolate;min-height:540px;\n  background-color:#9fbe86!important;\n  background-image:\n    repeating-linear-gradient(0deg,rgba(255,255,255,.045) 0 2px,transparent 2px 16px),\n    repeating-linear-gradient(90deg,rgba(61,100,67,.055) 0 2px,transparent 2px 16px),\n    linear-gradient(90deg,transparent 0 47%,#d9c69a 47% 54%,transparent 54%),\n    linear-gradient(0deg,transparent 0 45%,#d9c69a 45% 53%,transparent 53%),\n    linear-gradient(135deg,#b8d39a,#94b982 55%,#b7cf91);\n  background-size:16px 16px,16px 16px,100% 100%,100% 100%,100% 100%;\n  border:5px solid #607b5e!important;box-shadow:inset 0 0 0 5px #d6e1b9,0 8px 22px rgba(61,84,55,.18)!important;\n}\n#space.lr-space-city-shell .sc-town-map:before{z-index:1;border:3px solid rgba(78,113,75,.36);box-shadow:inset 0 0 0 4px rgba(244,244,208,.24)}\n#space.lr-space-city-shell .sc-map-river{z-index:0;background:repeating-linear-gradient(0deg,#83bfce 0 9px,#8bc9d4 9px 18px)!important;border-left:5px solid #5c9eae!important;border-right:5px solid #5c9eae!important;box-shadow:inset 5px 0 rgba(255,255,255,.22),inset -5px 0 rgba(255,255,255,.22)}\n#space.lr-space-city-shell .sc-road{z-index:1;background:repeating-linear-gradient(90deg,#e9d9b6 0 18px,#e4d0a7 18px 20px)!important;border-color:#b9a47e!important;box-shadow:inset 0 4px #f5e9cb,inset 0 -4px #d1bd96}\n#space.lr-space-city-shell .sc-road-b{background:repeating-linear-gradient(0deg,#e9d9b6 0 18px,#e4d0a7 18px 20px)!important}\n#space.lr-space-city-shell .sc-map-decor{position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden}\n#space.lr-space-city-shell .sc-map-decoration{position:absolute;display:block;width:42px;height:50px;transform:translate(-50%,-50%);animation:scDecorFloat 4.8s ease-in-out infinite;animation-delay:var(--sc-decor-delay,0s);filter:drop-shadow(2px 3px 0 rgba(63,75,55,.20))}\n#space.lr-space-city-shell .sc-map-decoration img{display:block;width:100%;height:100%;object-fit:contain;image-rendering:pixelated}\n#space.lr-space-city-shell .sc-decor-tree{width:45px;height:54px}\n#space.lr-space-city-shell .sc-decor-bench{width:40px;height:46px}\n#space.lr-space-city-shell .sc-decor-flower{width:38px;height:45px}\n#space.lr-space-city-shell .sc-decor-lamp{width:31px;height:48px}\n#space.lr-space-city-shell .sc-map-fx{position:absolute;inset:0;z-index:5;pointer-events:none;overflow:hidden;opacity:.7}\n#space.lr-space-city-shell .sc-map-fx:before{content:"";position:absolute;inset:-20%;background-image:radial-gradient(circle,rgba(255,255,255,.55) 0 1px,transparent 2px),radial-gradient(circle,rgba(255,255,255,.32) 0 1px,transparent 2px);background-size:43px 51px,71px 67px;background-position:4px 6px,25px 21px;animation:scAmbientDrift 18s linear infinite}\n#space.lr-space-city-shell .sc-map-fx[data-weather="rain"]:before{background-image:repeating-linear-gradient(105deg,transparent 0 13px,rgba(224,245,249,.48) 14px 15px,transparent 16px 27px);background-size:100% 100%;animation:scRainDrift .8s linear infinite;opacity:.55}\n#space.lr-space-city-shell .sc-map-fx[data-weather="snow"]:before{background-image:radial-gradient(circle,rgba(255,255,255,.9) 0 2px,transparent 3px),radial-gradient(circle,rgba(255,255,255,.7) 0 1px,transparent 2px);background-size:53px 61px,83px 79px;animation:scSnowDrift 8s linear infinite}\n#space.lr-space-city-shell .sc-town-map[data-area="生活街区"]{background-color:#b0c98e!important;background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.05) 0 2px,transparent 2px 16px),linear-gradient(90deg,transparent 0 15%,#ddcba9 15% 22%,transparent 22% 75%,#ddcba9 75% 82%,transparent 82%),linear-gradient(0deg,transparent 0 44%,#ddcba9 44% 51%,transparent 51%),linear-gradient(145deg,#c0d69c,#9cbd88)!important}\n#space.lr-space-city-shell .sc-town-map[data-area="河畔公园"]{background-color:#98c6a0!important;background-image:linear-gradient(90deg,transparent 0 68%,#79b5c4 68% 100%),repeating-linear-gradient(0deg,rgba(255,255,255,.08) 0 2px,transparent 2px 17px),linear-gradient(0deg,transparent 0 38%,#e7d5ad 38% 47%,transparent 47%),linear-gradient(145deg,#b6d39a,#83b78b)!important}\n#space.lr-space-city-shell .sc-town-map[data-area="文创街区"]{background-color:#b6b0c8!important;background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.06) 0 2px,transparent 2px 16px),linear-gradient(90deg,transparent 0 18%,#d9c8b3 18% 25%,transparent 25% 75%,#d9c8b3 75% 82%,transparent 82%),linear-gradient(0deg,transparent 0 46%,#d9c8b3 46% 54%,transparent 54%),linear-gradient(145deg,#c7bfd2,#a2b9b7)!important}\n#space.lr-space-city-shell .sc-building-art{height:100px!important;filter:drop-shadow(3px 5px 0 rgba(58,73,53,.22))!important}\n#space.lr-space-city-shell .sc-building-art img{width:min(100%,128px)!important;height:100px!important;image-rendering:pixelated;object-fit:contain}\n#space.lr-space-city-shell .sc-building b{background:#fff3d9;border:2px solid #786c68;box-shadow:3px 3px 0 #ad9a82;border-radius:2px;padding:4px 6px;font-size:9px}\n#space.lr-space-city-shell .sc-building small{color:#617b5c!important;font-size:8px}\n#space.lr-space-city-shell .sc-sprite{width:52px!important;height:84px!important;transform:translate(-50%,-88%)!important;filter:drop-shadow(2px 3px 0 rgba(55,45,55,.24));}\n#space.lr-space-city-shell .sc-room-person{width:54px!important;height:86px!important;transform:translate(-50%,-88%)!important;}\n#space.lr-space-city-shell .sc-sprite-label{top:calc(100% - 2px);font-size:8px;padding:3px 5px;border:2px solid #7b6c74;background:#fff5d8;box-shadow:2px 2px 0 #b4a18a;z-index:2}\n#space.lr-space-city-shell .sc-pixel-character-high{image-rendering:pixelated;image-rendering:crisp-edges;object-fit:contain}\n#space.lr-space-city-shell .sc-pixel-animated{transform-origin:50% 92%}\n#space.lr-space-city-shell .sc-motion-idle{animation:scCharacterBreathe 2.8s ease-in-out infinite}\n#space.lr-space-city-shell .sc-motion-walk{animation:scCharacterWalk .46s steps(2,end) infinite}\n#space.lr-space-city-shell .sc-motion-run{animation:scCharacterRun .32s steps(2,end) infinite}\n#space.lr-space-city-shell .sc-motion-dance{animation:scCharacterDance .58s steps(2,end) infinite}\n#space.lr-space-city-shell .sc-motion-talk{animation:scCharacterTalk .76s ease-in-out infinite}\n#space.lr-space-city-shell .sc-closet-stage{background:radial-gradient(ellipse at 50% 28%,#fffdf6 0,#f0e3e8 49%,#d9cbdc 100%)!important;border:2px solid #e6d7e7!important}\n#space.lr-space-city-shell .sc-closet-mirror{width:190px!important;height:250px!important;border-radius:96px 96px 14px 14px!important;background:linear-gradient(145deg,#fff8ed,#e9dce8 58%,#c5b2cf)!important}\n#space.lr-space-city-shell .sc-closet-avatar{width:148px!important;height:218px!important}\n#space.lr-space-city-shell .sc-closet-avatar .sc-pixel-character{width:100%!important;height:100%!important;object-fit:contain}\n#space.lr-space-city-shell .sc-clothes-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}\n#space.lr-space-city-shell .sc-clothes-item{display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;min-height:0!important;padding:9px!important;border-radius:13px!important;background:linear-gradient(145deg,#fffdf9,#f7f0f5)!important;gap:6px!important}\n#space.lr-space-city-shell .sc-cloth-thumb{display:grid!important;width:100%!important;height:100px!important;flex:none!important;place-items:center!important;border-radius:10px!important;background:linear-gradient(145deg,#f2eaf2,#fff9f0)!important}\n#space.lr-space-city-shell .sc-cloth-pixel-preview{width:100%!important;height:100%!important;display:grid!important;place-items:center!important;overflow:hidden!important}\n#space.lr-space-city-shell .sc-clothing-thumb-image{width:100%!important;height:100%!important;object-fit:contain!important;image-rendering:pixelated!important;padding:5px;box-sizing:border-box}\n#space.lr-space-city-shell .sc-cloth-name{font:600 11px/1.4 sans-serif!important;text-align:center!important;color:#65566b!important;min-height:30px;display:flex;align-items:center;justify-content:center}\n#space.lr-space-city-shell .sc-cloth-check{position:static!important;display:block;text-align:center;font:9px sans-serif!important;color:#a28ba5!important}\n#space.lr-space-city-shell .sc-clothes-item.active .sc-cloth-check{color:#73537f!important;font-weight:700}\n#space.lr-space-city-shell .sc-lookbook-card>span{width:78px!important;height:96px!important;overflow:hidden!important;background:linear-gradient(145deg,#efe4ef,#fff8ed)!important}\n#space.lr-space-city-shell .sc-lookbook-card .sc-pixel-animated{width:100%;height:100%}\n#space.lr-space-city-shell .sc-lookbook-card .sc-pixel-character{width:100%;height:100%;object-fit:contain}\n@keyframes scDecorFloat{0%,100%{transform:translate(-50%,-50%) translateY(0)}50%{transform:translate(-50%,-50%) translateY(-2px)}}\n@keyframes scAmbientDrift{from{transform:translateY(-2%)}to{transform:translateY(2%)}}\n@keyframes scRainDrift{from{transform:translateY(-12%)}to{transform:translateY(12%)}}\n@keyframes scSnowDrift{from{transform:translate(-1%,-3%)}to{transform:translate(2%,5%)}}\n@keyframes scCharacterBreathe{0%,100%{transform:translateY(0)}50%{transform:translateY(-1px)}}\n@keyframes scCharacterWalk{0%,100%{transform:translateY(0)}50%{transform:translateY(-1px)}}\n@keyframes scCharacterRun{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-2px) rotate(-1deg)}}\n@keyframes scCharacterDance{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-2px) rotate(1deg)}}\n@keyframes scCharacterTalk{0%,100%{transform:translateY(0)}50%{transform:translateY(-.5px)}}\n@media(max-width:430px){#space.lr-space-city-shell .sc-town-map{min-height:560px}#space.lr-space-city-shell .sc-sprite{width:48px!important;height:78px!important}#space.lr-space-city-shell .sc-room-person{width:50px!important;height:82px!important}#space.lr-space-city-shell .sc-closet-mirror{width:172px!important;height:230px!important}#space.lr-space-city-shell .sc-closet-avatar{width:136px!important;height:202px!important}#space.lr-space-city-shell .sc-cloth-thumb{height:92px!important}}\n@media(prefers-reduced-motion:reduce){#space.lr-space-city-shell .sc-map-decoration,#space.lr-space-city-shell .sc-map-fx:before,#space.lr-space-city-shell .sc-pixel-animated,#space.lr-space-city-shell .sc-motion-idle,#space.lr-space-city-shell .sc-motion-walk,#space.lr-space-city-shell .sc-motion-run,#space.lr-space-city-shell .sc-motion-dance,#space.lr-space-city-shell .sc-motion-talk{animation:none!important}}\n';
     // The complete SPACE CITY stylesheet is already assembled above.
+
+    st.textContent += `
+/* SPACE CITY 2.3 · MAP GRID REPAIR / HIGH DETAIL AVATAR / WARDROBE / FURNITURE */
+#space.lr-space-city-shell .sc-town-map{height:auto!important;max-height:none!important;min-height:560px!important;overflow:hidden!important;isolation:isolate}
+#space.lr-space-city-shell .sc-map-fx{z-index:2!important;opacity:.42!important}
+#space.lr-space-city-shell .sc-map-decor{z-index:2!important}
+#space.lr-space-city-shell .sc-building-grid{position:absolute!important;inset:0!important;display:block!important;overflow:visible!important;z-index:3!important;pointer-events:none}
+#space.lr-space-city-shell .sc-building-wrap{position:absolute!important;width:27%!important;max-width:142px!important;min-width:70px!important;height:128px!important;min-height:128px!important;transform:translate(-50%,-50%)!important;z-index:3!important;pointer-events:none}
+#space.lr-space-city-shell .sc-building-wrap .sc-building{width:100%!important;height:128px!important;min-height:128px!important;padding:3px 3px 6px!important;display:flex!important;align-items:center!important;justify-content:flex-end!important;flex-direction:column!important;gap:3px!important;pointer-events:auto!important}
+#space.lr-space-city-shell .sc-building-wrap .sc-building-art{height:91px!important;width:100%!important;display:grid!important;place-items:center!important}
+#space.lr-space-city-shell .sc-building-wrap .sc-building-art img{width:100%!important;height:91px!important;object-fit:contain!important;image-rendering:pixelated!important}
+#space.lr-space-city-shell .sc-building-wrap .sc-building b{max-width:100%!important;min-height:21px;display:flex;align-items:center;justify-content:center;line-height:1.25;padding:3px 4px!important;font-size:8px!important;white-space:normal}
+#space.lr-space-city-shell .sc-building-wrap .sc-building small{font-size:7px!important;line-height:1.1}
+#space.lr-space-city-shell .sc-building-delete{z-index:15!important;pointer-events:auto!important}
+#space.lr-space-city-shell .sc-sprite{z-index:6!important;width:56px!important;height:84px!important;overflow:visible!important;transform:translate(-50%,-88%)!important}
+#space.lr-space-city-shell .sc-room-person{z-index:6!important;width:56px!important;height:84px!important;overflow:visible!important;transform:translate(-50%,-88%)!important}
+#space.lr-space-city-shell .sc-pixel-animated{position:relative!important;display:block!important;width:100%!important;height:100%!important;overflow:visible!important;isolation:isolate}
+#space.lr-space-city-shell .sc-pixel-frame{width:100%!important;height:100%!important;object-fit:contain!important;image-rendering:pixelated!important;max-width:none!important;max-height:none!important}
+#space.lr-space-city-shell .sc-closet-mirror{width:178px!important;height:258px!important}
+#space.lr-space-city-shell .sc-closet-avatar{width:142px!important;height:216px!important;overflow:visible!important}
+#space.lr-space-city-shell .sc-profile-preview{height:190px!important;overflow:visible!important}
+#space.lr-space-city-shell .sc-cloth-thumb{height:112px!important;width:100%!important;overflow:hidden!important}
+#space.lr-space-city-shell .sc-clothing-thumb-image{width:100%!important;height:100%!important;object-fit:contain!important;image-rendering:pixelated!important;padding:2px!important}
+#space.lr-space-city-shell .sc-furniture{width:28%!important;min-width:76px!important;max-width:138px!important;height:126px!important;min-height:126px!important;padding:2px!important;border:0!important;background:transparent!important;box-shadow:none!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:flex-end!important;gap:2px!important}
+#space.lr-space-city-shell .sc-furniture-art{display:grid!important;place-items:center!important;width:100%!important;height:102px!important;background:transparent!important}
+#space.lr-space-city-shell .sc-furniture-art img{width:100%!important;height:102px!important;max-width:none!important;object-fit:contain!important;image-rendering:pixelated!important;filter:drop-shadow(2px 3px 0 rgba(65,50,58,.20))}
+#space.lr-space-city-shell .sc-furniture-label{display:inline-block!important;background:#fff4dd!important;border:2px solid #806d79!important;box-shadow:2px 2px 0 #b19b91!important;color:#625260!important;font:8px/1.25 sans-serif!important;padding:2px 5px!important;white-space:nowrap}
+@media(max-width:430px){
+ #space.lr-space-city-shell .sc-building-wrap{width:28%!important;min-width:70px!important;height:120px!important;min-height:120px!important}
+ #space.lr-space-city-shell .sc-building-wrap .sc-building{height:120px!important;min-height:120px!important}
+ #space.lr-space-city-shell .sc-building-wrap .sc-building-art{height:83px!important}
+ #space.lr-space-city-shell .sc-building-wrap .sc-building-art img{height:83px!important}
+ #space.lr-space-city-shell .sc-sprite{width:52px!important;height:78px!important}
+ #space.lr-space-city-shell .sc-room-person{width:52px!important;height:78px!important}
+ #space.lr-space-city-shell .sc-closet-mirror{width:164px!important;height:242px!important}
+ #space.lr-space-city-shell .sc-closet-avatar{width:132px!important;height:198px!important}
+ #space.lr-space-city-shell .sc-furniture{width:29%!important;min-width:72px!important;height:112px!important;min-height:112px!important}
+ #space.lr-space-city-shell .sc-furniture-art,#space.lr-space-city-shell .sc-furniture-art img{height:88px!important}
+}
+
+`;
     st.textContent += `
 /* SPACE CITY 2.2 · PIXEL ROOM BACKDROPS / SPRITE GAP FIX / STORE MANAGEMENT */
 #space.lr-space-city-shell .sc-building-grid{display:block!important;position:absolute!important;inset:0!important;padding:0!important;z-index:3!important;overflow:visible!important;pointer-events:none;}
@@ -488,6 +579,66 @@
 @media(max-width:430px){#space.lr-space-city-shell .sc-building-wrap{width:28%;min-width:70px;min-height:120px}#space.lr-space-city-shell .sc-building-wrap .sc-building{height:120px!important}#space.lr-space-city-shell .sc-building-wrap .sc-building-art{height:83px!important}#space.lr-space-city-shell .sc-building-delete{top:-2px!important;right:-2px!important}#space.lr-space-city-shell .sc-sprite{width:54px!important;height:81px!important}#space.lr-space-city-shell .sc-room-person{width:54px!important;height:81px!important}#space.lr-space-city-shell .sc-closet-avatar{width:148px!important;height:222px!important}}
 @media(prefers-reduced-motion:reduce){#space.lr-space-city-shell .sc-map-decoration,#space.lr-space-city-shell .sc-map-fx:before,#space.lr-space-city-shell .sc-pixel-animated .sc-pixel-frame{animation:none!important}}
 `;
+    st.textContent += `
+/* SPACE CITY 2.3 · NO-OVERLAP MAP + PROPORTION SAFE LAYERS */
+#space.lr-space-city-shell #scBuildings.sc-building-grid{
+  position:absolute!important;inset:10px 8px!important;display:grid!important;
+  grid-template-columns:repeat(3,minmax(0,1fr))!important;
+  grid-auto-rows:148px!important;align-content:space-evenly!important;
+  justify-items:center!important;align-items:center!important;
+  gap:12px 7px!important;padding:8px 4px!important;box-sizing:border-box!important;
+  overflow:visible!important;z-index:3!important;pointer-events:none!important;
+}
+#space.lr-space-city-shell .sc-building-wrap{
+  position:relative!important;left:auto!important;top:auto!important;transform:none!important;
+  width:100%!important;min-width:0!important;max-width:180px!important;
+  height:140px!important;min-height:140px!important;margin:0!important;
+  justify-self:center!important;pointer-events:none!important;z-index:3!important;
+}
+#space.lr-space-city-shell .sc-building-wrap .sc-building{
+  position:relative!important;inset:auto!important;transform:none!important;
+  display:flex!important;flex-direction:column!important;align-items:center!important;
+  justify-content:flex-end!important;gap:3px!important;width:100%!important;
+  height:140px!important;min-height:140px!important;max-width:180px!important;
+  padding:3px 3px 5px!important;box-sizing:border-box!important;
+  pointer-events:auto!important;background:transparent!important;
+}
+#space.lr-space-city-shell .sc-building-wrap .sc-building-art{width:100%!important;height:100px!important;display:grid!important;place-items:center!important;}
+#space.lr-space-city-shell .sc-building-wrap .sc-building-art img{width:100%!important;height:100px!important;max-width:144px!important;object-fit:contain!important;image-rendering:pixelated!important;}
+#space.lr-space-city-shell .sc-building-wrap .sc-building b{display:flex!important;align-items:center!important;justify-content:center!important;max-width:100%!important;min-height:24px!important;padding:3px 5px!important;font-size:9px!important;line-height:1.2!important;white-space:normal!important;text-align:center!important;overflow-wrap:anywhere!important;}
+#space.lr-space-city-shell .sc-building-wrap .sc-building small{font-size:8px!important;line-height:1.1!important;}
+#space.lr-space-city-shell .sc-building-delete{position:absolute!important;top:0!important;right:2px!important;z-index:20!important;}
+#space.lr-space-city-shell .sc-pixel-character-high{display:block!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:contain!important;image-rendering:pixelated!important;}
+#space.lr-space-city-shell .sc-sprite,#space.lr-space-city-shell .sc-room-person{overflow:visible!important;}
+#space.lr-space-city-shell .sc-closet-avatar{width:148px!important;height:222px!important;overflow:visible!important;}
+#space.lr-space-city-shell .sc-profile-preview{height:222px!important;overflow:visible!important;}
+#space.lr-space-city-shell .sc-clothing-thumb-image{width:100%!important;height:112px!important;object-fit:contain!important;image-rendering:pixelated!important;}
+#space.lr-space-city-shell .sc-furniture-art img{image-rendering:pixelated!important;object-fit:contain!important;}
+@media(max-width:430px){
+ #space.lr-space-city-shell #scBuildings.sc-building-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-auto-rows:136px!important;gap:10px 3px!important;inset:8px 4px!important;padding:5px 2px!important;}
+ #space.lr-space-city-shell .sc-building-wrap,#space.lr-space-city-shell .sc-building-wrap .sc-building{height:132px!important;min-height:132px!important;}
+ #space.lr-space-city-shell .sc-building-wrap .sc-building-art,#space.lr-space-city-shell .sc-building-wrap .sc-building-art img{height:92px!important;}
+ #space.lr-space-city-shell .sc-building-wrap .sc-building b{font-size:8px!important;padding:2px 3px!important;}
+ #space.lr-space-city-shell .sc-closet-avatar{width:140px!important;height:210px!important;}
+ #space.lr-space-city-shell .sc-profile-preview{height:210px!important;}
+}
+@media(max-width:430px){
+ #space.lr-space-city-shell #scBuildings.sc-building-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-auto-rows:136px!important;gap:10px 3px!important;inset:8px 4px 98px!important;padding:5px 2px!important;}
+ #space.lr-space-city-shell .sc-building-wrap,#space.lr-space-city-shell .sc-building-wrap .sc-building{height:132px!important;min-height:132px!important;}
+ #space.lr-space-city-shell .sc-building-wrap .sc-building-art,#space.lr-space-city-shell .sc-building-wrap .sc-building-art img{height:92px!important;}
+ #space.lr-space-city-shell .sc-building-wrap .sc-building b{font-size:8px!important;padding:2px 3px!important;}
+ #space.lr-space-city-shell .sc-closet-avatar{width:140px!important;height:210px!important;}
+ #space.lr-space-city-shell .sc-profile-preview{height:210px!important;}
+}
+/* SPACE CITY 2.3: hard override of legacy scattered building positions */
+#space.lr-space-city-shell #scBuildings.sc-building-grid{display:grid!important;position:absolute!important;inset:10px 8px 98px!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;align-content:start!important;justify-items:center!important;align-items:center!important;overflow:visible!important;pointer-events:none!important;}
+#space.lr-space-city-shell .sc-building-wrap{position:relative!important;left:auto!important;top:auto!important;transform:none!important;width:100%!important;max-width:180px!important;min-width:0!important;height:136px!important;min-height:136px!important;margin:0!important;pointer-events:none!important;}
+#space.lr-space-city-shell .sc-building-wrap .sc-building{position:relative!important;left:auto!important;top:auto!important;transform:none!important;width:100%!important;height:136px!important;min-height:136px!important;max-width:none!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:flex-end!important;pointer-events:auto!important;}
+#space.lr-space-city-shell .sc-building-delete{position:absolute!important;right:0!important;top:0!important;z-index:40!important;pointer-events:auto!important;}
+#space.lr-space-city-shell .sc-sprite{z-index:9!important;}
+#space.lr-space-city-shell .sc-pixel-character-high{image-rendering:pixelated!important;object-fit:contain!important;}
+#space.lr-space-city-shell .sc-clothing-thumb-image{image-rendering:pixelated!important;object-fit:contain!important;}
+`;
     document.head.appendChild(st);
   }
   function normalizeLivingData(){
@@ -532,7 +683,7 @@
     const tops=['#c4a4d3','#9eb9cf','#c5a58f','#b4c49f','#d5a5b0','#d0b776','#8c9daf','#c7b7a0'];
     (world.residents||[]).forEach(r=>{
       r.outfit={...clone(DEFAULT_OUTFIT),...(r.outfit||{})};
-      if(r._pixelLookVersion===1)return;
+      if(r._pixelLookVersion>=3)return;
       const seed=[...(String(r.name||'')+'|'+String(r.id||''))].reduce((n,ch)=>(n*31+ch.charCodeAt(0))>>>0,17);
       const isDefaultHair=r.outfit.hair==='hair-wave'&&r.outfit.hairColor==='#493d4c';
       const isDefaultTop=r.outfit.topColor==='#c4a4d3';
@@ -542,335 +693,379 @@
       if(!r.outfit.eyeShape)r.outfit.eyeShape=['almond','round','narrow','down'][seed%4];
       if(!r.outfit.browShape)r.outfit.browShape=['soft','straight','arched'][seed%3];
       if(!r.outfit.bodyShape)r.outfit.bodyShape=/女|female|woman/i.test(String(r.gender||r.personaSnapshot?.gender||''))?'feminine':/男|male|man/i.test(String(r.gender||r.personaSnapshot?.gender||''))?'masculine':'balanced';
-      if(r.wardrobe){if(r.wardrobe.dayOutfit){r.wardrobe.dayOutfit={...clone(r.outfit),...r.wardrobe.dayOutfit};if(isDefaultHair){r.wardrobe.dayOutfit.hair=r.outfit.hair;r.wardrobe.dayOutfit.hairColor=r.outfit.hairColor}if(isDefaultTop)r.wardrobe.dayOutfit.topColor=r.outfit.topColor}if(r.wardrobe.sleepOutfit){['hair','hairColor','faceShape','eyeShape','browShape','bodyShape'].forEach(k=>{if(r.wardrobe.sleepOutfit[k]===undefined||isDefaultHair&&['hair','hairColor'].includes(k))r.wardrobe.sleepOutfit[k]=r.outfit[k]})}}
-      r._pixelLookVersion=1;
+      // Legacy saves may contain both a default pants slot and a stale dress slot.
+      // The explicit lowerWearMode prevents the stale layer from covering jeans.
+      const normalizeWearMode=(look)=>{
+        if(!look||typeof look!=='object')return look;
+        const hasDress=/^dress-/.test(String(look.dress||''));
+        const bottomId=String(look.bottom||'');
+        if(look.lowerWearMode!=='dress'&&look.lowerWearMode!=='bottom'){
+          look.lowerWearMode=hasDress&&(!bottomId||bottomId==='bottom-pants')?'dress':'bottom';
+        }
+        // An empty dress slot can never cover trousers; a selected dress is exclusive.
+        if(look.lowerWearMode==='dress'&&!hasDress)look.lowerWearMode='bottom';
+        if(look.lowerWearMode==='dress'){look.top='';}
+        else if(hasDress){look.dress='';}
+        return look;
+      };
+      normalizeWearMode(r.outfit);
+      if(r.wardrobe){
+        if(r.wardrobe.dayOutfit){
+          r.wardrobe.dayOutfit={...clone(r.outfit),...r.wardrobe.dayOutfit};
+          normalizeWearMode(r.wardrobe.dayOutfit);
+          if(isDefaultHair){r.wardrobe.dayOutfit.hair=r.outfit.hair;r.wardrobe.dayOutfit.hairColor=r.outfit.hairColor}
+          if(isDefaultTop)r.wardrobe.dayOutfit.topColor=r.outfit.topColor;
+        }
+        if(r.wardrobe.sleepOutfit){
+          ['hair','hairColor','faceShape','eyeShape','browShape','bodyShape'].forEach(k=>{if(r.wardrobe.sleepOutfit[k]===undefined||isDefaultHair&&['hair','hairColor'].includes(k))r.wardrobe.sleepOutfit[k]=r.outfit[k]});
+          normalizeWearMode(r.wardrobe.sleepOutfit);
+        }
+      }
+      r._pixelLookVersion=3;
     });
   }
   function spriteFrame(r,frameOverride=0){
-    const motionFrame=((Number(frameOverride)||0)%4+4)%4;
+    const frame=((Number(frameOverride)||0)%4+4)%4;
     const motion=r?.motion||{};
     const facing=motion.facing||r?.facing||'down';
     const o={...DEFAULT_OUTFIT,...(r?.outfit||{})};
-    const W=40,H=56,grid=Array.from({length:H},()=>Array(W).fill(''));
+    // 72x108 logical pixels: original proportions are mapped onto a finer grid.
+    // This keeps legacy pose coordinates stable while adding finer pixel detail.
+    const PIXEL_SCALE=1.5;
+    const W=96,H=144;
+    const grid=Array.from({length:H},()=>Array(W).fill(''));
     const safeHex=(v,f)=>/^#[0-9a-f]{6}$/i.test(String(v||''))?String(v):f;
-    const skin=safeHex(o.skin,'#edc5a8'),hair=safeHex(o.hairColor,'#493d4c'),top=safeHex(o.topColor,'#c4a4d3'),bottom=safeHex(o.bottomColor,'#667b9a'),shoe=safeHex(o.shoeColor,'#f2eee8'),outerColor=safeHex(o.outerColor,'#ad91bc'),accColor=safeHex(o.accessoryColor,'#d5b77e');
-    const shade=(hex,amt)=>{const n=parseInt(hex.slice(1),16),r=clamp((n>>16)+amt,0,255),g=clamp(((n>>8)&255)+amt,0,255),b=clamp((n&255)+amt,0,255);return '#'+[r,g,b].map(x=>Math.round(x).toString(16).padStart(2,'0')).join('')};
-    const skinLight=shade(skin,16),skinShadow=shade(skin,-25),hairLight=shade(hair,28),hairShadow=shade(hair,-24),clothLight=shade(top,22),clothShadow=shade(top,-24),pantsShadow=shade(bottom,-22),outline='#594852',ink='#443b49';
-    const paint=(x,y,w,h,c)=>{for(let yy=Math.max(0,y);yy<Math.min(H,y+h);yy++)for(let xx=Math.max(0,x);xx<Math.min(W,x+w);xx++)grid[yy][xx]=c};
-    const rowShape=(cx,y,widths,c)=>widths.forEach((w,i)=>{if(w>0)paint(Math.round(cx-w/2),y+i,w,1,c)});
-    const pixel=(x,y,c)=>paint(x,y,1,1,c);
-    const rows=(cx,y,widths,colors)=>widths.forEach((w,i)=>{if(w>0)paint(Math.round(cx-w/2),y+i,w,1,Array.isArray(colors)?colors[i%colors.length]:colors)});
-    const expr=r?.expression||'neutral',pose=motion.action||r?.pose||'idle',hairId=o.hair||'hair-wave',topId=o.top||'top-knit',bottomId=o.bottom||'bottom-pants',shoeId=o.shoes||'shoes-sneaker';
+    const skin=safeHex(o.skin,'#edc5a8'),hair=safeHex(o.hairColor,'#493d4c');
+    const top=safeHex(o.topColor,'#c4a4d3'),bottom=safeHex(o.bottomColor,'#667b9a');
+    const shoe=safeHex(o.shoeColor,'#f2eee8'),outerColor=safeHex(o.outerColor,'#ad91bc');
+    const accColor=safeHex(o.accessoryColor,'#d5b77e');
+    const shade=(hex,amt)=>{
+      const n=parseInt(hex.slice(1),16);
+      const rr=clamp((n>>16)+amt,0,255),gg=clamp(((n>>8)&255)+amt,0,255),bb=clamp((n&255)+amt,0,255);
+      return '#'+[rr,gg,bb].map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
+    };
+    const skinLight=shade(skin,18),skinShadow=shade(skin,-27);
+    const hairLight=shade(hair,28),hairShadow=shade(hair,-26);
+    const clothLight=shade(top,22),clothShadow=shade(top,-25);
+    const bottomLight=shade(bottom,22),bottomShadow=shade(bottom,-28);
+    const outline='#4c414d',ink='#3f3645';
+    const P=(x,y,w,h,c)=>{
+      // Compress only the head region to move from the old chibi 3-head look
+      // toward a taller 4–5-head RPG silhouette; body/limbs remain in their own grid.
+      if(y<29){
+        const headScale=.82,headStart=5,headEnd=29,rawBottom=y+h;
+        const ny=headStart+(y-headStart)*headScale;
+        const compressedEnd=headStart+(Math.min(rawBottom,headEnd)-headStart)*headScale;
+        y=ny;h=Math.max(.65,compressedEnd-ny)+Math.max(0,rawBottom-headEnd);
+      }
+      x*=PIXEL_SCALE;y*=PIXEL_SCALE;w*=PIXEL_SCALE;h*=PIXEL_SCALE;
+      const x0=Math.max(0,Math.floor(x)),y0=Math.max(0,Math.floor(y));
+      const x1=Math.min(W,Math.ceil(x+w)),y1=Math.min(H,Math.ceil(y+h));
+      for(let yy=y0;yy<y1;yy++)for(let xx=x0;xx<x1;xx++)grid[yy][xx]=c;
+    };
+    const px=(x,y,c)=>P(x,y,1,1,c);
+    const row=(cx,y,widths,c)=>widths.forEach((w,i)=>{if(w>0)P(Math.round(cx-w/2),y+i,w,1,Array.isArray(c)?c[i%c.length]:c)});
+    const action=motion.action||r?.pose||'idle';
+    const expression=r?.expression||'neutral';
+    const hairId=String(o.hair||'hair-wave'),topId=String(o.top||'top-knit');
+    const bottomId=String(o.bottom||'bottom-pants'),outerId=String(o.outer||'outer-none');
+    const shoesId=String(o.shoes||'shoes-sneaker'),dressId=/^dress-/.test(String(o.dress||''))?String(o.dress):'';
     const hairType=hairId.replace('hair-','');
     const longHair=['long','wave','curl','ponytail','highponytail','lowponytail','twin','halfup','braid','frenchbraid','wolf','mullet','curtain','hime','lowbun','fishtail','longcurl','messy'].includes(hairType);
-    const midHair=['bob','sidepart','middle','bun','highbun','pixie','short','tie','sailor','shortlayer'].includes(hairType);
-    const bodyChoice=o.bodyShape||'auto';const bodyShape=bodyChoice!=='auto'?bodyChoice:((/女|female|woman/i.test(String(r?.gender||r?.personaSnapshot?.gender||r?.personaSnapshot?.sex||'')))?'feminine':(/男|male|man/i.test(String(r?.gender||r?.personaSnapshot?.gender||r?.personaSnapshot?.sex||'')))?'masculine':'balanced');
+    const bodyChoice=o.bodyShape||'auto';
+    const bodyShape=bodyChoice!=='auto'?bodyChoice:
+      (/女|female|woman/i.test(String(r?.gender||r?.personaSnapshot?.gender||r?.personaSnapshot?.sex||''))?'feminine':
+      /男|male|man/i.test(String(r?.gender||r?.personaSnapshot?.gender||r?.personaSnapshot?.sex||''))?'masculine':'balanced');
+    const isWalk=action==='walk'||action==='run';
+    const gait=[-2,0,2,0][frame];
+    const shoulder=bodyShape==='feminine'?25:bodyShape==='masculine'?28:26;
+    const waist=bodyShape==='feminine'?19:bodyShape==='masculine'?23:21;
+    const hip=bodyShape==='feminine'?25:bodyShape==='masculine'?24:25;
+    const lowerWearMode=o.lowerWearMode||((dressId&&(!o.bottom||o.bottom==='bottom-pants'))?'dress':'bottom');
+    const isSkirt=lowerWearMode==='bottom'&&['bottom-skirt','bottom-pleated','bottom-long-skirt','bottom-culottes','bottom-micro'].includes(bottomId);
+    const isDress=lowerWearMode==='dress'&&!!dressId;
+    const isShorts=bottomId==='bottom-shorts';
 
-    // Hair behind the body: stepped pixel masses, never vector curves or strokes.
-    if(longHair){rowShape(20,3,[8,14,18,20,22,22,22,22,22,22,22,20,20,18,18,16,16,14,14,12,12,10,10,8],hair);paint(10,18,3,14,hairShadow);paint(27,18,3,15,hairShadow);}
-    else if(midHair){rowShape(20,3,[8,14,18,20,22,22,22,22,20,20,18,16,14,12,10],hair);}
-    else {rowShape(20,3,[8,14,18,20,22,22,20,18,16,14,12],hair);}
-    // Distinct silhouettes for 20 hairstyles.
-    if(['ponytail','highponytail'].includes(hairType)){paint(28,hairType==='highponytail'?2:9,6,5,hair);paint(31,hairType==='highponytail'?6:13,4,17,hair);paint(33,hairType==='highponytail'?9:17,2,10,hairShadow);}
-    if(hairType==='lowponytail'){paint(27,16,5,6,hair);paint(30,20,6,16,hair);paint(34,31,3,7,hairShadow)}
-    if(hairType==='twin'){paint(7,9,6,8,hair);paint(6,15,5,16,hair);paint(27,9,6,8,hair);paint(29,15,5,16,hair)}
-    if(hairType==='bun'){paint(15,0,10,5,hair);paint(17,1,6,3,hairLight);}
-    if(hairType==='halfup'){paint(14,3,12,5,hairLight);paint(16,1,8,3,hair)}
-    if(['braid','frenchbraid'].includes(hairType)){for(let i=0;i<6;i++){paint(10+(i%2),17+i*3,3,3,i%2?hairLight:hairShadow);paint(27-(i%2),17+i*3,3,3,i%2?hairShadow:hairLight)}}
-    if(hairType==='wolf'||hairType==='mullet'){paint(9,17,4,15,hairShadow);paint(27,17,4,16,hairShadow);paint(13,23,3,8,hairLight)}
-    if(hairType==='hime'){paint(10,15,5,17,hair);paint(25,15,5,17,hair);paint(14,17,4,5,hairLight);paint(22,17,4,5,hairShadow)}
-    if(hairType==='highbun'){paint(15,0,10,7,hair);paint(17,1,6,3,hairLight);paint(28,6,3,8,hairShadow)}
-    if(hairType==='lowbun'){paint(26,17,8,7,hair);paint(29,21,7,7,hairShadow);paint(30,20,3,2,hairLight)}
-    if(hairType==='fishtail'){for(let i=0;i<7;i++){paint(28+(i%2),19+i*2,4,2,i%2?hairLight:hairShadow);paint(30,20+i*2,3,2,hair)}}
-    if(hairType==='messy'){for(let i=0;i<5;i++){paint(12+i*4,3+(i%2),3,4,i%2?hairLight:hairShadow);paint(10+i*5,9+(i%3),3,3,hair)}}
-    if(hairType==='longcurl'){for(let i=0;i<4;i++){paint(9+i%2,22+i*2,4,5,i%2?hairLight:hairShadow);paint(27-i%2,23+i*2,4,5,i%2?hairShadow:hairLight)}}
-
-    // Legs, body and shoes. Four-head silhouette with visible limbs.
-    const isSit=pose==='sit',isWalk=pose==='walk'||pose==='run';
-    const fem=bodyShape==='feminine',masc=bodyShape==='masculine';
-    const shoulder=fem?18:masc?22:20,waist=fem?13:masc?17:15,hip=fem?18:masc?16:17;
-    // legs: pixel clusters with step-shaped hems
-    if(isSit){paint(14,40,12,5,bottom);paint(12,44,12,4,bottom);paint(22,40,10,5,bottom);paint(25,44,9,4,bottom);paint(10,47,10,4,shoe);paint(27,47,10,4,shoe)}
-    else {
-      if(['bottom-skirt','bottom-pleated','bottom-long-skirt','bottom-culottes','bottom-micro'].includes(bottomId)||o.dress){
-        rowShape(20,38,[hip,hip+3,hip+7,hip+9,hip+11,hip+11,hip+9,hip+7],bottom);
-        for(let x=14;x<=25;x+=4)paint(x,41,1,4,pantsShadow);
-        if(o.dress){rowShape(20,26,[shoulder,shoulder+4,shoulder+2,waist,waist,hip,hip+4,hip+7,hip+9,hip+9,hip+7,hip+5],top)}
-        // Both skirts and dresses keep two complete lower legs visible beneath the hem.
-        paint(15,47,4,5,skin);paint(21,47,4,5,skin);
-      }else{
-        const gait=[-2,1,2,-1][motionFrame],leg1=isWalk?13+gait:14,leg2=isWalk?22-gait:22;
-        if(bottomId==='bottom-shorts'){paint(leg1,39,6,8,bottom);paint(leg2,39,6,8,bottom);paint(15,46,4,5,skin);paint(22,46,4,5,skin)}
-        else {paint(leg1,39,6,11,bottom);paint(leg2,39,6,11,bottom);paint(leg1,48,6,2,pantsShadow);paint(leg2,48,6,2,pantsShadow)}
-        if(bottomId==='bottom-jeans'){paint(15,40,1,8,clothLight);paint(23,40,1,8,clothLight)}
-        if(bottomId==='bottom-cargo'){paint(13,43,3,4,clothLight);paint(24,43,3,4,clothLight)}
-        if(bottomId==='bottom-flare'){paint(12,47,8,5,bottom);paint(21,47,8,5,bottom);paint(11,51,9,2,pantsShadow);paint(22,51,9,2,pantsShadow)}
-        if(bottomId==='bottom-tailored'){paint(15,40,1,9,clothLight);paint(24,40,1,9,clothLight);paint(18,40,4,1,shade(bottom,24))}
-        if(bottomId==='bottom-jogger'){paint(13,48,7,2,shade(bottom,-30));paint(21,48,7,2,shade(bottom,-30));paint(14,50,5,2,shade(bottom,18));paint(22,50,5,2,shade(bottom,18))}
-        if(bottomId==='bottom-micro'){rowShape(20,38,[hip,hip+3,hip+5,hip+5],bottom);paint(15,42,4,4,skin);paint(21,42,4,4,skin)}
-        if(isWalk){const swing=[-1,1,2,-2][motionFrame];paint(12+swing,49,8,2,skin);paint(23-swing,48,7,2,skin)}
-      }
-      // Shoe silhouettes are distinct pixel clusters, separated from trouser hems to prevent garment overlap.
-      const footA=isWalk?11:13,footB=isWalk?23:21;
-      if(shoeId==='shoes-boots'){
-        paint(footA,47,8,7,outline);paint(footB,47,8,7,outline);paint(footA+1,48,6,5,shoe);paint(footB+1,48,6,5,shoe);paint(footA+1,45,6,3,shade(shoe,-15));paint(footB+1,45,6,3,shade(shoe,-15));paint(footA,54,8,1,outline);paint(footB,54,8,1,outline);
-      }else if(shoeId==='shoes-sandal'){
-        paint(footA,51,8,3,skin);paint(footB,51,8,3,skin);paint(footA,52,8,2,shoe);paint(footB,52,8,2,shoe);paint(footA+1,50,2,2,shade(shoe,20));paint(footA+5,50,2,2,shade(shoe,20));paint(footB+1,50,2,2,shade(shoe,20));paint(footB+5,50,2,2,shade(shoe,20));paint(footA,54,8,1,outline);paint(footB,54,8,1,outline);
-      }else if(shoeId==='shoes-heels'){
-        paint(footA+1,50,6,3,shoe);paint(footB+1,50,6,3,shoe);paint(footA+5,52,2,3,outline);paint(footB+5,52,2,3,outline);paint(footA,54,8,1,outline);paint(footB,54,8,1,outline);paint(footA+2,50,3,1,shade(shoe,24));paint(footB+2,50,3,1,shade(shoe,24));
-      }else if(shoeId==='shoes-maryjane'){
-        paint(footA,51,8,3,shoe);paint(footB,51,8,3,shoe);paint(footA,53,8,1,outline);paint(footB,53,8,1,outline);paint(footA+2,51,4,1,shade(shoe,28));paint(footB+2,51,4,1,shade(shoe,28));paint(footA+3,50,2,1,accColor);paint(footB+3,50,2,1,accColor);
-      }else if(shoeId==='shoes-loafer'){
-        paint(footA,51,8,3,outline);paint(footB,51,8,3,outline);paint(footA+1,50,6,3,shoe);paint(footB+1,50,6,3,shoe);paint(footA+3,51,2,1,shade(shoe,-18));paint(footB+3,51,2,1,shade(shoe,-18));paint(footA,54,8,1,outline);paint(footB,54,8,1,outline);
-      }else{
-        paint(footA,51,8,3,shoe);paint(footB,51,8,3,shoe);paint(footA,53,8,1,outline);paint(footB,53,8,1,outline);paint(footA+2,51,3,1,shade(shoe,20));paint(footB+2,51,3,1,shade(shoe,20));
-        if(shoeId==='shoes-platform'){paint(footA,54,8,2,outline);paint(footB,54,8,2,outline);paint(footA,53,8,1,shade(shoe,-20));paint(footB,53,8,1,shade(shoe,-20));}
-        if(shoeId==='shoes-canvas'){paint(footA+1,52,6,1,'#fff4e5');paint(footB+1,52,6,1,'#fff4e5');}
-      }
+    // Back hair: a separate silhouette behind the head and shoulders.
+    const crown=[10,18,24,28,30,32,32,32,32,32,30,28,26,24,22,20,18];
+    row(32,3,crown,hair);
+    P(17,12,5,longHair?27:15,hairShadow);
+    P(42,12,5,longHair?27:15,hairShadow);
+    if(longHair){
+      P(15,19,5,22,hair);P(44,19,5,22,hair);
+      P(16,34,4,10,hairShadow);P(44,33,4,12,hairShadow);
     }
+    if(['ponytail','highponytail'].includes(hairType)){
+      P(43,hairType==='highponytail'?6:17,9,9,hair);
+      P(49,hairType==='highponytail'?13:24,6,23,hair);
+      P(51,hairType==='highponytail'?19:30,4,12,hairShadow);
+    }
+    if(hairType==='lowponytail'){P(43,21,7,9,hair);P(47,28,8,22,hair);P(51,43,4,8,hairShadow)}
+    if(hairType==='twin'){P(10,13,8,12,hair);P(8,24,6,18,hair);P(46,13,8,12,hair);P(50,24,6,18,hair)}
+    if(['bun','highbun','lowbun'].includes(hairType)){P(25,hairType==='lowbun'?10:0,15,10,hair);P(28,hairType==='lowbun'?9:1,9,5,hairLight)}
+    if(['braid','frenchbraid','fishtail'].includes(hairType)){
+      for(let i=0;i<8;i++){P(13+(i%2),25+i*3,4,3,i%2?hairLight:hairShadow);P(47-(i%2),25+i*3,4,3,i%2?hairShadow:hairLight)}
+    }
+    if(hairType==='hime'){P(15,23,6,20,hair);P(43,23,6,20,hair);P(16,27,3,8,hairLight)}
+    if(hairType==='wolf'||hairType==='mullet'){P(15,20,5,18,hairShadow);P(44,20,5,20,hairShadow);P(18,31,3,8,hairLight)}
+    if(hairType==='messy'){for(let i=0;i<7;i++)P(14+i*5,4+(i%3),3,7,i%2?hairLight:hairShadow)}
+    if(hairType==='longcurl'){for(let i=0;i<5;i++){P(14+i%2,31+i*3,5,5,i%2?hairLight:hairShadow);P(43-i%2,32+i*3,5,5,i%2?hairShadow:hairLight)}}
 
-    // Arms and neck (all contours made from pixel clusters).
-    paint(18,21,4,5,skinShadow);paint(19,21,2,4,skinLight);
-    paint(9,27,4,10,skin);paint(27,27,4,10,skin);paint(10,34,3,3,skinShadow);paint(27,34,3,3,skinShadow);
-    if(pose==='wave'){paint(27,25,4,5,skin);paint(29,20-(motionFrame%2),3,7,skin);paint(30,18-(motionFrame%2),3,3,skinLight);}
-    if(pose==='run'){paint(8,31,5,4,skin);paint(6,28,4,4,skinLight);paint(27,30,5,4,skin);paint(30,27,4,4,skinLight)}
-    if(isWalk){const armSwing=[0,2,0,-2][motionFrame];paint(9,29+armSwing,3,5,skin);paint(28,29-armSwing,3,5,skin);}
-    if(pose==='dance'){const danceLift=[0,2,1,-1][motionFrame];paint(7,21-danceLift,5,5,skin);paint(29,21+danceLift,5,5,skin);}
-    if(pose==='talk'&&motionFrame%2===1){paint(18,19,4,3,'#ad6270');paint(19,20,2,1,'#f5c1b8');}
-    if((pose==='sleep'||pose==='sleepy')&&motionFrame===3){paint(17,38,6,1,shade(top,10));}
-    if(pose==='hug'){paint(11,31,7,3,skin);paint(22,31,7,3,skin);paint(16,32,8,3,skinLight)}
-    if(pose==='shop'){paint(10,31,6,4,skin);paint(24,31,6,4,skin);paint(28,34,7,7,'#b98b73');paint(29,35,5,5,'#d7b79a')}
-    if(pose==='dance'){paint(8,25,4,5,skin);paint(6,21,4,6,skin);paint(28,25,4,5,skin);paint(30,21,4,6,skin)}
-    if(['read','work','eat','talk'].includes(pose)){paint(10,33,5,3,skin);paint(25,33,5,3,skin);paint(13,34,6,3,skinLight);paint(22,34,6,3,skinLight)}
-
-    // Torso base and clothing silhouette.
-    rowShape(20,25,[shoulder-3,shoulder+1,shoulder+3,shoulder+1,waist,waist,waist,waist+2,waist+2,waist+2,waist+2,waist+2,waist+2,waist+2],skinShadow);
-    rowShape(20,25,[shoulder-5,shoulder-1,shoulder+1,shoulder-1,waist-2,waist-2,waist-2,waist,waist,waist,waist,waist,waist,waist],skin);
-    const dressId=o.dress||'';
-    if(dressId){
-      rowShape(20,25,[shoulder,shoulder+4,shoulder+2,waist+3,waist+3,hip,hip+3,hip+5,hip+7,hip+7,hip+5,hip+3,hip+1],top);
-      paint(19,27,2,2,clothLight);paint(19,36,2,1,clothShadow);
-      if(dressId==='dress-shirt')paint(20,28,1,8,'#f6e9e5');
-      if(dressId==='dress-knit')for(let y=33;y<39;y+=3)paint(14,y,12,1,clothLight);
-      if(['dress-floral','dress-summer','dress-party','dress-long','dress-pinafore'].includes(dressId)){pixel(15,35,'#f4d4cf');pixel(24,38,'#f4d4cf');pixel(18,42,'#e8c4cf')}
-      if(dressId==='dress-pinafore'){paint(15,27,3,2,clothShadow);paint(22,27,3,2,clothShadow)}
-      if(dressId==='dress-party'){paint(14,36,12,2,clothLight);pixel(20,32,'#f3d58e')}
-      if(dressId==='dress-satin'){paint(18,27,4,1,clothLight);paint(17,31,1,8,shade(top,35));paint(23,31,1,8,shade(top,-18))}
-      if(dressId==='dress-collar'){paint(15,26,5,4,'#fff4e8');paint(20,27,5,3,'#fff4e8');pixel(20,30,shade(top,-18))}
-      if(dressId==='dress-knitmaxi'){for(let y=34;y<49;y+=3)paint(15,y,10,1,clothLight);paint(19,49,2,3,clothShadow)}
-      if(dressId==='dress-ribbon'){paint(16,28,4,2,'#fff0df');paint(22,28,4,2,'#fff0df');paint(19,29,4,2,shade(top,-20));paint(18,42,5,1,clothLight)}
+    // Lower body: each garment has a closed silhouette; no transparent skirt interiors.
+    if(action==='sit'){
+      P(22,65,14,9,bottom);P(31,72,18,8,bottom);P(20,78,13,8,shoe);P(41,78,13,8,shoe);
+    }else if(isDress||isSkirt){
+      const garmentColor=isDress?top:bottom;
+      const garmentLight=isDress?clothLight:bottomLight;
+      const garmentShadow=isDress?clothShadow:bottomShadow;
+      const hemY=isDress?55:59;
+      const endY=isDress&&/long|knitmaxi/.test(dressId)?84:
+        (bottomId==='bottom-long-skirt'?84:bottomId==='bottom-micro'?69:bottomId==='bottom-pleated'?74:78);
+      // legs are behind the skirt and remain visible below shorter hems
+      P(24,74,7,14,skinShadow);P(25,74,5,12,skinLight);
+      P(35,74,7,14,skinShadow);P(36,74,5,12,skinLight);
+      for(let y=hemY;y<endY;y++){
+        const t=(y-hemY)/Math.max(1,endY-hemY);
+        const half=Math.round((isDress?11:10)+(isDress?8:7)*t);
+        const left=Math.round(32-half),width=half*2;
+        P(left-1,y,1,1,outline);
+        P(left,y,width,1,garmentColor);
+        P(left+1,y,Math.max(1,Math.floor(width*.20)),1,garmentLight);
+        P(32-1,y,2,1,garmentShadow);
+        P(left+width-1,y,1,1,outline);
+        if((bottomId==='bottom-pleated'||/floral|party|ribbon/.test(dressId))&&y%4===0){
+          P(left+Math.round(width*.28),y,1,1,garmentLight);
+          P(left+Math.round(width*.68),y,1,1,garmentLight);
+        }
+      }
+      // hem and small seam details close the silhouette
+      P(32-Math.round((isDress?19:17)),endY,Math.round((isDress?19:17)*2),2,outline);
+      P(32-Math.round((isDress?18:16)),endY,Math.round((isDress?18:16)*2),1,garmentShadow);
+      if(endY<82){P(22,76,10,13,skin);P(34,76,10,13,skin);}
+      P(20,86,11,8,outline);P(21,86,9,6,shoe);P(34,86,11,8,outline);P(35,86,9,6,shoe);
     }else{
-      rowShape(20,25,[shoulder,shoulder+4,shoulder+2,waist+2,waist,waist,waist,waist,waist,waist,waist,waist,waist,waist],top);
-      paint(12,27,4,5,top);paint(24,27,4,5,top);paint(12,31,3,4,clothShadow);paint(25,31,3,4,clothShadow);
-      paint(14,27,2,2,clothLight);paint(24,27,2,2,clothLight);
-      if(['top-shirt','top-blouse','top-polo','top-sailor','top-vest'].includes(topId)){paint(18,25,4,3,'#f8eee8');paint(19,28,2,8,shade(top,-6));for(let y=29;y<36;y+=3)pixel(21,y,'#f7e5cd')}
-      if(['top-knit','top-sweater','top-turtleneck'].includes(topId)){paint(17,26,6,2,clothLight);for(let y=31;y<38;y+=3){paint(15,y,2,1,clothLight);paint(23,y,2,1,clothLight)}}
-      if(topId==='top-hoodie'){paint(17,23,6,4,clothShadow);paint(18,25,4,2,clothLight);paint(17,35,6,2,clothShadow)}
-      if(topId==='top-cardigan'){paint(19,27,2,11,clothShadow);for(let y=29;y<37;y+=3)pixel(21,y,'#f4e5d8')}
-      if(topId==='top-offshoulder'){paint(14,26,12,2,shade(top,-15));paint(17,27,6,1,skin)}
-      if(topId==='top-vest'){paint(15,27,3,9,clothShadow);paint(22,27,3,9,clothShadow)}
-      if(topId==='top-blouse'){pixel(14,30,'#f4e3df');pixel(25,30,'#f4e3df');paint(18,27,4,1,clothLight)}
-      if(topId==='top-turtleneck'){paint(17,24,6,3,clothShadow);paint(18,24,4,1,clothLight)}
-      if(topId==='top-polo'){paint(18,26,4,2,'#f4eee5');pixel(21,29,'#f4eee5')}
-      if(topId==='top-sailor'){paint(16,26,8,3,'#f4eee8');paint(18,28,4,2,'#7183a0');pixel(20,30,'#f0c6c6')}
-      if(topId==='top-camisole'){paint(15,25,3,5,clothShadow);paint(22,25,3,5,clothShadow);paint(17,27,6,2,clothLight)}
-      if(topId==='top-lace'){for(let y=28;y<37;y+=3){paint(14,y,2,1,'#fff0e9');paint(24,y,2,1,'#fff0e9')}paint(18,27,4,2,clothLight)}
-      if(topId==='top-crop'){paint(15,39,10,2,skin);paint(17,38,6,1,clothLight)}
-      if(topId==='top-sports'){paint(15,27,3,9,clothShadow);paint(22,27,3,9,clothShadow);paint(18,29,4,1,clothLight)}
-      if(topId==='top-sweatshirt'){paint(16,24,8,4,clothShadow);paint(17,36,6,2,clothShadow);paint(19,28,3,3,clothLight)}
-      if(topId==='top-denim'){paint(14,27,3,9,clothShadow);paint(23,27,3,9,clothLight);for(let y=30;y<38;y+=3)pixel(21,y,'#f2e3c7')}
-    }
-
-    // Outerwear layer: distinct pixel panels over the base outfit.
-    if(o.outer&&o.outer!=='outer-none'){
-      const oc=outerColor,os=shade(oc,-22),ol=shade(oc,20);
-      paint(10,27,4,12,oc);paint(26,27,4,12,oc);paint(12,28,3,9,os);paint(25,28,3,9,ol);
-      paint(15,26,3,12,oc);paint(22,26,3,12,oc);paint(18,26,4,12,oc);
-      if(o.outer==='outer-coat'){paint(14,37,12,4,oc);paint(14,40,12,1,os)}
-      if(o.outer==='outer-denim'||o.outer==='outer-blazer'){paint(14,29,2,2,'#dbe4e9');paint(24,29,2,2,'#dbe4e9');paint(19,27,2,10,ol)}
-      if(o.outer==='outer-hooded'){paint(16,24,8,4,os);paint(18,24,4,2,ol)}
-      if(o.outer==='outer-puffer'){paint(14,30,12,2,ol);paint(14,34,12,2,ol);paint(14,38,12,2,os)}
-      if(o.outer==='outer-cardigan')for(let y=29;y<38;y+=3){paint(15,y,10,1,ol)}
-      if(o.outer==='outer-varsity'){paint(14,28,12,2,'#fff1d7');paint(18,27,4,12,'#f5e8de');paint(14,37,12,2,os)}
-      if(o.outer==='outer-trench'){paint(14,37,12,5,oc);paint(19,28,2,12,ol);paint(16,40,8,1,os)}
-      if(o.outer==='outer-fleece'){paint(14,28,12,2,ol);for(let y=31;y<39;y+=3)paint(15,y,10,1,shade(oc,12))}
-    }
-    // Re-draw visible forearms/hands above the torso and outerwear layers to avoid clipping.
-    const sleeve=o.outer&&o.outer!=='outer-none'?outerColor:top;
-    paint(8,30,4,8,outline);paint(9,30,2,5,sleeve);paint(9,35,3,4,skin);paint(28,30,4,8,outline);paint(29,30,2,5,sleeve);paint(29,35,3,4,skin);
-
-    // Head outline and face shape.
-    const faceShape=o.faceShape&&o.faceShape!=='auto'?o.faceShape:'oval';
-    const widths=faceShape==='round'?[8,12,16,18,20,20,20,20,18,16,14,10]:faceShape==='soft-square'?[10,16,18,18,18,18,18,18,18,16,14,10]:[8,14,18,20,20,20,20,18,18,16,12,8];
-    rowShape(20,7,widths.map(w=>w+2),outline);
-    rowShape(20,8,widths,skin);
-    paint(12,12,2,5,skinShadow);paint(26,12,2,5,skinShadow);paint(15,9,8,1,skinLight);paint(17,19,6,1,skinShadow);
-    // Brows and eyes use square pixel clusters; expression changes actual pixels.
-    const brow=o.browShape&&o.browShape!=='auto'?o.browShape:'soft';
-    if(expr==='angry'){paint(14,12,5,1,ink);paint(22,12,5,1,ink);pixel(15,11,ink);pixel(25,11,ink)}
-    else if(brow==='straight'){paint(14,12,5,1,ink);paint(22,12,5,1,ink)}
-    else if(brow==='arched'){paint(14,11,4,1,ink);pixel(14,10,ink);paint(22,11,4,1,ink);pixel(25,10,ink)}
-    else {paint(14,12,4,1,ink);paint(22,12,4,1,ink);}
-    if(expr==='sleepy'||expr==='sleep'||expr==='laugh'){paint(14,15,5,1,ink);paint(22,15,5,1,ink)}
-    else if(expr==='wink'){paint(14,15,5,1,ink);paint(22,14,5,2,ink);pixel(24,13,'#fff7ee')}
-    else if(expr==='happy'||expr==='blush'||expr==='shy'){paint(14,14,5,1,ink);pixel(15,13,ink);paint(22,14,5,1,ink);pixel(25,13,ink)}
-    else if(expr==='surprised'){paint(15,13,3,4,ink);paint(23,13,3,4,ink);pixel(16,14,'#fff5e9');pixel(24,14,'#fff5e9')}
-    else if(expr==='sad'||expr==='cry'){paint(15,14,3,2,ink);paint(23,14,3,2,ink);pixel(14,13,ink);pixel(26,13,ink);pixel(27,17,'#91c9da');if(expr==='cry'){paint(27,17,1,4,'#91c9da');paint(12,17,1,3,'#91c9da')}}
-    else {const eye=o.eyeShape&&o.eyeShape!=='auto'?o.eyeShape:'almond';if(eye==='round'){paint(15,13,3,4,ink);paint(23,13,3,4,ink);pixel(16,13,'#fff7ee');pixel(24,13,'#fff7ee')}
-      else if(eye==='narrow'){paint(14,14,5,2,ink);paint(22,14,5,2,ink);}
-      else if(eye==='down'){paint(14,13,4,2,ink);paint(23,13,4,2,ink);pixel(17,15,ink);pixel(23,15,ink)}
-      else {paint(14,14,5,2,ink);paint(22,14,5,2,ink);pixel(15,13,ink);pixel(24,13,ink);pixel(16,14,'#fff7ee');pixel(24,14,'#fff7ee')}
-    }
-    if(expr==='blush'||expr==='shy'||expr==='happy'||expr==='laugh'){paint(12,17,3,1,'#e99b9e');paint(25,17,3,1,'#e99b9e')}
-    pixel(20,17,skinShadow);
-    if(expr==='surprised'){paint(19,19,3,3,'#ad6270')}
-    else if(expr==='sad'||expr==='cry'){paint(18,20,4,1,'#a96371');paint(19,19,2,1,'#a96371')}
-    else if(expr==='happy'||expr==='laugh'||expr==='shy'){paint(18,19,4,2,'#a96371');pixel(17,19,'#a96371');pixel(22,19,'#a96371')}
-    else {paint(19,20,3,1,'#a96371')}
-
-    // Front hair, bangs and side locks. Pixel masses create the silhouette.
-    const fringe=hairType==='sidepart'||hairType==='curtain'?[12,16,13,9]:hairType==='middle'?[9,12,7,7]:hairType==='pixie'?[14,12,8]:[16,17,16,12,7];
-    rowShape(20,4,fringe,hair);paint(10,8,4,7,hair);paint(26,8,4,7,hair);
-    if(hairType==='curtain'||hairType==='middle'){paint(18,7,3,7,hairLight);paint(21,7,3,7,hairShadow)}
-    if(hairType==='sidepart'){paint(14,5,7,6,hairLight);paint(22,7,6,7,hairShadow)}
-    if(hairType==='braid'||hairType==='frenchbraid'){paint(10,18,3,10,hairLight);paint(27,18,3,10,hairShadow)}
-    // Pixel highlights, not stroked lines.
-    paint(15,5,3,1,hairLight);paint(18,4,4,1,hairLight);paint(26,8,2,2,hairShadow);
-    if(longHair){paint(10,28,3,5,hairLight);paint(27,29,3,4,hairShadow)}
-
-    // Accessories and small clothing details.
-    const acc=o.accessory||'acc-none';
-    if(acc==='acc-glasses'){paint(13,14,6,1,outline);paint(13,14,1,4,outline);paint(18,14,1,4,outline);paint(22,14,1,4,outline);paint(27,14,1,4,outline);paint(18,15,4,1,outline)}
-    if(acc==='acc-hat'){paint(11,4,18,3,accColor);paint(15,0,10,5,shade(accColor,-14));paint(12,6,16,1,shade(accColor,-22))}
-    if(acc==='acc-bag'){paint(27,31,5,9,shade(accColor,-15));paint(28,32,3,6,accColor);pixel(29,34,shade(accColor,28))}
-    if(acc==='acc-necklace'){paint(17,27,1,3,accColor);paint(22,27,1,3,accColor);paint(19,30,3,1,accColor);pixel(20,31,'#f7e3a5')}
-    if(acc==='acc-earrings'){pixel(11,18,accColor);pixel(28,18,accColor);pixel(11,20,shade(accColor,-18));pixel(28,20,shade(accColor,-18))}
-    if(acc==='acc-ribbon'){paint(10,6,4,3,accColor);paint(26,6,4,3,accColor);pixel(19,7,shade(accColor,-20));pixel(20,7,shade(accColor,-20))}
-    if(acc==='acc-beret'){paint(12,4,16,4,accColor);paint(15,1,10,4,shade(accColor,15));pixel(25,3,shade(accColor,-20))}
-    if(acc==='acc-scarf'){paint(16,26,8,3,accColor);paint(21,28,3,7,shade(accColor,-18));paint(24,32,3,3,shade(accColor,18))}
-    if(acc==='acc-watch'){paint(28,36,3,4,accColor);paint(28,37,2,2,'#fff2ce')}
-    if(acc==='acc-flower'){paint(10,8,3,3,'#e8a5b6');paint(13,6,3,3,'#fff0d0');paint(16,8,3,3,'#e8a5b6');paint(13,10,3,3,accColor)}
-    if(acc==='acc-backpack'){paint(27,27,7,13,outline);paint(28,28,5,11,accColor);paint(29,31,3,2,shade(accColor,24))}
-    if(acc==='acc-purse'){paint(27,32,7,7,outline);paint(28,33,5,5,accColor);paint(29,30,3,2,shade(accColor,20))}
-    if(acc==='acc-bowtie'){paint(17,27,3,3,accColor);paint(22,27,3,3,accColor);paint(20,28,2,2,shade(accColor,-20))}
-    // Pose-specific hands and props; all marks remain pixel clusters.
-    if(pose==='read'){paint(17,34,6,1,'#9a789f');paint(16,35,8,4,'#f1e4cb');paint(19,35,1,4,'#9f879d')}
-    if(pose==='work'){paint(17,36,7,2,'#a9856b');paint(18,35,4,1,'#e2cda9')}
-    if(pose==='eat'){paint(18,18,4,1,'#f2d8a8')}
-    if(pose==='sleep'||expr==='sleepy'){paint(30,7,1,1,'#8d87a8');paint(32,5,1,1,'#8d87a8');paint(34,3,1,1,'#8d87a8')}
-
-    // Small frame-to-frame details make non-travel actions feel alive as well.
-    if(pose==='idle'&&motionFrame===3){paint(14,15,5,1,ink);paint(22,15,5,1,ink);}
-    if(pose==='sit'){const breath=[0,1,1,0][motionFrame];paint(16,27+breath,8,1,clothLight);}
-    if(pose==='read'){paint(16+(motionFrame%2),35,2,4,'#fff7e6');paint(22-(motionFrame%2),36,2,3,'#d6c7da');}
-    if(pose==='work'){paint(18+(motionFrame%2),35,4,2,'#b98e6c');paint(19,37+(motionFrame%2),2,1,'#f1d6a8');}
-    if(pose==='eat'){paint(15+(motionFrame%2),32,4,3,skinLight);paint(24-(motionFrame%2),32,4,3,skinLight);}
-    if(pose==='hug'){const squeeze=motionFrame===1||motionFrame===2?1:0;paint(12-squeeze,31,7+squeeze,3,skin);paint(21,31,7+squeeze,3,skin);}
-    if(pose==='shop'){const swing=[0,1,0,-1][motionFrame];paint(28+swing,34,7,7,'#b98b73');}
-    // Directional pixel views: rear view redraws the head as hair; profile views hide the far eye.
-    if(facing==='up'){
-      for(let y=7;y<=24;y++)for(let x=8;x<32;x++)grid[y][x]='';
-      const backRows=[10,14,18,20,22,22,22,22,22,22,20,18,16,14,12,10,8,6];
-      rowShape(20,6,backRows,hair);paint(10,12,4,12,hairShadow);paint(26,12,4,12,hairShadow);
-      if(longHair){paint(10,19,4,12,hair);paint(26,19,4,12,hair);paint(13,22,14,5,hairLight)}
-      paint(14,8,4,1,hairLight);paint(21,7,5,1,hairLight);
-    }else if(facing==='left'||facing==='right'){
-      if(facing==='right')for(let y=0;y<H;y++)grid[y]=grid[y].slice().reverse();
-      for(let y=12;y<=21;y++)for(let x=22;x<=27;x++)grid[y][x]='';
-      grid[15][16]=ink;grid[16][16]=ink;grid[17][14]=skinShadow;grid[17][15]=skinShadow;grid[18][15]=skinShadow;grid[19][17]='#a96371';grid[19][18]='#a96371';
-    }
-    // Sleep is a real horizontal pixel pose, not a standing sprite with a Z icon.
-    if(pose==='sleep'){
-      grid.forEach(row=>row.fill(''));
-      const breath=[0,1,1,0][motionFrame];
-      paint(5,37,10,10,outline);paint(6,38,8,8,'#f3e7dc');paint(7,39,6,6,'#fff8ef');
-      paint(10,34,8,10,outline);paint(11,35,6,8,skin);paint(10,33,8,3,hair);paint(8,36,4,5,hairShadow);paint(15,36,3,2,hairLight);
-      paint(17,35+breath,14,11,outline);paint(18,36+breath,12,9,top);paint(19,37+breath,9,2,clothLight);paint(25,39+breath,3,5,clothShadow);
-      paint(28,36,8,8,outline);paint(29,37,6,6,bottom);paint(34,40,5,5,shoe);paint(34,44,5,1,outline);
-      paint(16,41+breath,4,3,skin);paint(17,42+breath,3,2,skinLight);
-      if(motionFrame===3){paint(32,23,2,2,'#8d87a8');paint(34,20,2,2,'#8d87a8');paint(36,17,2,2,'#8d87a8');}
-    }
-    // Close internal body gaps in the SOURCE grid before resampling.
-    // The previous implementation mistakenly applied source-space y coordinates to the
-    // enlarged output grid; lower legs could therefore remain transparent in some outfits.
-    if(pose!=='sleep'){
-      const torsoFill=o.outer&&o.outer!=='outer-none'?outerColor:top;
-      for(let y=27;y<54;y++)for(let x=0;x<W;x++){
-        if(grid[y][x])continue;
-        const inTorso=y<39&&x>=14&&x<=25;
-        const inLeftLeg=y>=39&&y<51&&x>=13&&x<=18;
-        const inRightLeg=y>=39&&y<51&&x>=21&&x<=27;
-        const inLeftFoot=y>=51&&x>=11&&x<=20;
-        const inRightFoot=y>=51&&x>=21&&x<=29;
-        if(inTorso)grid[y][x]=torsoFill;
-        else if(inLeftLeg||inRightLeg)grid[y][x]=bottom;
-        else if(inLeftFoot||inRightFoot)grid[y][x]=shoe;
+      const leftX=22+(isWalk?gait:0),rightX=35-(isWalk?gait:0);
+      if(isShorts){
+        P(22,59,9,14,bottom);P(34,59,9,14,bottom);
+        P(24,72,6,15,skin);P(35,72,6,15,skin);
+      }else{
+        // Two clearly separated trouser legs with waist, seams, pockets and hems.
+        P(leftX-1,58,11,29,outline);P(rightX-1,58,11,29,outline);
+        P(leftX,59,9,26,bottom);P(rightX,59,9,26,bottom);
+        P(leftX+1,61,2,22,bottomLight);P(rightX+1,61,2,22,bottomLight);
+        P(leftX+7,61,1,23,bottomShadow);P(rightX+7,61,1,23,bottomShadow);
+        P(leftX+1,84,7,2,bottomShadow);P(rightX+1,84,7,2,bottomShadow);
+        if(bottomId==='bottom-jeans'||bottomId==='bottom-flare'){
+          P(leftX+2,63,5,1,shade(bottom,32));P(rightX+2,63,5,1,shade(bottom,32));
+          P(leftX+3,66,1,16,'#e8d7bd');P(rightX+3,66,1,16,'#e8d7bd');
+          P(leftX+2,68,4,1,bottomLight);P(rightX+2,68,4,1,bottomLight);
+          P(leftX+1,73,7,1,bottomShadow);P(rightX+1,73,7,1,bottomShadow);
+        }
+        if(bottomId==='bottom-cargo'){
+          P(leftX-1,70,3,6,bottomLight);P(rightX+7,70,3,6,bottomLight);
+          P(leftX,75,3,1,bottomShadow);P(rightX+6,75,3,1,bottomShadow);
+        }
+        if(bottomId==='bottom-flare'){
+          P(leftX-2,79,13,9,bottom);P(rightX-2,79,13,9,bottom);
+        }
+        if(bottomId==='bottom-jogger'){
+          P(leftX-1,83,11,4,bottomShadow);P(rightX-1,83,11,4,bottomShadow);
+        }
       }
+      // distinct waistband and belt loop details
+      P(22,57,20,3,outline);P(23,58,18,1,bottomLight);
+      P(25,57,2,3,bottomShadow);P(37,57,2,3,bottomShadow);
+      // Shoes are drawn after trouser cuffs so they remain visible.
+      const shoes=[{x:20+(isWalk?gait:0),y:86},{x:34-(isWalk?gait:0),y:86}];
+      shoes.forEach(f=>{
+        const sx=f.x,sy=f.y;
+        P(sx,sy+2,11,6,outline);P(sx+1,sy,9,6,shoe);
+        P(sx+2,sy+1,5,2,shade(shoe,24));P(sx+1,sy+6,10,2,shoesId==='shoes-platform'?outline:shade(shoe,-18));
+        if(shoesId==='shoes-boots'){P(sx+1,sy-5,8,7,shade(shoe,-12));P(sx+2,sy-3,6,4,shoe)}
+        if(shoesId==='shoes-sandal'){P(sx+1,sy+1,9,2,skin);P(sx+2,sy+3,7,2,accColor)}
+        if(shoesId==='shoes-heels'){P(sx+8,sy+4,3,5,outline);P(sx+1,sy+1,8,3,shade(shoe,20))}
+        if(shoesId==='shoes-maryjane')P(sx+2,sy+2,7,1,accColor);
+        if(shoesId==='shoes-loafer')P(sx+2,sy+1,7,2,shade(shoe,-12));
+        if(shoesId==='shoes-canvas')P(sx+2,sy+3,6,1,'#fff8ee');
+      });
     }
-    // Rasterize the actual colour grid to a transparent PNG. No SVG, paths or strokes are emitted.
-    // High-detail B-proportion output: larger pixel canvas plus a separate one-pixel finishing pass.
-    // Nearest-neighbour mapping preserves hard pixel edges; no bilinear smoothing is used.
-    const OUT_W=96,OUT_H=144;
-    const portraitGrid=Array.from({length:OUT_H},()=>Array(OUT_W).fill(''));
-    const mapX=x=>Math.floor(x*(OUT_W/W));
-    const mapY=(y)=>{
-      if(pose==='sleep')return Math.min(OUT_H-1,Math.floor(y*OUT_H/H));
-      // 4–5-head silhouette: compact head, tailored torso, longer separated legs.
-      if(y<24)return Math.min(28,Math.floor(y*(29/24)));
-      if(y<40)return 29+Math.min(44,Math.floor((y-24)*(45/16)));
-      return 74+Math.min(69,Math.floor((y-40)*(70/16)));
-    };
-    for(let sy=0;sy<H;sy++){
-      const dy=mapY(sy),dyNext=sy===H-1?OUT_H:mapY(sy+1);
-      for(let sx=0;sx<W;sx++){
-        const color=grid[sy][sx];if(!color)continue;
-        const dx=mapX(sx);
-        const dxNext=Math.min(OUT_W,Math.max(dx+1,mapX(sx+1)));
-        for(let yy=dy;yy<Math.max(dy+1,dyNext);yy++)for(let xx=dx;xx<dxNext;xx++)portraitGrid[yy][xx]=color;
+
+    // Arms behind the torso, with motion-specific poses.
+    const armSwing=isWalk?[0,2,0,-2][frame]:0;
+    P(12,37+armSwing,8,20,outline);P(13,38+armSwing,6,17,skinShadow);P(14,39+armSwing,4,15,skin);
+    P(44,37-armSwing,8,20,outline);P(45,38-armSwing,6,17,skinShadow);P(46,39-armSwing,4,15,skin);
+
+    // Body silhouette and neck.
+    P(28,28,8,8,skinShadow);P(29,29,6,7,skin);
+    const torsoRows=[shoulder-2,shoulder+1,shoulder+3,shoulder+1,shoulder-1,waist+4,waist+2,waist,waist,waist,waist,waist,waist,waist,waist,waist,waist,waist,waist,waist,waist,waist,waist,waist,waist,waist];
+    row(32,33,torsoRows,outline);
+    const innerRows=torsoRows.map(v=>Math.max(0,v-4));
+    row(32,34,innerRows,skinShadow);
+    row(32,34,innerRows.map(v=>Math.max(0,v-2)),skin);
+    // Top garment base with item-specific silhouette and tailoring.
+    if(isDress){
+      row(32,33,[shoulder,shoulder+4,shoulder+3,waist+7,waist+5,waist+4,waist+4,waist+4,waist+4,waist+4,waist+4,waist+4],top);
+      P(24,42,16,18,top);P(26,44,12,2,clothLight);P(30,53,4,2,clothShadow);P(25,58,14,2,clothShadow);P(27,58,10,1,clothLight);
+      P(27,35,10,3,clothLight);
+      if(dressId==='dress-shirt'||dressId==='dress-collar'){P(27,36,4,3,'#fff5e8');P(33,36,4,3,'#fff5e8')}
+      if(dressId==='dress-satin'){P(30,40,2,17,clothLight);P(34,40,2,17,clothShadow)}
+      if(dressId==='dress-pinafore'){P(25,39,3,13,clothShadow);P(36,39,3,13,clothShadow)}
+      if(dressId==='dress-floral'||dressId==='dress-summer'||dressId==='dress-party'){
+        [[24,61],[38,65],[30,70],[41,73],[22,72]].forEach(([x,y],i)=>{P(x,y,3,2,i%2?clothLight:shade(top,34));P(x+1,y-1,1,1,'#fff1e4')});
       }
+      if(dressId==='dress-ribbon'){P(25,38,5,2,'#fff1e5');P(34,38,5,2,'#fff1e5');P(31,40,3,3,shade(top,-24))}
+    }else{
+      const sleeveLeft=top,sleeveRight=shade(top,-16);
+      P(16,38,9,17,outline);P(17,39,7,14,sleeveLeft);P(39,38,9,17,outline);P(40,39,7,14,sleeveRight);
+      P(24,36,16,25,outline);P(25,37,14,23,top);
+      P(27,38,10,2,clothLight);P(27,58,10,2,shade(top,-18));P(29,35,6,3,skin);P(28,37,8,2,clothLight);
+      if(topId==='top-shirt'||topId==='top-blouse'||topId==='top-denim'||topId==='top-cardigan'||topId==='top-polo'){
+        P(31,39,2,18,'#fff2e4');for(let y=42;y<55;y+=4)P(32,y,1,2,shade(top,-15));
+        P(24,39,5,4,clothLight);P(35,39,5,4,clothLight);
+        P(25,45,5,5,shade(top,-12));P(26,46,3,3,clothLight);
+        P(25,57,14,2,shade(top,-18));
+      }
+      if(topId==='top-knit'||topId==='top-sweater'||topId==='top-turtleneck'){
+        for(let y=42;y<57;y+=4){P(25,y,2,1,clothLight);P(37,y,2,1,clothShadow)}
+      }
+      if(topId==='top-hoodie'||topId==='top-sweatshirt'){
+        P(27,33,10,7,clothShadow);P(29,35,6,3,clothLight);
+        P(28,51,8,5,clothShadow);P(29,52,6,3,shade(top,12));
+      }
+      if(topId==='top-lace'||topId==='top-blouse'){
+        for(let x=25;x<40;x+=4)P(x,57,2,2,'#fff3ec');
+        P(25,40,3,4,'#fff5ea');P(36,40,3,4,'#fff5ea');
+      }
+      if(topId==='top-offshoulder'){P(24,38,16,2,shade(top,-18));P(27,37,10,2,skin)}
+      if(topId==='top-camisole'){P(25,34,3,7,outline);P(37,34,3,7,outline);P(26,36,1,4,clothLight);P(38,36,1,4,clothLight)}
+      if(topId==='top-crop'){P(25,56,14,3,skin);P(25,54,14,2,clothLight)}
+      if(topId==='top-sports'){P(25,43,3,11,clothShadow);P(38,43,3,11,clothShadow);P(29,45,6,2,clothLight)}
+      if(topId==='top-vest'){P(25,39,4,15,clothShadow);P(35,39,4,15,clothShadow)}
+      if(topId==='top-sailor'){P(24,38,16,5,'#fff4e9');P(30,42,4,5,'#8396b0')}
+      if(topId==='top-cardigan'){P(31,39,2,18,clothShadow);P(32,42,1,2,'#fff2dd');P(32,47,1,2,'#fff2dd')}
     }
-    // High-detail pixel finishing: tiny stitches, buttons, eyes, seams and shoe details.
-    const detail=(sx,sy,color)=>{const x=mapX(clamp(sx,0,W-1)),y=mapY(clamp(sy,0,H-1));if(portraitGrid[y]&&portraitGrid[y][x])portraitGrid[y][x]=color;};
-    const detailBand=(x1,x2,y,color,step=2)=>{for(let x=x1;x<=x2;x+=step)detail(x,y,color)};
+    // Outerwear is an independent over-layer, not a full torso block.
+    if(outerId&&outerId!=='outer-none'){
+      const oc=outerColor,ol=shade(oc,20),os=shade(oc,-24);
+      P(14,37,9,19,outline);P(15,38,7,16,oc);
+      P(41,37,9,19,outline);P(42,38,7,16,os);
+      P(22,36,20,24,outline);P(23,37,18,22,oc);
+      P(31,38,2,20,ol);
+      if(outerId==='outer-coat'||outerId==='outer-trench'){P(23,56,18,7,oc);P(29,38,2,22,ol);P(25,59,14,2,os)}
+      if(outerId==='outer-denim'||outerId==='outer-blazer'){P(24,41,5,4,ol);P(35,41,5,4,ol);P(31,38,2,18,'#fff2df')}
+      if(outerId==='outer-puffer'){for(let y=42;y<57;y+=5){P(24,y,16,1,ol);P(24,y+2,16,1,os)}}
+      if(outerId==='outer-varsity'){P(31,37,2,23,'#fff0dc');P(24,48,4,4,'#fff0dc');P(36,48,4,4,'#fff0dc')}
+      if(outerId==='outer-hooded'){P(27,32,10,8,os);P(29,34,6,4,ol)}
+      if(outerId==='outer-fleece'){for(let y=42;y<57;y+=4)P(24,y,2,1,ol)}
+    }
+    // Re-draw lower sleeves and hands after the jacket so arms are never erased.
+    P(15,51,6,15,skinShadow);P(16,52,4,12,skin);
+    P(43,51,6,15,skinShadow);P(44,52,4,12,skin);
+    P(16,64,4,3,skinLight);P(44,64,4,3,skinLight);
+
+    // Face, ears and hairline.
+    const faceWidths=[11,16,19,21,22,22,22,21,20,19,17,13,9];
+    row(32,7,faceWidths.map(v=>v+4),outline);
+    row(32,8,faceWidths,skin);
+    P(19,12,3,7,skinShadow);P(42,12,3,7,skinShadow);
+    P(23,11,17,1,skinLight);P(22,22,20,3,skin);P(28,25,8,7,skinShadow);P(29,26,6,6,skin);
     if(facing==='down'){
-      // Face catchlights, cheek pixels and soft nose highlights.
-      detail(16,14,'#fff5e9');detail(24,14,'#fff5e9');
-      if(['happy','shy','blush','laugh'].includes(expr)){detail(13,18,'#eea0a6');detail(26,18,'#eea0a6')}
-      detail(20,18,skinLight);
-    }
-    // Clothing tailoring: button plackets, collar points, knit texture, pockets and hems.
-    if(!o.dress){
-      if(['top-shirt','top-blouse','top-cardigan','top-denim','top-polo'].includes(topId)){
-        for(let y=30;y<=37;y+=2)detail(21,y,'#fff0d8');
-        detail(16,27,clothLight);detail(24,27,clothLight);
+      // Eye shapes, brows and expression are built from square pixels.
+      const eye=String(o.eyeShape||'almond'),brow=String(o.browShape||'soft');
+      if(expression==='angry'){P(23,16,6,2,ink);P(36,16,6,2,ink);P(24,15,3,1,ink);P(38,15,3,1,ink)}
+      else if(expression==='sleepy'||expression==='sleep'||expression==='laugh'){P(23,18,6,1,ink);P(36,18,6,1,ink)}
+      else if(expression==='wink'){P(23,17,6,2,ink);P(36,17,6,1,ink)}
+      else if(eye==='round'){P(24,16,4,5,ink);P(37,16,4,5,ink);P(25,16,2,2,'#fff9ed');P(38,16,2,2,'#fff9ed')}
+      else if(eye==='narrow'){P(23,17,6,2,ink);P(36,17,6,2,ink)}
+      else if(eye==='down'){P(23,16,5,2,ink);P(37,16,5,2,ink);P(27,18,2,2,ink);P(37,18,2,2,ink)}
+      else{P(23,17,6,2,ink);P(36,17,6,2,ink);P(24,16,2,1,'#fff9ed');P(37,16,2,1,'#fff9ed')}
+      if(expression==='happy'||expression==='blush'||expression==='shy'||expression==='laugh'){
+        P(19,21,4,2,'#e99ba4');P(41,21,4,2,'#e99ba4');
       }
-      if(['top-knit','top-sweater','top-turtleneck'].includes(topId)){
-        detailBand(15,24,33,clothLight,3);detailBand(16,23,36,clothShadow,3);
-      }
-      if(topId==='top-hoodie'){detail(20,35,clothShadow);detail(19,36,clothShadow);detail(22,36,clothShadow);}
-      if(topId==='top-denim'||o.outer==='outer-denim'){detail(15,31,clothLight);detail(24,31,clothLight);detail(20,34,clothShadow)}
+      if(expression==='sad'||expression==='cry'){P(24,23,5,1,'#a96371');P(35,23,5,1,'#a96371');P(43,22,1,4,'#9bc7d8')}
+      else if(expression==='surprised'){P(29,22,6,4,'#a96371')}
+      else{P(29,23,6,2,'#a96371')}
+      if(brow==='arched'){P(22,14,6,1,ink);P(36,14,6,1,ink)}
+      else{P(23,14,6,1,ink);P(36,14,6,1,ink)}
+    }else if(facing==='up'){
+      // Back view: no facial pixels; hair occupies the full nape.
+      for(let y=Math.floor(7*PIXEL_SCALE);y<Math.ceil(29*PIXEL_SCALE);y++)for(let x=Math.floor(17*PIXEL_SCALE);x<Math.ceil(47*PIXEL_SCALE);x++)grid[y][x]='';
+      row(32,6,[12,20,26,30,32,32,32,32,32,32,30,28,26,24,22],hair);
+      P(17,17,6,longHair?23:12,hairShadow);P(42,17,6,longHair?23:12,hairShadow);
+      if(longHair){P(19,30,5,12,hair);P(40,30,5,12,hair)}
+      P(23,9,7,2,hairLight);P(35,8,7,2,hairLight);
+    }else{
+      // Profile: one visible eye, a small nose and a stepped cheek.
+      P(37,17,5,2,ink);P(41,20,2,2,skinShadow);P(39,22,4,1,'#a96371');
+      for(let y=Math.floor(13*PIXEL_SCALE);y<Math.ceil(22*PIXEL_SCALE);y++)for(let x=Math.floor(22*PIXEL_SCALE);x<Math.ceil(31*PIXEL_SCALE);x++)grid[y][x]='';
     }
-    if(bottomId==='bottom-jeans'||bottomId==='bottom-tailored'||bottomId==='bottom-flare'){
-      detail(15,43,clothLight);detail(24,43,clothLight);detail(18,40,shade(bottom,24));detail(22,40,shade(bottom,24));
+    // Front fringe / hairstyle details.
+    if(facing!=='up'){
+      const fringe=hairType==='sidepart'||hairType==='curtain'?[13,17,15,11,7]:
+        hairType==='middle'?[9,13,9,7,5]:hairType==='pixie'?[15,12,8]:[17,18,16,12,7];
+      row(32,4,fringe,hair);
+      P(17,8,5,9,hair);P(44,8,5,9,hair);
+      if(hairType==='curtain'||hairType==='middle'){P(30,7,3,10,hairLight);P(33,7,3,10,hairShadow)}
+      if(hairType==='sidepart'){P(25,5,8,10,hairLight);P(36,8,7,10,hairShadow)}
+      if(hairType==='hime'){P(17,16,5,18,hair);P(44,16,5,18,hair)}
+      if(hairType==='halfup'){P(26,2,12,5,hairLight);P(28,1,8,3,hair)}
+      P(24,5,6,1,hairLight);P(34,4,5,1,hairLight);P(42,8,3,2,hairShadow);
     }
-    if(['bottom-skirt','bottom-pleated','bottom-long-skirt','bottom-culottes'].includes(bottomId)){
-      for(let x=15;x<=25;x+=3)detail(x,44,shade(bottom,22));
+    // Accessories sit on the correct layer.
+    const acc=String(o.accessory||'acc-none');
+    if(acc==='acc-glasses'){P(21,17,8,2,outline);P(35,17,8,2,outline);P(28,18,8,1,outline);P(21,18,1,4,outline);P(28,18,1,4,outline);P(35,18,1,4,outline);P(42,18,1,4,outline);P(22,18,6,3,'#a8d4dd');P(36,18,6,3,'#a8d4dd')}
+    if(acc==='acc-hat'||acc==='acc-beret'){P(16,4,32,6,outline);P(21,0,23,7,accColor);P(25,1,14,3,shade(accColor,25));}
+    if(acc==='acc-ribbon'||acc==='acc-flower'){P(15,7,7,5,accColor);P(21,5,5,5,'#fff0d3');P(25,8,6,5,shade(accColor,-14))}
+    if(acc==='acc-necklace'){P(27,39,2,7,accColor);P(35,39,2,7,accColor);P(31,44,4,3,shade(accColor,18))}
+    if(acc==='acc-earrings'){P(18,22,2,4,accColor);P(44,22,2,4,accColor)}
+    if(acc==='acc-scarf'){P(23,36,18,5,accColor);P(37,39,5,17,shade(accColor,-18));P(39,52,3,5,shade(accColor,18))}
+    if(acc==='acc-bag'||acc==='acc-backpack'||acc==='acc-purse'){P(43,47,9,17,outline);P(45,49,5,13,accColor);P(46,50,3,2,shade(accColor,25))}
+
+    // Direction and pose cleanup.
+    if(action==='sleep'){
+      grid.forEach(row=>row.fill(''));
+      P(8,67,17,17,outline);P(10,69,13,13,skin);P(10,66,16,5,hair);P(18,69,4,2,hairLight);
+      P(23,68,34,17,outline);P(25,70,30,13,top);P(28,72,19,3,clothLight);
+      P(51,72,10,10,outline);P(52,74,8,7,bottom);P(57,78,6,6,shoe);
+      P(23,81,8,4,skin);
     }
-    // Hair sparkle: alternating short pixel highlights on the crown, not a smooth gradient.
-    detail(15,6,hairLight);detail(17,5,hairLight);detail(23,6,hairShadow);detail(25,8,hairShadow);
-    // Shoe laces and sole edge stay inside the foot silhouette.
-    detail(15,52,'#fff6e8');detail(17,52,shade(shoe,-8));detail(23,52,'#fff6e8');detail(25,52,shade(shoe,-8));
-    detailBand(13,18,54,outline,2);detailBand(21,26,54,outline,2);
-    // Internal silhouette gaps were filled in the source grid before resampling.
-    const cacheKey='character-high-b-v2:'+JSON.stringify([o,expr,pose,bodyShape,motionFrame,facing,r?.gender||r?.personaSnapshot?.gender||'']);
+    if(action==='read'){P(20,53,10,4,'#f4e7d2');P(28,51,11,4,'#9caebe');}
+    if(action==='work'){P(19,53,8,5,'#b68a68');P(35,52,8,5,'#e4cda6');}
+    if(action==='eat'){P(29,28,6,3,'#f2d8a8');}
+    if(action==='hug'){P(16,48,13,4,skin);P(35,48,13,4,skin);}
+    if(action==='wave'){P(45,29,5,10,skin);P(48,24,5,7,skinLight);}
+    if(action==='dance'){P(11,35,8,5,skin);P(45,35,8,5,skin);}
+    // Controlled frame changes are small and safe; no limb is ever cleared during a walk cycle.
+    if(isWalk&&frame%2===1){P(22,86,10,2,shade(shoe,-10));P(34,86,10,2,shade(shoe,-10))}
+    if(action==='idle'&&frame===3){P(24,18,5,1,'#fff9ef');}
+    // Mirror side-facing right only after all layers have been assembled.
+    if(facing==='right'){
+      for(let y=0;y<H;y++)grid[y].reverse();
+    }
+    const OUT_W=288,OUT_H=432;
+    const cacheKey='character-high-b-v7:'+JSON.stringify([o,expression,action,frame,facing,r?.gender||r?.personaSnapshot?.gender||'']);
     const png=pixelCanvasUrl(cacheKey,OUT_W,OUT_H,(ctx)=>{
       const image=ctx.createImageData(OUT_W,OUT_H);
-      for(let y=0;y<OUT_H;y++)for(let x=0;x<OUT_W;x++){
-        const color=portraitGrid[y][x];if(!color)continue;
-        const n=parseInt(color.slice(1),16),i=(y*OUT_W+x)*4;
-        image.data[i]=(n>>16)&255;image.data[i+1]=(n>>8)&255;image.data[i+2]=n&255;image.data[i+3]=255;
+      for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+        const color=grid[y][x];if(!color)continue;
+        const n=parseInt(color.slice(1),16),i=((y*3)*OUT_W+x*3)*4;
+        for(let dy=0;dy<3;dy++)for(let dx=0;dx<3;dx++){
+          const j=i+(dy*OUT_W+dx)*4;
+          image.data[j]=(n>>16)&255;image.data[j+1]=(n>>8)&255;image.data[j+2]=n&255;image.data[j+3]=255;
+        }
       }
       ctx.putImageData(image,0,0);
+      // Fine pixel pass: eyes, hair shine, fabric seams and denim stitching.
+      const px=(x,y,w,h,c)=>{if(y<29)y=5+(y-5)*.82;ctx.fillStyle=c;ctx.fillRect(Math.round(x*3),Math.round(y*3),Math.max(3,Math.round(w*3)),Math.max(3,Math.round(h*3)))};
+      if(facing==='down'){
+        px(23,16,1.2,.7,'#fff7e9');px(37,16,1.2,.7,'#fff7e9');
+        px(20,21,1.5,.7,'#eea0a8');px(42,21,1.5,.7,'#eea0a8');
+      }
+      px(22,7,5,.45,hairLight);px(35,6,4,.45,hairLight);
+      if(!isDress&&!isSkirt&&/jeans|denim/.test(bottomId)){
+        px(24,64,1,.8,'#f1dfc8');px(38,64,1,.8,'#f1dfc8');
+        px(25,79,1.5,.55,bottomLight);px(38,79,1.5,.55,bottomLight);
+      }
     });
     return pixelImg('sc-pixel-character sc-pixel-character-high',png,r?.name||'像素居民');
   }
@@ -930,7 +1125,8 @@
     const text=(id+' '+name+' '+raw).toLowerCase();
     const byName=[
       [/花店|花房|鲜花|花艺|绿植|植物园|苗圃/,'flower'],
-      [/喷泉|广场|夜市|市集|集市|舞台|活动中心/,'plaza'],
+      [/夜市|夜市摊|市集|集市|小吃街|烟火市集/,'market'],
+      [/喷泉|广场|舞台|活动中心/,'plaza'],
       [/图书馆|书店|阅读|阅览|借阅/,'library'],
       [/面包|烘焙|甜品|蛋糕|糕点/,'bakery'],
       [/茶屋|茶馆|茶室|茶坊|茶舍/,'teahouse'],
@@ -942,15 +1138,21 @@
       [/校园|学校|教室/,'school'],
       [/咖啡|咖啡馆|咖啡厅/,'cafe'],
       [/商店|便利店|超市|杂货/,'shop'],
-      [/工作室|工作坊|工坊/,'studio'],
-      [/公寓|住宅|家园|宿舍/,'home']
+      [/公寓|住宅|家园|宿舍/,'apartment'],
+      [/工作室|工作坊|工坊/,'studio']
     ];
     for(const [re,type] of byName)if(re.test(text))return type;
-    const allowed=new Set(['home','cafe','shop','park','school','studio','bakery','library','flower','teahouse','pier','plaza','boutique','gallery','cinema']);
+    const allowed=new Set(['home','apartment','cafe','shop','market','park','school','studio','bakery','library','flower','teahouse','pier','plaza','boutique','gallery','cinema']);
     return allowed.has(raw)?raw:(allowed.has(id)?id:'studio');
   }
   function buildingPng(type='home'){
-    const palette={home:['#9b83b5','#f1dfc5','#705d79','#a9d5dc'],cafe:['#c98972','#f4dfc0','#78534e','#f4cd8a'],shop:['#79aaa9','#f5e5c4','#557475','#a7d4d3'],park:['#78a96f','#cce1a7','#4f774d','#9bc98b'],school:['#8797c0','#f3e4c4','#586985','#a8d1dc'],studio:['#b59a78','#f1dfc4','#765f4c','#b3c6ac'],bakery:['#d99380','#fff0d4','#8a5c60','#f4c98a'],library:['#9685b8','#f4e8d0','#64597c','#a9d1d7'],flower:['#d887a8','#fff1db','#865b78','#a9d19d'],teahouse:['#a98569','#f3dfc1','#6f5648','#9ec8ca'],pier:['#849fb3','#ead9bb','#5d7486','#8ecbd3'],plaza:['#83ad84','#f5e6c3','#5d805e','#9bced1'],boutique:['#cb88a8','#fff0dc','#80566f','#b5d5d9'],gallery:['#9e8ab6','#f5e8d4','#685c7b','#a6c9d2'],cinema:['#66748e','#f1d6ad','#4d536e','#90b8ce'],legacy:['#9d8caf','#f0dfb7','#6e5c7a','#a9c6d1']};
+    const assetAlias={park:'plaza',garden:'plaza',residence:'apartment'};
+    const assetType=assetAlias[type]||type;
+    const assetTypes=new Set(['home','cafe','shop','flower','bakery','library','school','gallery','boutique','cinema','teahouse','pier','plaza','market','studio','apartment']);
+    if(assetTypes.has(assetType)){
+      return pixelImg('sc-building-pixel-asset',`assets/space-city/buildings/${assetType}.png`,assetType+' detailed pixel building');
+    }
+    const palette={home:['#9b83b5','#f1dfc5','#705d79','#a9d5dc'],cafe:['#c98972','#f4dfc0','#78534e','#f4cd8a'],shop:['#79aaa9','#f5e5c4','#557475','#a7d4d3'],park:['#78a96f','#cce1a7','#4f774d','#9bc98b'],school:['#8797c0','#f3e4c4','#586985','#a8d1dc'],studio:['#b59a78','#f1dfc4','#765f4c','#b3c6ac'],bakery:['#d99380','#fff0d4','#8a5c60','#f4c98a'],library:['#9685b8','#f4e8d0','#64597c','#a9d1d7'],flower:['#d887a8','#fff1db','#865b78','#a9d19d'],teahouse:['#a98569','#f3dfc1','#6f5648','#9ec8ca'],pier:['#849fb3','#ead9bb','#5d7486','#8ecbd3'],plaza:['#83ad84','#f5e6c3','#5d805e','#9bced1'],boutique:['#cb88a8','#fff0dc','#80566f','#b5d5d9'],gallery:['#9e8ab6','#f5e8d4','#685c7b','#a6c9d2'],cinema:['#66748e','#f1d6ad','#4d536e','#90b8ce'],market:['#d98b75','#f6dfbb','#79574e','#f2c879'],apartment:['#8c83ad','#f1e5d2','#655a78','#a8d4dc'],legacy:['#9d8caf','#f0dfb7','#6e5c7a','#a9c6d1']};
     const [roof,wall,trim,glass]=palette[type]||palette.home;
     const src=pixelCanvasUrl('building-detailed-v3:'+type,112,92,(ctx,R)=>{
       const dark='#554b59',wood='#9a725a',light='#fff5df';
@@ -1019,6 +1221,19 @@
         R(50,59,17,20,wood);R(53,62,11,16,'#c28d78');R(43,17,26,9,'#f8e6cf');R(48,19,16,5,'#d58ca7');
         return;
       }
+      if(type==='market'){
+        // Night market with lantern canopy, individual stalls and warm counters.
+        R(7,38,98,7,trim);R(12,25,88,14,roof);for(let x=14;x<102;x+=14){R(x,25,7,14,x%28?'#f1bd76':'#e58e83')}
+        R(15,45,82,34,wall);R(20,49,24,23,'#6d5651');R(23,52,18,17,'#f4d79f');R(49,49,20,24,'#6f5651');R(52,52,14,18,'#eab77d');R(73,49,18,24,'#6f5651');R(76,52,12,18,'#edcb91');
+        R(18,43,76,4,wood);R(22,16,7,9,'#f4d78f');R(51,12,8,12,'#f4d78f');R(83,16,7,9,'#f4d78f');R(24,5,4,11,trim);R(54,4,4,10,trim);R(86,5,4,11,trim);R(9,81,94,3,'#71815e');return;
+      }
+      if(type==='apartment'){
+        // Residential mid-rise facade with balconies, windows and entrance canopy.
+        R(12,80,88,4,'#71815e');R(17,17,78,63,trim);R(21,21,70,55,wall);R(25,26,13,14,glass);R(43,26,13,14,glass);R(62,26,13,14,glass);R(80,26,10,14,glass);
+        R(25,46,13,14,glass);R(43,46,13,14,glass);R(62,46,13,14,glass);R(80,46,10,14,glass);
+        for(let x of [23,41,60,78]){R(x,41,15,3,wood);R(x+2,60,12,3,wood)}
+        R(45,63,24,17,wood);R(49,66,16,13,'#b98772');R(36,10,40,7,roof);R(42,4,28,6,roof);R(8,43,8,23,'#83ad83');R(96,43,8,23,'#83ad83');return;
+      }
       if(type==='school'){
         R(8,31,96,8,trim);R(16,23,80,8,roof);R(23,40,66,38,wall);
         R(41,8,30,19,trim);R(45,11,22,14,'#f6e9d1');R(51,13,10,10,'#a9cbd5');R(52,4,8,5,'#e8d39a');
@@ -1061,12 +1276,14 @@
     return pixelImg('sc-pixel-building',src,type+' 建筑像素图');
   }
   function roomBackdropPng(type='studio'){
+    const roomTypes=new Set(['home','cafe','shop','park','school','studio','bakery','library','flower','teahouse','pier','plaza','boutique','gallery','cinema','market','apartment']);
+    if(roomTypes.has(type))return `assets/space-city/rooms/${type}.png`;
     const palettes={
       home:['#e8d9e7','#b18fa6','#8d746d','#f7e5c7'],cafe:['#ead8c2','#98735f','#78584d','#f7dfab'],shop:['#dce9e4','#9aa28a','#728b84','#f4e7c9'],
       park:['#cfe1ba','#89a979','#6d8f61','#e3d39a'],school:['#dce8e5','#9aac9a','#6f8d86','#d9c48e'],studio:['#ddd0e3','#a18aa5','#786b84','#d5c8b0'],
       bakery:['#f0d8c3','#bd866a','#8d5f52','#f6cf91'],library:['#d3ddc9','#927d65','#65775e','#ddc28f'],flower:['#f3dce5','#b7869b','#7f9a70','#f7d78b'],
       teahouse:['#dbe0c8','#a58b68','#75634f','#e7d2aa'],pier:['#c8e0e3','#88aeb1','#637f85','#f2d8a5'],plaza:['#e9e1c9','#b8a77e','#8d805f','#a6d4d3'],
-      boutique:['#f0dce8','#bb91a9','#8b6d83','#f7dfb6'],gallery:['#e9e3d8','#b8a995','#817468','#d9c1d2'],cinema:['#69758c','#4e5068','#393d55','#dfb978']
+      market:['#f3dfc4','#b88b65','#77584d','#f2c879'],apartment:['#e3dcec','#ad9ab4','#766a82','#a9d5d8'],boutique:['#f0dce8','#bb91a9','#8b6d83','#f7dfb6'],gallery:['#e9e3d8','#b8a995','#817468','#d9c1d2'],cinema:['#69758c','#4e5068','#393d55','#dfb978']
     };
     const [wall,floor,trim,accent]=palettes[type]||palettes.studio;
     return pixelCanvasUrl('room-backdrop-pixel-v2:'+type,384,288,(ctx,R)=>{
@@ -1120,6 +1337,13 @@
       }else if(type==='cinema'){
         R(173,28,172,102,ink);R(181,36,156,85,'#3d465d');R(190,46,138,64,'#90a8c2');R(194,50,130,56,'#d9c5c1');
         for(let x=182;x<342;x+=32){R(x,138,20,36,'#755567');R(x+3,142,14,28,'#b57782');}
+      }else if(type==='market'){
+        R(168,28,180,12,'#76574c');for(let x=174;x<342;x+=42){R(x,45,35,94,'#6e5148');R(x+4,50,27,74,['#e2ad78','#d98f82','#d6bd87','#a5b98d'][Math.floor(x/42)%4]);R(x+7,58,21,28,'#fff0d2');R(x+7,93,21,4,'#89634e');R(x+8,106,19,14,'#f2d18f');}
+        R(170,31,176,9,'#e7b56d');for(let x=179;x<343;x+=30)R(x,21,5,17,'#f4d991');
+        R(176,151,164,9,'#8c6450');R(192,160,132,18,'#d7b48a');
+      }else if(type==='apartment'){
+        R(168,28,178,142,'#bcaebe');for(let x=176;x<343;x+=42){R(x,36,33,42,'#6b6276');R(x+4,41,25,32,'#a9c8d0');R(x,90,33,42,'#6b6276');R(x+4,95,25,32,'#a9c8d0');R(x,82,33,5,'#957a72');}
+        R(170,142,175,9,'#8b746d');R(224,146,65,39,'#9b765f');R(233,151,47,34,'#d5bba0');R(246,166,18,19,'#876b62');
       }else if(type==='school'){
         R(171,31,174,10,trim);R(180,52,150,13,'#547562');R(186,75,24,23,'#e7d7ab');R(225,75,24,23,'#93b8c5');R(264,75,24,23,'#d99f82');
       }else if(type==='shop'){
@@ -1139,8 +1363,12 @@
     const r=clamp((n>>16)+delta,0,255),g=clamp(((n>>8)&255)+delta,0,255),b=clamp((n&255)+delta,0,255);
     return '#'+[r,g,b].map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
   }
+  const FURNITURE_ASSET_MAP=Object.freeze({"书架":"0b6c0832f2","借阅书架":"2073dda1de","公告牌":"b93a4eb1b3","包花工作台":"6fb50f0033","厨房料理台":"dcc34dfae1","双人床":"abc13b3183","咖啡机":"778f3d1636","售票亭":"5fc4313e10","喷泉":"2352f2ee9e","图书墙":"e9c16d4431","夜市摊位":"4e0e19b34c","小吃车":"897a29609d","工作台":"1bb3393452","床":"1696a59602","床头柜":"8e5eb4c58d","影院座椅":"13f14f5d37","收银台":"5cbddd0ea2","救生圈架":"c951e2ac6a","服装架":"937dcc4bc9","服装模特":"4993171831","沙发":"9ffb45209e","浇水壶":"f8e865fe9d","灯笼架":"eca1921ba9","爆米花机":"afec353179","甜点展示柜":"b9c1d462d0","电影屏幕":"ca1a964d38","画作墙":"eb13976dfe","画架":"8883b50c26","盆栽架":"476a87408c","码头长椅":"4120c3c9ad","舞台":"479aa686eb","船桨柜":"ec3d1013c7","花坛":"823f7f4009","花桶架":"b1c48c4874","茶具展示柜":"9155e9b00d","茶席坐垫":"3bd02f7218","茶桌":"d82f44d199","茶炉":"8e838e772f","菜单招牌":"70df693351","落地灯":"de4ea37336","衣柜":"c6691d2ef9","观景座":"8cd24c67e9","试衣镜":"e233c6e250","课桌":"df4abd4519","长椅":"f81c8fc92b","阅读单椅":"648b0296ab","阅读桌":"f875f6b5a9","雕塑台":"f3f007964e","面包烤炉":"49f6a6f943","面包陈列架":"b0b9af90e5","鞋架":"83260ced35","餐桌":"3b4e34ad0b","饰品柜":"1afc6c1f77","鲜花展示台":"68f0b63a4b","黑板":"bdd8f7bb0d"});
   function furniturePng(name){
-    const src=pixelCanvasUrl('furniture:'+name,96,80,(ctx,R)=>{
+    const assetKey=FURNITURE_ASSET_MAP[String(name||'')];
+    if(assetKey)return pixelImg('sc-pixel-furniture-asset',`assets/space-city/furniture/${assetKey}.png`,String(name)+' detailed pixel furniture');
+    const src=pixelCanvasUrl('furniture-detail-v3:'+name,144,120,(ctx,baseRect)=>{
+      const R=(x,y,w,h,c)=>baseRect(x*1.5,y*1.5,w*1.5,h*1.5,c);
       R(7,72,82,4,'#584b55');R(11,69,74,3,'#9e8b83');
       const outline='#66505c',wood='#b98763',woodLight='#d5a27a',woodDark='#805a48',cream='#f2e3cb',fabric='#b88eae',fabricLight='#d8b7d1',fabricDark='#8d6c91',metal='#7b858a',metalLight='#c2ccca';
       if(name==='床'){
@@ -1222,8 +1450,47 @@
         R(22,16,52,57,outline);R(26,20,44,42,'#c67f79');R(30,24,36,32,'#f7e8d0');R(33,28,6,19,'#d87f78');R(44,28,6,19,'#fff1db');R(55,28,6,19,'#d87f78');R(29,8,38,9,'#e7c17a');R(35,4,26,7,'#fff0cf');R(16,70,64,4,woodDark);
       }else if(name==='售票亭'){
         R(13,29,72,44,outline);R(18,34,62,34,'#d5a27c');R(23,39,52,17,'#a6c9c8');R(28,43,42,9,'#f4e8cf');R(36,58,24,8,woodDark);R(17,22,64,8,'#d98b9f');R(23,13,52,9,'#f2e4c6');R(44,14,10,6,'#9d829f');
+      }else if(name==='夜市摊位'){
+        R(8,29,84,7,outline);R(12,36,76,6,woodLight);for(let x=14;x<88;x+=12)R(x,36,7,7,x%24?'#edaaa0':'#f3d184');
+        R(16,44,72,26,woodDark);R(20,48,64,18,'#f7e8cf');R(23,51,20,12,'#d88673');R(49,50,27,13,'#e6bb72');
+        R(18,69,8,9,woodDark);R(74,69,8,9,woodDark);R(43,22,14,7,'#f6d9aa');R(47,15,6,8,'#8c6c5c');
+      }else if(name==='小吃车'){
+        R(9,36,82,33,outline);R(14,41,72,22,'#f4d5a2');R(18,45,64,14,'#fff1d4');R(20,69,11,11,outline);R(69,69,11,11,outline);R(22,72,7,7,metalLight);R(72,72,7,7,metalLight);
+        R(13,27,76,8,'#d98d87');R(19,20,64,8,'#f4d28b');R(42,10,16,9,metal);R(45,12,10,4,metalLight);R(16,32,68,2,cream);
+      }else if(name==='灯笼架'){
+        R(45,7,7,70,woodDark);R(17,15,62,5,wood);for(const x of [20,43,66]){R(x,23,14,19,outline);R(x+2,25,10,14,'#eaa16f');R(x+4,28,6,8,'#ffdfa2');R(x+5,42,4,6,woodDark)}
+        R(21,77,58,4,outline);R(30,10,35,3,woodLight);
+      }else if(name==='菜单招牌'){
+        R(14,9,72,64,outline);R(19,14,62,54,'#f6e7cc');R(24,20,52,5,'#d98e7e');R(26,32,47,3,'#9a806e');R(26,43,47,3,'#9a806e');R(26,54,36,3,'#9a806e');R(43,73,14,8,woodDark);
+      }else if(name==='床头柜'){
+        R(22,31,56,44,outline);R(27,36,46,34,wood);R(27,52,46,4,woodDark);R(43,56,13,9,woodLight);R(44,38,12,8,'#c8a4b4');R(45,74,10,5,woodDark);
+      }else if(name==='落地灯'){
+        R(45,21,7,52,woodDark);R(25,11,48,13,outline);R(29,14,40,8,'#f5dfa0');R(37,5,24,9,'#fff2c9');R(35,73,28,5,outline);R(42,68,13,5,wood);
+      }else if(name==='厨房料理台'){
+        R(9,36,82,38,outline);R(14,40,72,28,'#a9c7c4');R(18,45,31,10,'#eee7d8');R(55,45,25,10,'#f0d9ad');R(19,70,10,8,woodDark);R(74,70,10,8,woodDark);R(18,35,65,3,'#fff2dc');R(24,49,18,2,'#d5c6bb');
+      }else if(name==='双人床'){
+        R(8,31,84,47,outline);R(13,36,74,37,'#b997ae');R(17,40,28,15,'#fff0df');R(49,40,28,15,'#fff0df');R(16,59,70,10,'#d8bdcd');R(13,76,9,6,woodDark);R(78,76,9,6,woodDark);R(17,57,65,2,'#f4e6e8');
+      }else if(name==='衣柜'){
+        R(18,7,64,72,outline);R(23,12,54,63,wood);R(49,12,3,63,woodDark);R(28,22,16,30,'#d8b9c9');R(56,22,16,30,'#b9cfd3');R(32,27,8,18,'#f0e4d9');R(60,27,8,18,'#f0e4d9');R(44,42,4,5,'#f2d38a');R(23,14,54,3,woodLight);
       }else{
         R(15,33,66,15,outline);R(19,36,58,8,woodLight);R(22,48,7,23,woodDark);R(67,48,7,23,woodDark);R(35,18,26,12,metal);R(39,22,18,4,metalLight);
+      }
+      // Fine pixel material pass: grain, bevels, fabric seams, glass reflections and metal glints.
+      if(/桌|台|架|柜|床|椅|沙发|长椅|书架/.test(name)){
+        R(15,32,64,1,'#f0d4ad');R(16,35,1,8,'#fff0d9');R(78,36,1,9,'#805f50');
+      }
+      if(/沙发|单椅|座椅|床|坐垫/.test(name)){
+        R(25,36,1,16,'#f0d9e8');R(69,36,1,16,'#866987');R(31,58,25,1,'#f3dfea');
+      }
+      if(/书架|图书墙|借阅/.test(name)){
+        for(let y of [28,47,63])R(21,y,53,1,'#f0d7b4');
+        for(let x of [30,44,58,70])R(x,13,1,46,'#fff0dc');
+      }
+      if(/咖啡|烤炉|茶炉|展示柜|爆米花/.test(name)){
+        R(28,24,36,2,'#fff2d7');R(31,28,3,18,'#ffffff');R(63,31,2,17,'#fff2d7');
+      }
+      if(/花|盆栽/.test(name)){
+        for(let x of [24,42,60]){R(x,24,2,14,'#6b9b69');R(x-3,22,8,3,'#fff1d0');}
       }
     });
     return pixelImg('sc-pixel-furniture',src,name+' 像素家具');
@@ -1231,6 +1498,8 @@
   function furnitureList(type){
     const lists={
       home:[['床',22,72],['沙发',52,73],['餐桌',79,54],['书架',23,33],['服装架',74,32]],
+      apartment:[['双人床',22,72],['衣柜',78,38],['床头柜',24,35],['落地灯',79,73],['厨房料理台',52,34]],
+      market:[['夜市摊位',22,40],['小吃车',76,40],['灯笼架',22,75],['菜单招牌',76,75],['收银台',50,28]],
       cafe:[['咖啡机',77,34],['甜点展示柜',27,36],['茶桌',27,72],['阅读单椅',58,73],['公告牌',78,25]],
       shop:[['服装架',27,37],['试衣镜',70,37],['收银台',50,72],['鞋架',77,65],['饰品柜',22,67]],
       park:[['长椅',28,67],['喷泉',70,45],['花坛',50,78],['观景座',22,35],['花桶架',78,27]],
@@ -1277,19 +1546,100 @@
       /^(building|custom|user-store|store-user|user-building)[-_]/i.test(id)||
       (!!b.createdAt&&!SYSTEM_BUILDING_IDS.has(id)&&b.system!==true);
   }
-  function renderMap(){if(!world)return;$('scWorldName').textContent=world.name;$('scWorldDate').textContent=dateLabel(world.worldNow);$('scClock').textContent=timeLabel(world.worldNow);$('scWeather').textContent=({sunny:'☀ 晴天',cloudy:'☁ 多云',rain:'☂ 下雨',snow:'❄ 下雪',wind:'༄ 微风'}[world.settings.weather]||'☀ 晴天');$('scSeason').textContent=({spring:'春季',summer:'夏季',autumn:'秋季',winter:'冬季'}[world.settings.season]||'春季');$('scResidentCount').textContent=world.residents.length+' 位居民';$('scAreaName').textContent=world.map.activeArea||'中心城区';const areaSelect=$('scAreaSelect');if(areaSelect){areaSelect.innerHTML=(world.map.unlockedAreas||['中心城区']).map(a=>`<option value="${esc(a)}">${esc(a)}</option>`).join('');areaSelect.value=world.map.activeArea||'中心城区'}
-    const activeArea=world.map.activeArea||'中心城区';const buildings=(world.map.buildings||[]).filter(x=>x.area===activeArea||!x.area);
-    const town=$('scTownMap');if(town){town.dataset.area=activeArea;town.dataset.season=world.settings.season||world.map.season||'spring';town.dataset.weather=world.settings.weather||world.map.weather||'sunny';}
-    const decor=$('scMapDecor');if(decor)decor.innerHTML=mapDecorationMarkup(activeArea,world.settings.season||'spring');
-    const fx=$('scMapFx');if(fx){fx.dataset.weather=world.settings.weather||'sunny';fx.dataset.season=world.settings.season||'spring';}
-    const b=$('scBuildings');b.innerHTML=buildings.map(x=>`<div class="sc-building-wrap" style="left:${clamp(x.x,14,86)}%;top:${clamp(x.y,16,82)}%"><button class="sc-building" data-sc-building="${esc(x.id)}" aria-label="进入${esc(x.name)}"><span class="sc-building-art">${buildingPng(resolveBuildingType(x))}</span><b>${esc(x.name)}</b><small>${esc(x.open||'全天')}</small></button>${isUserCreatedBuilding(x)?`<button class="sc-building-delete" data-sc-action="delete-building" data-id="${esc(x.id)}" aria-label="删除${esc(x.name)}" title="删除自建店面">×</button>`:''}</div>`).join('');
+  function renderMap(){
+    if(!world)return;
+    ensureHybridMap(world);
+    $('scWorldName').textContent=world.name;
+    $('scWorldDate').textContent=dateLabel(world.worldNow);
+    $('scClock').textContent=timeLabel(world.worldNow);
+    $('scWeather').textContent=({sunny:'☀ 晴天',cloudy:'☁ 多云',rain:'☂ 下雨',snow:'❄ 下雪',wind:'༄ 微风'}[world.settings.weather]||'☀ 晴天');
+    $('scSeason').textContent=({spring:'春季',summer:'夏季',autumn:'秋季',winter:'冬季'}[world.settings.season]||'春季');
+    $('scResidentCount').textContent=world.residents.length+' 位居民';
+    $('scAreaName').textContent=world.map.activeArea||'中心城区';
+    const areaSelect=$('scAreaSelect');
+    if(areaSelect){
+      areaSelect.innerHTML=(world.map.unlockedAreas||['中心城区']).map(a=>`<option value="${esc(a)}">${esc(a)}</option>`).join('');
+      areaSelect.value=world.map.activeArea||'中心城区';
+    }
+    const activeArea=world.map.activeArea||'中心城区';
+    // Re-resolve distinctive legacy names at render time as a final safety net.
+    (world.map.buildings||[]).forEach(b=>{
+      const inferred=inferLegacyBuildingArea(b);
+      if(inferred!=='中心城区')b.area=inferred;
+      else if(!b.area)b.area='中心城区';
+    });
+    // Explicitly bucket older custom stores by their visible names; never leave
+    // expansion venues in the central district just because an old save lacks area.
+    const forcedArea=(b)=>{
+      const n=String(b?.name||'')+' '+String(b?.desc||'');
+      if(/碧波海景公寓|公寓|住宅|宿舍/.test(n))return '生活街区';
+      if(/盛夏烟火夜市|夜市|小吃市集/.test(n))return '河畔公园';
+      if(/跃动青春广场|广场|喷泉|海岸|海景|码头|河畔|海滨/.test(n))return '河畔公园';
+      if(/晚风郁林海岸/.test(n))return '河畔公园';
+      if(/潮汐文创街区|文创街区|文创|画廊|影院|精品店/.test(n))return '文创街区';
+      if(/听海回音图书馆|图书馆|阅览|书店|花店|花艺|面包房/.test(n))return '生活街区';
+      return inferLegacyBuildingArea(b);
+    };
+    (world.map.buildings||[]).forEach(b=>{const a=forcedArea(b);if(a!=='中心城区')b.area=a;else if(!b.area)b.area='中心城区';});
+    const buildings=(world.map.buildings||[]).filter(x=>(x.area||'中心城区')===activeArea);
+    const town=$('scTownMap');
+    const rows=Math.max(1,Math.ceil(buildings.length/3));
+    const mapHeight=Math.max(590,145+rows*154+Math.max(0,rows-1)*12);
+    if(town){
+      town.dataset.area=activeArea;
+      town.dataset.season=world.settings.season||world.map.season||'spring';
+      town.dataset.weather=world.settings.weather||world.map.weather||'sunny';
+      town.style.setProperty('height',mapHeight+'px','important');
+      town.style.setProperty('min-height',mapHeight+'px','important');
+      town.style.setProperty('max-height','none','important');
+      town.style.setProperty('overflow','hidden','important');
+    }
+    const decor=$('scMapDecor');
+    if(decor)decor.innerHTML=mapDecorationMarkup(activeArea,world.settings.season||'spring');
+    const fx=$('scMapFx');
+    if(fx){fx.dataset.weather=world.settings.weather||'sunny';fx.dataset.season=world.settings.season||'spring';}
+    const b=$('scBuildings');
+    if(b){
+      b.innerHTML=buildings.map((item,index)=>{
+        return `<div class="sc-building-wrap" data-sc-building-wrap="${esc(item.id)}">
+          <button class="sc-building" data-sc-building="${esc(item.id)}" aria-label="进入${esc(item.name)}">
+            <span class="sc-building-art">${buildingPng(resolveBuildingType(item))}</span>
+            <b>${esc(item.name)}</b><small>${esc(item.open||'全天')}</small>
+          </button>
+          ${isUserCreatedBuilding(item)?`<button class="sc-building-delete" data-sc-action="delete-building" data-id="${esc(item.id)}" aria-label="删除${esc(item.name)}" title="删除自建店面">×</button>`:''}
+        </div>`;
+      }).join('');
+      // Inline important styles beat older absolute-position layout rules in legacy CSS.
+      const set=(k,v)=>b.style.setProperty(k,v,'important');
+      // Let the building grid participate in normal layout flow. The old absolute
+      // overlay was vulnerable to inherited transforms and stacked every custom venue.
+      set('position','relative');set('inset','auto');set('left','auto');set('top','auto');
+      set('width','100%');set('height','auto');set('min-height','0');set('display','grid');
+      set('grid-template-columns','repeat(3,minmax(0,1fr))');set('grid-template-rows','none');
+      set('grid-auto-rows','144px');set('grid-auto-flow','row');set('align-content','start');set('justify-items','stretch');set('align-items','stretch');
+      set('gap','12px 8px');set('padding','8px 6px 118px');set('margin','0');set('box-sizing','border-box');set('overflow','visible');set('z-index','4');set('pointer-events','none');
+      b.querySelectorAll('.sc-building-wrap').forEach(w=>{w.style.setProperty('position','relative','important');w.style.setProperty('inset','auto','important');w.style.setProperty('left','auto','important');w.style.setProperty('top','auto','important');w.style.setProperty('transform','none','important');w.style.setProperty('width','100%','important');w.style.setProperty('height','144px','important');w.style.setProperty('min-height','144px','important');w.style.setProperty('max-width','none','important');w.style.setProperty('min-width','0','important');w.style.setProperty('pointer-events','none','important');});
+      b.querySelectorAll('.sc-building').forEach(btn=>{btn.style.setProperty('position','relative','important');btn.style.setProperty('display','grid','important');btn.style.setProperty('grid-template-rows','92px auto auto','important');btn.style.setProperty('align-content','end','important');btn.style.setProperty('justify-items','center','important');btn.style.setProperty('width','100%','important');btn.style.setProperty('height','144px','important');btn.style.setProperty('min-height','144px','important');btn.style.setProperty('max-width','none','important');btn.style.setProperty('transform','none','important');btn.style.setProperty('padding','5px 3px 7px','important');btn.style.setProperty('overflow','visible','important');btn.style.setProperty('pointer-events','auto','important');});
+      b.querySelectorAll('.sc-building-art').forEach(art=>{art.style.setProperty('display','grid','important');art.style.setProperty('width','100%','important');art.style.setProperty('height','92px','important');art.style.setProperty('align-items','end','important');art.style.setProperty('justify-items','center','important');});
+      b.querySelectorAll('.sc-building-art img,.sc-building-pixel-asset').forEach(img=>{img.style.setProperty('width','100%','important');img.style.setProperty('height','90px','important');img.style.setProperty('object-fit','contain','important');img.style.setProperty('image-rendering','pixelated','important');});
+      b.querySelectorAll('.sc-building b').forEach(label=>{label.style.setProperty('display','block','important');label.style.setProperty('max-width','100%','important');label.style.setProperty('min-height','22px','important');label.style.setProperty('white-space','normal','important');label.style.setProperty('overflow-wrap','anywhere','important');});
+      b.querySelectorAll('.sc-building-delete').forEach(btn=>{btn.style.setProperty('position','absolute','important');btn.style.setProperty('right','2px','important');btn.style.setProperty('top','2px','important');btn.style.setProperty('pointer-events','auto','important');});
+    }
     cacheLivingMapLayout();
-    const sprites=$('scSprites');sprites.innerHTML=world.residents.map(r=>{const p=r.position||{x:50,y:52};return `<button class="sc-sprite" style="left:${clamp(p.x,2,96)}%;top:${clamp(p.y,8,94)}%" data-sc-resident="${esc(r.id)}" data-sc-render-key="${esc(spriteSignature(r))}" aria-label="${esc(r.name)}">${sprite(r)}<span class="sc-sprite-label">${esc(r.name)}</span></button>`}).join('');
-    fillController();}
+    const sprites=$('scSprites');
+    sprites.innerHTML=world.residents.map((r,i)=>{
+      const saved=r.position||{x:50,y:92};
+      // Keep residents in the dedicated pedestrian lane rather than on building artwork.
+      const p={x:clamp(saved.y<84?18+(i%4)*20:saved.x,7,93),y:saved.y<84?92:clamp(saved.y,88,95)};
+      if(saved.y<80)r.position={...p};
+      return `<button class="sc-sprite" style="left:${p.x}%;top:${p.y}%" data-sc-resident="${esc(r.id)}" data-sc-render-key="${esc(spriteSignature(r))}" aria-label="${esc(r.name)}">${sprite(r)}<span class="sc-sprite-label">${esc(r.name)}</span></button>`;
+    }).join('');
+    fillController();
+  }
   function renderLatestLogs(){const box=$('scLatestLogs');if(!box||!world)return;box.innerHTML=(world.logs||[]).slice(0,3).map(l=>`<div class="sc-log"><b>${esc(l.title)}</b><small>${esc(timeLabel(l.at))} · ${esc(l.kind||'生活')}</small><p>${esc(l.detail)}</p></div>`).join('')||'<div class="sc-note">居民正在熟悉这座城市。</div>'}
   function fillController(){const s=$('scControllerSelect');if(!s||!world)return;s.innerHTML=world.residents.map(r=>`<option value="${esc(r.id)}">${esc(r.name)} · ${r.kind==='user'?'用户':r.kind==='char'?'CHAR':'NPC'}</option>`).join('');controlResidentId=world.currentController||world.residents.find(r=>r.kind==='user')?.id||world.residents[0]?.id||'';s.value=controlResidentId}
-  function enterInterior(id){const b=world.map.buildings.find(x=>x.id===id);if(!b)return;interiorBuildingId=id;world.currentLocation=id;const moving=currentResident(controlResidentId);if(moving){moving.buildingId=id;moving.status='在 '+b.name+' 活动';moveResident(moving,50,83);moving.roomPosition={x:50,y:79};livingMotion(moving).occupiedFurniture='';setResidentAction(moving,'idle','neutral',moving.status)}persist();$('space').classList.add('sc-city-immersive');$('scWorld').hidden=true;$('scInterior').hidden=false;$('scInteriorName').textContent=b.name;const roomType=resolveBuildingType(b);const room=$('scRoom');room.dataset.buildingType=roomType;room.dataset.buildingId=b.id;room.style.setProperty('background-image',`url("${roomBackdropPng(roomType)}")`,'important');room.style.setProperty('background-size','100% 100%','important');room.style.setProperty('background-position','center','important');room.style.setProperty('background-repeat','no-repeat','important');$('scRoomFurniture').innerHTML=furnitureList(roomType).map(f=>`<button class="sc-furniture" style="left:${f[1]}%;top:${f[2]}%" data-sc-furniture="${esc(f[0])}" aria-label="${esc(f[0])}"><span class="sc-furniture-art">${furniturePng(f[0])}</span><span class="sc-furniture-label">${esc(f[0])}</span></button>`).join('');renderInteriorResidents();} 
-  function renderInteriorResidents(){const box=$('scRoomResidents');if(!box||!world)return;const here=world.residents.filter(r=>(r.buildingId||r.homeId||'home')===interiorBuildingId);box.innerHTML=here.map((r,i)=>{const p=r.roomPosition||{x:18+(i%4)*20,y:78-Math.floor(i/4)*22};return `<button class="sc-room-person" style="left:${p.x}%;top:${p.y}%" data-sc-resident="${esc(r.id)}" data-sc-render-key="${esc(spriteSignature(r))}" aria-label="查看 ${esc(r.name)} 档案">${sprite(r)}</button>`}).join('')}
+  function enterInterior(id){const b=world.map.buildings.find(x=>x.id===id);if(!b)return;interiorBuildingId=id;world.currentLocation=id;const moving=currentResident(controlResidentId);if(moving){moving.buildingId=id;moving.status='在 '+b.name+' 活动';moveResident(moving,50,83);moving.roomPosition={x:50,y:91};livingMotion(moving).occupiedFurniture='';setResidentAction(moving,'idle','neutral',moving.status)}persist();$('space').classList.add('sc-city-immersive');$('scWorld').hidden=true;$('scInterior').hidden=false;$('scInteriorName').textContent=b.name;const roomType=resolveBuildingType(b);const room=$('scRoom');room.dataset.buildingType=roomType;room.dataset.buildingId=b.id;room.style.setProperty('background-image',`url("${roomBackdropPng(roomType)}")`,'important');room.style.setProperty('background-size','100% 100%','important');room.style.setProperty('background-position','center','important');room.style.setProperty('background-repeat','no-repeat','important');const furnitureSlots=[[18,37],[50,37],[82,37],[24,66],[76,66],[50,68]];$('scRoomFurniture').innerHTML=furnitureList(roomType).map((f,i)=>{const slot=furnitureSlots[i]||[50,76];return `<button class="sc-furniture" style="left:${slot[0]}%;top:${slot[1]}%" data-sc-furniture="${esc(f[0])}" aria-label="${esc(f[0])}"><span class="sc-furniture-art">${furniturePng(f[0])}</span><span class="sc-furniture-label">${esc(f[0])}</span></button>`}).join('');renderInteriorResidents();} 
+  function renderInteriorResidents(){const box=$('scRoomResidents');if(!box||!world)return;const here=world.residents.filter(r=>(r.buildingId||r.homeId||'home')===interiorBuildingId);box.innerHTML=here.map((r,i)=>{const p=r.roomPosition||{x:18+(i%4)*20,y:86-Math.floor(i/4)*20};return `<button class="sc-room-person" style="left:${p.x}%;top:${p.y}%" data-sc-resident="${esc(r.id)}" data-sc-render-key="${esc(spriteSignature(r))}" aria-label="查看 ${esc(r.name)} 档案">${sprite(r)}</button>`}).join('')}
   function renderResidents(){const box=$('scResidentList');if(!box||!world)return;box.innerHTML=world.residents.map(r=>`<article class="sc-resident-card"><div class="sc-resident-avatar">${sprite(r)}</div><div class="sc-resident-info"><b>${esc(r.name)}</b><small>${r.kind==='user'?'用户角色':r.kind==='char'?'主页 CHAR':'NPC'} · ${r.age} 岁 · ${esc(r.role||'居民')}<br>${esc(r.status||'自由活动')} · ${esc(world.map.buildings.find(b=>b.id===r.buildingId)?.name||'城市')}</small><span class="sc-tag">${r.wardrobe?.auto===false?'手动穿搭':'自动换装'}</span></div><div class="sc-resident-actions"><button data-sc-action="profile" data-id="${esc(r.id)}">档案</button><button data-sc-action="closet-one" data-id="${esc(r.id)}">换装</button><button data-sc-action="control-one" data-id="${esc(r.id)}">控制</button><button data-sc-action="interact" data-id="${esc(r.id)}">互动</button></div></article>`).join('')}
   function renderRelations(){const a=$('scRelA'),b=$('scRelB');if(!world)return;const opts=world.residents.map(r=>`<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('');a.innerHTML=opts;b.innerHTML=opts;if(world.residents[1])b.value=world.residents[1].id;const fam=$('scFamilyList');fam.innerHTML=(world.families||[]).map(f=>`<article class="sc-family-card"><b>${esc(f.name)}</b><p>${(f.memberIds||[]).map(id=>displayResident(currentResident(id))).join('、')}</p><small class="sc-family-home">⌂ 共同住所：${esc(world.map.buildings.find(x=>x.id===f.sharedHomeId)?.name||'居民公寓')}</small></article>`).join('')||'<div class="sc-note">还没有家庭档案。</div>';const rel=$('scRelationshipList');rel.innerHTML=world.relationships.length?world.relationships.map(r=>`<div class="sc-rel-card"><span>${esc(displayResident(currentResident(r.a)))} ⇄ ${esc(displayResident(currentResident(r.b)))}</span><b>${(REL_LABELS[r.type]||r.type)} · ${clamp(r.affinity,0,100)}%</b></div>`).join(''):'<div class="sc-note">目前还没有明确的关系。</div>'}
   function renderRecords(tab='logs'){
@@ -1756,85 +2106,153 @@
     const n=[...String(item||slot)].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,11);
     const accent=['#f0d18d','#e6a7b7','#9ec7c1','#b9a6d7','#d69b79','#91a8c7'][n%6];
     const shade=(v,k)=>{const x=parseInt(v.slice(1),16),r=clamp((x>>16)+k,0,255),g=clamp(((x>>8)&255)+k,0,255),b=clamp((x&255)+k,0,255);return '#'+[r,g,b].map(z=>Math.round(z).toString(16).padStart(2,'0')).join('')};
-    const dark=shade(hex,-38),light=shade(hex,28),edge='#574a58';
-    return pixelCanvasUrl('garment:'+slot+':'+item+':'+hex,64,72,(ctx,R)=>{
-      // subtle pixel display plinth and hanger
-      R(8,63,48,4,'#d9cbd5');R(13,66,38,2,'#eee5e9');
+    const dark=shade(hex,-42),light=shade(hex,32),edge='#514652';
+    return pixelCanvasUrl('garment-product-v7:'+slot+':'+item+':'+hex,144,162,(ctx,baseRect)=>{
+      const R=(x,y,w,h,c)=>baseRect(x*1.5,y*1.5,w*1.5,h*1.5,c);
+      const hanger=()=>{
+        R(46,5,3,7,'#9b8a91');R(39,11,17,2,'#b6a5aa');
+        R(24,14,46,2,'#cfc0c1');R(28,14,2,5,'#cfc0c1');R(64,14,2,5,'#cfc0c1');
+      };
+      const sparkle=(x,y,c='#fff3dc')=>{R(x,y,2,2,c);R(x-1,y+1,4,1,c);};
       if(slot==='hair'){
-        R(20,20,24,29,'#e8c2aa');R(18,17,28,31,edge);R(20,17,24,27,hex);R(17,14,30,12,dark);R(22,9,20,12,hex);R(24,8,13,7,light);R(19,25,4,15,dark);R(41,25,4,17,dark);
-        if(/long|wave|curl|braid|ponytail|twin/.test(item)){R(17,33,7,18,hex);R(42,32,6,20,dark)}
-        if(/bun/.test(item)){R(26,3,14,10,hex);R(29,4,8,4,light)}
-        R(22,25,4,2,'#59464f');R(39,25,4,2,'#59464f');
-      }else if(slot==='top'||slot==='outer'){
-        R(27,5,10,7,edge);R(29,7,6,5,'#f0c9aa');
-        R(15,15,34,4,edge);R(10,18,15,8,edge);R(39,18,15,8,edge);
-        R(13,23,38,31,edge);R(16,24,32,28,hex);R(11,24,9,22,dark);R(44,24,9,22,shade(hex,-18));
-        R(19,27,4,17,light);R(41,27,3,17,dark);R(25,25,14,5,light);R(29,30,6,2,accent);
-        if(/hoodie|hooded/.test(item)){R(24,13,16,9,dark);R(27,15,10,5,light)}
-        if(/shirt|blouse|cardigan|blazer/.test(item)){R(30,29,3,21,'#fff3e5');for(let y=33;y<49;y+=5)R(31,y,1,1,accent)}
-        if(/puffer|fleece/.test(item)){R(17,32,30,3,light);R(17,41,30,3,light);R(17,47,30,2,dark)}
-        if(/camisole/.test(item)){R(20,16,3,9,edge);R(41,16,3,9,edge);R(22,17,2,8,light);R(42,17,2,8,light)}
-        if(/lace/.test(item)){for(let x=18;x<46;x+=5)R(x,50,2,3,'#fff2e9');R(27,24,10,3,light)}
-        if(/crop/.test(item)){R(16,47,32,4,edge);R(18,48,28,2,light)}
-        if(/sports/.test(item)){R(19,31,26,3,light);R(21,39,22,3,dark)}
-        if(/sweatshirt/.test(item)){R(13,20,8,10,dark);R(43,20,8,10,dark);R(23,42,18,5,light)}
-        if(/denim/.test(item)){R(31,25,2,25,'#f0e1c5');for(let y=31;y<49;y+=6)R(33,y,2,2,accent)}
-        if(/varsity/.test(item)){R(16,22,4,29,'#f3e7da');R(44,22,4,29,'#f3e7da');R(25,27,14,3,light)}
-        if(/trench/.test(item)){R(29,26,7,25,dark);R(27,30,3,18,light);R(35,30,3,18,light)}
-        R(15,53,34,3,dark);
+        // Displayed as a standalone wig silhouette, never a whole head/body.
+        R(18,34,60,42,edge);R(22,29,52,43,hex);R(25,21,46,20,dark);R(30,16,36,13,hex);
+        R(32,18,26,5,light);R(23,37,10,31,dark);R(65,37,10,31,dark);
+        if(/long|wave|curl|braid|ponytail|twin|fishtail|hime|curtain|mullet|wolf/.test(item)){
+          R(15,40,10,43,hex);R(71,40,10,43,dark);R(18,63,7,14,light);R(72,59,6,17,light);
+        }
+        if(/ponytail|tie/.test(item)){R(67,33,11,12,edge);R(72,43,10,31,hex);R(75,61,5,14,dark)}
+        if(/twin/.test(item)){R(9,37,9,29,hex);R(82,37,9,29,hex)}
+        if(/bun/.test(item)){R(35,8,28,16,edge);R(39,5,20,17,hex);R(43,8,12,5,light)}
+        if(/braid|fishtail/.test(item)){for(let y=42;y<78;y+=6){R(20,y,7,3,light);R(69,y+2,7,3,dark)}}
+        if(/hime/.test(item)){R(16,47,11,29,hex);R(69,47,11,29,hex)}
+        for(let x of [31,43,55])R(x,31,2,17,light);
+        R(22,82,52,3,'#d8cbd4');sparkle(76,24,accent);
+      }else if(slot==='top'){
+        hanger();
+        // Garment cut-out: sloped shoulders, sleeves and a shaped hem.
+        R(32,18,32,3,edge);R(36,20,24,4,hex);R(26,24,44,4,edge);
+        R(15,28,24,31,edge);R(57,28,24,31,edge);
+        R(18,31,18,24,hex);R(60,31,18,24,dark);
+        R(30,26,36,39,edge);R(33,29,30,33,hex);
+        R(36,31,7,27,light);R(55,31,4,27,dark);
+        R(34,62,28,4,edge);R(37,63,22,2,shade(hex,-12));
+        if(/hoodie|sweatshirt/.test(item)){R(34,18,28,15,dark);R(39,21,18,8,light);R(36,51,24,8,dark);R(43,52,10,5,hex)}
+        if(/shirt|blouse|denim|cardigan|blazer|polo/.test(item)){
+          R(46,30,3,31,'#fff1df');for(let y=35;y<59;y+=6){R(47,y,2,2,accent)}
+          R(29,31,7,8,light);R(60,31,7,8,light);
+        }
+        if(/knit|sweater|turtleneck/.test(item)){for(let y=37;y<59;y+=5){R(35,y,3,1,light);R(58,y,3,1,dark)}}
+        if(/lace|blouse/.test(item)){for(let x=35;x<62;x+=6)R(x,58,3,3,'#fff5ee');R(32,31,7,5,'#fff5e9');R(57,31,7,5,'#fff5e9')}
+        if(/offshoulder/.test(item)){R(34,25,28,4,edge);R(38,25,20,3,'#eec2c9')}
+        if(/camisole/.test(item)){R(35,22,4,12,edge);R(59,22,4,12,edge);R(38,29,22,29,hex)}
+        if(/crop/.test(item)){R(34,58,28,6,edge);R(36,59,24,3,light)}
+        if(/sports/.test(item)){R(35,36,5,18,dark);R(57,36,5,18,dark);R(43,41,12,3,light)}
+        if(/sailor/.test(item)){R(30,27,36,11,'#fff5e8');R(42,34,12,16,'#8a9db8')}
+        if(/vest/.test(item)){R(34,31,8,27,dark);R(54,31,8,27,dark)}
+        if(/tee/.test(item)){R(38,34,18,2,light)}
+        R(18,53,4,4,accent);R(74,53,4,4,accent);sparkle(76,19,accent);
       }else if(slot==='bottom'){
-        R(14,12,36,9,edge);R(17,14,30,6,hex);R(18,21,12,31,edge);R(33,21,13,31,edge);R(20,23,8,26,hex);R(35,23,8,26,hex);R(20,44,8,5,dark);R(35,44,8,5,light);R(18,52,13,5,edge);R(33,52,14,5,edge);R(20,53,9,2,hex);R(35,53,10,2,hex);
-        if(/skirt|pleated|culottes|long/.test(item)){R(13,21,38,34,edge);R(16,23,32,28,hex);for(let x=20;x<45;x+=7)R(x,27,2,22,light)}
-        if(/jeans|cargo/.test(item)){R(21,27,2,18,light);R(39,27,2,18,dark);R(39,39,6,6,accent)}
-      }else if(slot==='dress'||slot==='sleep'){
-        R(27,5,10,7,edge);R(29,7,6,5,'#f0c9aa');R(18,15,28,4,edge);R(13,19,38,5,edge);R(16,23,32,13,hex);R(11,34,42,23,edge);R(14,36,36,18,hex);R(17,39,30,3,light);R(14,55,36,3,dark);R(29,24,6,3,accent);
-        if(/floral|summer|party/.test(item)){R(20,41,4,4,accent);R(38,46,4,4,light);R(30,50,4,3,accent)}
-        if(slot==='sleep'){R(18,26,8,5,light);R(38,26,8,5,light)}
+        // Two fully closed trouser legs / skirt silhouettes; no hollow cut-outs.
+        if(/skirt|pleated|micro|culottes|long/.test(item)){
+          R(25,22,46,10,edge);R(29,24,38,6,hex);
+          const end=/long/.test(item)?83:/micro/.test(item)?65:/culottes/.test(item)?69:76;
+          for(let y=31;y<end;y++){
+            const w=Math.round(26+(y-31)/(end-31)*18);
+            R(48-w, y, w*2, 1, edge);
+            R(49-w, y+1, w*2-2, 1, hex);
+            if(y%5===0){R(48-w+5,y+1,2,1,light);R(48+w-8,y+1,2,1,dark)}
+          }
+          R(48-(/long/.test(item)?19:17),end,(/long/.test(item)?38:34),3,edge);
+          if(/pleated/.test(item)){for(let x=31;x<68;x+=8)R(x,37,2,end-39,light)}
+          if(/culottes/.test(item)){R(31,47,14,19,dark);R(51,47,14,19,dark)}
+          if(/micro/.test(item)){R(30,48,36,4,accent)}
+        }else if(/shorts/.test(item)){
+          R(25,22,46,10,edge);R(29,24,38,6,hex);R(26,31,44,29,edge);R(29,33,38,25,hex);
+          R(47,34,3,23,dark);R(31,57,13,4,edge);R(52,57,13,4,edge);
+          R(34,62,9,7,'#edc3a7');R(54,62,9,7,'#edc3a7');
+        }else{
+          R(25,22,46,10,edge);R(29,24,38,6,hex);
+          R(26,31,18,47,edge);R(52,31,18,47,edge);
+          R(29,34,12,39,hex);R(55,34,12,39,hex);
+          R(31,37,3,31,light);R(58,37,3,31,dark);
+          R(47,31,3,8,edge);R(43,26,10,3,accent);
+          if(/jeans|denim/.test(item)){
+            R(31,36,8,3,light);R(58,36,8,3,light);R(33,41,3,22,'#e8d7bd');R(60,41,3,22,'#e8d7bd');
+            R(30,50,12,2,accent);R(57,50,12,2,accent);
+          }
+          if(/cargo/.test(item)){R(26,47,17,13,dark);R(53,47,17,13,dark);R(29,50,11,7,light);R(56,50,11,7,light)}
+          if(/flare|wide/.test(item)){R(24,67,22,12,hex);R(50,67,22,12,hex)}
+          if(/jogger/.test(item)){R(26,72,18,5,dark);R(52,72,18,5,dark)}
+          R(29,77,17,3,dark);R(55,77,17,3,dark);
+        }
+        R(29,20,38,2,light);sparkle(77,23,accent);
+      }else if(slot==='dress'){
+        hanger();
+        R(34,17,28,9,edge);R(38,19,20,5,'#fff0e6');
+        R(28,26,40,12,edge);R(31,28,34,8,hex);
+        R(31,36,34,27,edge);R(34,38,28,23,hex);
+        for(let y=62;y<84;y++){
+          const w=Math.round(15+(y-62)*1.25);
+          R(48-w,y,w*2,1,edge);R(49-w,y+1,w*2-2,1,hex);
+          if(y%6===0){R(48-w+5,y+1,3,1,light);R(48+w-8,y+1,3,1,dark)}
+        }
+        R(26,82,44,3,edge);R(29,81,38,1,light);
+        if(/floral|summer|party/.test(item)){for(const [x,y] of [[36,49],[54,57],[43,69],[61,75],[33,77]]){R(x,y,4,3,accent);R(x+1,y-1,2,2,'#fff4dc')}}
+        if(/satin/.test(item)){R(36,39,3,38,light);R(60,39,3,38,dark)}
+        if(/collar|shirt|pinafore/.test(item)){R(31,27,11,6,'#fff4e8');R(54,27,11,6,'#fff4e8');R(47,39,3,17,accent)}
+        if(/ribbon/.test(item)){R(36,38,9,3,'#fff3df');R(52,38,9,3,'#fff3df');R(46,40,6,6,accent)}
+        sparkle(77,25,accent);
+      }else if(slot==='outer'){
+        hanger();
+        R(32,19,32,5,edge);R(36,21,24,3,hex);
+        R(14,28,27,39,edge);R(55,28,27,39,edge);
+        R(18,31,19,32,hex);R(59,31,19,32,dark);
+        R(29,27,38,39,edge);R(33,30,30,34,hex);
+        R(47,30,3,31,light);R(42,31,3,26,dark);
+        R(30,46,12,9,light);R(57,46,12,9,light);
+        if(/trench|coat/.test(item)){R(40,34,16,39,dark);R(44,36,8,32,hex);R(28,64,40,4,accent)}
+        if(/puffer|fleece/.test(item)){for(let y=37;y<63;y+=6){R(18,y,60,2,light)}}
+        if(/varsity/.test(item)){R(47,31,3,35,'#fff1dc');R(21,43,8,5,accent);R(67,43,8,5,accent)}
+        if(/hooded/.test(item)){R(37,16,22,14,dark);R(41,18,14,8,hex)}
+        R(20,66,56,3,dark);sparkle(77,19,accent);
       }else if(slot==='shoes'){
-        R(9,34,20,16,edge);R(35,34,20,16,edge);R(11,35,16,10,hex);R(37,35,16,10,hex);R(8,47,23,7,dark);R(33,47,23,7,dark);R(13,37,10,2,light);R(39,37,10,2,light);R(15,43,7,2,accent);R(41,43,7,2,accent);
-        if(/maryjane/.test(item)){R(16,39,12,3,edge);R(36,39,12,3,edge);R(21,36,4,4,accent);R(41,36,4,4,accent)}
-        if(/platform/.test(item)){R(8,51,23,5,edge);R(33,51,23,5,edge);R(10,48,19,3,light);R(35,48,19,3,light)}
-        if(/heels/.test(item)){R(25,45,5,12,edge);R(45,45,5,12,edge);R(14,47,15,4,light);R(35,47,15,4,light)}
+        // A pair of shoes shown separately, with distinct silhouettes by style.
+        const shoe=(x,y,w,h,c)=>{R(x+2,y+h-3,w-4,3,edge);R(x,y+3,w,h-4,edge);R(x+3,y+5,w-7,h-8,c);R(x+4,y+6,Math.max(3,w-13),2,light)};
+        shoe(10,45,34,21,hex);shoe(52,45,34,21,shade(hex,-12));
+        if(/boots/.test(item)){R(15,22,21,28,edge);R(18,25,15,23,hex);R(57,22,21,28,edge);R(60,25,15,23,shade(hex,-12))}
+        if(/heels/.test(item)){R(37,58,5,13,edge);R(79,58,5,13,edge)}
+        if(/sandal/.test(item)){R(13,53,27,6,light);R(55,53,27,6,light);R(22,47,3,9,accent);R(64,47,3,9,accent)}
+        if(/maryjane/.test(item)){R(17,50,20,3,accent);R(59,50,20,3,accent)}
+        if(/platform/.test(item)){R(9,64,36,5,edge);R(51,64,36,5,edge)}
+        if(/loafer|leather/.test(item)){R(13,49,26,7,dark);R(55,49,26,7,dark)}
+        R(23,73,50,3,'#d8cbd4');
       }else if(slot==='accessory'){
-        if(item==='acc-glasses'){R(9,27,20,3,edge);R(36,27,20,3,edge);R(9,30,3,11,edge);R(26,30,3,11,edge);R(36,30,3,11,edge);R(53,30,3,11,edge);R(29,29,7,2,accent);R(13,31,12,7,'#a9d4dc');R(40,31,10,7,'#a9d4dc')}
-        else if(item==='acc-hat'||item==='acc-beret'){R(11,34,42,7,edge);R(15,22,34,15,hex);R(21,17,25,10,light);R(17,35,30,3,dark)}
-        else if(item==='acc-bag'){R(18,20,29,32,edge);R(21,23,23,26,hex);R(23,17,18,7,dark);R(26,30,13,3,light);R(28,41,8,5,accent)}
-        else if(item==='acc-necklace'||item==='acc-earrings'){R(13,16,38,7,edge);R(16,19,32,3,hex);R(30,22,5,25,accent);R(27,43,11,10,light);R(12,24,6,11,accent);R(46,24,6,11,accent)}
-        else if(item==='acc-scarf'){R(14,18,36,9,edge);R(17,20,30,6,hex);R(37,25,10,28,edge);R(40,27,5,23,light);R(40,45,5,8,dark)}
-        else if(item==='acc-watch'){R(26,10,12,48,edge);R(28,13,8,17,hex);R(25,28,14,13,edge);R(27,30,10,9,light);R(30,32,4,5,accent);R(28,46,8,8,dark)}
-        else if(item==='acc-flower'){R(24,30,16,19,edge);R(27,33,10,13,hex);R(24,9,9,10,'#e9a8bf');R(34,6,10,10,'#fff0d2');R(41,14,10,10,'#e9a8bf');R(32,17,10,10,accent);R(29,13,8,8,light)}
-        else if(item==='acc-backpack'){R(15,17,34,40,edge);R(19,21,26,32,hex);R(21,24,22,6,light);R(21,42,22,8,dark);R(10,25,7,25,accent);R(47,25,7,25,accent)}
-        else if(item==='acc-purse'){R(14,26,38,30,edge);R(18,30,30,22,hex);R(20,16,26,13,edge);R(23,19,20,8,light);R(27,39,12,5,accent)}
-        else if(item==='acc-bowtie'){R(12,28,20,15,hex);R(32,28,20,15,hex);R(27,31,10,10,edge);R(29,33,6,6,accent);R(17,31,10,6,light);R(37,31,10,6,light)}
-        else {R(13,22,14,13,hex);R(37,22,14,13,hex);R(26,30,12,10,accent);R(19,15,26,4,light)}
+        if(item==='acc-glasses'){R(13,35,30,4,edge);R(53,35,30,4,edge);R(13,39,4,14,edge);R(39,39,4,14,edge);R(53,39,4,14,edge);R(79,39,4,14,edge);R(42,40,12,3,accent);R(18,40,21,8,'#a9d4dc');R(57,40,21,8,'#a9d4dc')}
+        else if(/hat|beret/.test(item)){R(13,47,72,7,edge);R(20,28,58,20,hex);R(30,20,38,13,light);R(18,48,62,4,dark);sparkle(73,22,accent)}
+        else if(/bag|backpack|purse/.test(item)){R(23,20,50,56,edge);R(27,24,42,47,hex);R(31,29,34,7,light);R(34,56,28,8,dark);R(17,31,8,36,accent);R(40,42,17,7,accent)}
+        else if(/necklace|earrings/.test(item)){R(22,27,52,9,edge);R(26,31,44,4,hex);R(46,37,8,27,accent);R(41,63,18,8,light);sparkle(48,68,'#fff1c8')}
+        else if(/scarf/.test(item)){R(14,25,68,20,edge);R(18,29,60,12,hex);R(56,43,18,34,edge);R(60,47,10,26,light)}
+        else if(/watch/.test(item)){R(40,13,17,70,edge);R(44,20,9,20,hex);R(35,40,27,25,edge);R(39,44,19,17,light);R(46,49,5,6,accent)}
+        else if(/flower/.test(item)){for(const [x,y,c] of [[25,29,'#e9a8bf'],[39,19,'#fff0d2'],[53,29,'#e9a8bf'],[39,40,accent]])R(x,y,13,12,c);R(42,31,8,8,'#fff5df')}
+        else if(/bowtie/.test(item)){R(15,37,31,24,hex);R(50,37,31,24,hex);R(43,42,12,14,edge);R(19,40,20,9,light);R(57,40,20,9,light)}
+        else{R(20,28,20,24,hex);R(56,28,20,24,hex);R(38,35,20,18,accent);sparkle(48,69,light)}
+      }else if(slot==='sleep'){
+        // Folded pajama set: top and bottoms displayed as two garments.
+        if(/nightgown|robe|cloud/.test(item)){
+          R(31,18,34,9,edge);R(35,21,26,5,hex);R(27,27,42,49,edge);R(31,30,34,42,hex);
+          for(let y=42;y<70;y+=7){R(35,y,26,2,light)}
+        }else{
+          R(16,20,29,39,edge);R(19,23,23,33,hex);R(23,29,15,3,light);
+          R(52,20,29,39,edge);R(55,23,23,33,hex);R(59,29,15,3,light);
+          R(19,61,23,18,edge);R(23,64,15,12,hex);R(55,61,23,18,edge);R(59,64,15,12,hex);
+        }
+      }else{
+        // Empty/default categories get a neutral wardrobe hanger, never an undefined name.
+        hanger();R(25,27,46,42,edge);R(29,31,38,33,hex);R(34,36,27,2,light);
       }
-      // Garment-specific pixel accents: seams, cuffs, pleats, quilting and hardware.
-      if(slot==='top'||slot==='outer'){
-        if(/tee|polo|sports|sweatshirt/.test(item)){R(24,31,3,3,accent);R(20,51,24,2,shade(hex,-16));}
-        if(/shirt|blouse|denim|cardigan|blazer/.test(item)){R(30,28,2,23,'#fff1dc');for(let y=34;y<50;y+=5)R(32,y,2,2,accent);R(18,25,7,3,light);R(39,25,7,3,light);}
-        if(/knit|sweater|turtleneck/.test(item)){for(let y=29;y<51;y+=4){R(17,y,3,1,light);R(44,y,3,1,dark)}R(24,39,16,2,light);}
-        if(/hoodie|hooded/.test(item)){R(25,13,14,8,dark);R(28,15,8,4,light);R(26,42,12,7,dark);R(29,44,6,3,light);}
-        if(/lace|offshoulder|camisole/.test(item)){for(let x=19;x<47;x+=6)R(x,23,3,2,'#fff5ee');R(16,52,32,2,light);}
-        if(/puffer|fleece/.test(item)){for(let y=31;y<51;y+=6){R(17,y,30,2,light);R(17,y+3,30,1,dark)}}
-        if(/varsity/.test(item)){R(30,25,4,28,'#fff4e2');R(19,29,8,4,accent);R(38,29,8,4,accent);}
-        if(/trench|coat/.test(item)){R(25,30,14,3,light);R(28,31,2,20,dark);R(34,31,2,20,dark);R(27,44,10,2,accent);}
-      }
-      if(slot==='bottom'){
-        if(/jeans|flare|cargo|tailored/.test(item)){R(22,25,2,23,light);R(40,25,2,23,dark);R(23,35,7,2,accent);R(39,35,7,2,accent);}
-        if(/skirt|pleated|micro|culottes|long/.test(item)){for(let x=18;x<48;x+=6)R(x,28,2,23,light);R(15,51,34,2,dark);}
-        if(/shorts/.test(item)){R(17,35,30,3,dark);R(31,35,2,17,light);}
-      }
-      if(slot==='dress'||slot==='sleep'){
-        if(/floral/.test(item)){for(let [x,y] of [[22,38],[39,43],[30,49],[44,53],[18,48]]){R(x,y,3,3,accent);R(x+2,y-1,2,2,light)}}
-        if(/satin|party/.test(item)){R(20,22,3,28,light);R(43,22,3,28,dark);R(28,32,8,3,accent);}
-        if(/collar|shirt|pinafore/.test(item)){R(22,17,8,5,'#fff7ed');R(34,17,8,5,'#fff7ed');R(31,24,3,21,accent);}
-        if(/ribbon/.test(item)){R(19,27,8,3,light);R(37,27,8,3,light);R(30,29,8,4,accent);}
-      }
-      if(slot==='shoes'){
-        R(10,52,20,2,'#fff4de');R(34,52,20,2,'#fff4de');
-        if(/boots/.test(item)){R(13,28,12,7,dark);R(39,28,12,7,dark);R(14,30,10,3,light);R(40,30,10,3,light)}
-        if(/canvas|sneaker/.test(item)){R(15,39,10,2,'#fff8eb');R(39,39,10,2,'#fff8eb');R(18,42,5,2,accent);R(42,42,5,2,accent)}
-      }
+      // Product-card plinth and small studio highlights.
+      R(22,88,52,3,'#d8cbd4');R(29,92,38,2,'#eee5e9');
     });
   }
   function clothingArt(slot,item,color,baseResident){
@@ -1863,8 +2281,8 @@
       <section class="sc-closet-section"><div class="sc-closet-section-head"><div><small>MY LOOKBOOK</small><h3>我的穿搭收藏</h3></div><span>${(r.wardrobe.presets||[]).length} 套</span></div><div class="sc-closet-presets">${(r.wardrobe.presets||[]).map((p,i)=>`<button class="sc-lookbook-card" data-sc-outfit-preset="${i}"><span>${sprite({...r,outfit:p.outfit})}</span><b>${esc(p.name)}</b><small>点击套用</small></button>`).join('')||'<div class="sc-closet-empty">还没有收藏穿搭。完成搭配后，可以保存到这里。</div>'}</div></section>
       <div class="sc-closet-actions"><button class="sc-btn sc-soft" data-sc-action="save-outfit">＋ 保存搭配</button><button class="sc-btn sc-soft" data-sc-action="share-outfit">分享穿搭</button><button class="sc-btn ${r.wardrobe.auto===false?'sc-soft':'sc-primary'}" data-sc-action="toggle-auto-outfit">${r.wardrobe.auto===false?'开启自动换装':'自动换装：开启'}</button></div><button class="sc-btn sc-primary sc-full sc-closet-done" data-sc-action="close-modal">完成搭配</button></div>`;
   }
-  function applyClothing(slot,id){const r=currentResident($('scModalBody').dataset.closetResident);if(!r)return;r.outfit[slot]=id;drawClosetRefresh();}
-  function drawClosetRefresh(){const id=$('scModalBody').dataset.closetResident;closetModal(id)}
+  function applyClothing(slot,id){const r=currentResident($('scModalBody').dataset.closetResident);if(!r)return;r.outfit[slot]=id;if(slot==='dress'&&id){r.outfit.top='';r.outfit.lowerWearMode='dress';}if(slot==='bottom'&&id){r.outfit.dress='';r.outfit.lowerWearMode='bottom';}if(slot==='top'&&id){r.outfit.dress='';r.outfit.lowerWearMode='bottom';}drawClosetRefresh();persist();}
+  function drawClosetRefresh(){const id=$('scModalBody').dataset.closetResident;closetModal(id,closetSlot)}
   function saveOutfit(){const r=currentResident($('scModalBody').dataset.closetResident);if(!r)return;const n=prompt('给这套穿搭取个名字：','我的搭配');if(!n)return;r.wardrobe.presets=r.wardrobe.presets||[];r.wardrobe.presets.push({name:n.slice(0,30),outfit:clone(r.outfit),createdAt:now()});persist();closetModal(r.id,closetSlot);notify('穿搭已保存。')}
   function shareOutfit(){const source=currentResident($('scModalBody').dataset.closetResident);if(!source)return;const others=world.residents.filter(r=>r.id!==source.id);if(!others.length){notify('城市里暂时没有其他居民。');return}modal('分享穿搭',`<p class="sc-note">把 ${esc(source.name)} 当前的像素穿搭复制给另一位居民。</p><select id="scOutfitTarget" class="sc-input">${others.map(r=>`<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')}</select><button class="sc-btn sc-primary sc-full" data-sc-action="apply-shared-outfit">应用这套穿搭</button>`)}
   function applySharedOutfit(){const source=selectedResidentId,target=currentResident($('scOutfitTarget')?.value);const from=currentResident(source);if(!from||!target)return;target.outfit=clone(from.outfit);target.wardrobe.dayOutfit=clone(from.wardrobe?.dayOutfit||from.outfit);target.wardrobe.sleepOutfit=clone(from.wardrobe?.sleepOutfit||from.outfit);target.wardrobe.auto=from.wardrobe?.auto!==false;target.wardrobe.presets=target.wardrobe.presets||[];target.wardrobe.presets.push({name:'来自 '+from.name+' 的穿搭',outfit:clone(from.outfit),createdAt:now()});log('分享穿搭',from.name+' 把一套穿搭分享给 '+target.name+'。','wardrobe',target.id);persist();closetModal(from.id,closetSlot);notify('穿搭已分享给 '+target.name+'。')}
@@ -1898,8 +2316,8 @@
   async function importBackup(file){try{const obj=JSON.parse(await file.text());const w=obj.world||obj;if(!w||!Array.isArray(w.residents)||!w.id)throw new Error('备份格式不正确');const copy=clone(w);copy.id=uid('import-city');copy.name=(copy.name||'导入城市')+'（导入）';copy.createdAt=now();copy.updatedAt=now();worlds.push(copy);await idbPut(copy);await writeRegistry();renderCityList();notify('城市备份已作为新城市导入，原有城市未覆盖。')}catch(e){notify('导入失败：'+e.message)}}
   function saveSettings(){advanceTime();const oldLimit=world.settings.residentLimit;world.settings.speed=$('scSpeed').value;world.settings.customSpeed=clamp($('scCustomSpeed').value,1,120);world.settings.realMultiplier=speedMultiplier();world.settings.paused=$('scPaused').checked;world.settings.residentLimit=clamp($('scResidentLimit').value,1,150);world.settings.weather=$('scWeatherSelect').value;world.settings.season=$('scSeasonSelect').value;world.map.weather=world.settings.weather;world.map.season=world.settings.season;if(world.residents.length>world.settings.residentLimit)notify('当前居民人数高于新上限。已有居民不会被删除，只是暂时不能新增。');persist();renderMap();notify('城市设置已保存。')}
   function expandArea(){const options=['海滨街区','城市中心','郊外住宅区','娱乐街区','高级住宅区'];const next=options.find(x=>!world.map.unlockedAreas.includes(x));if(!next){notify('所有预设新区都已解锁。');return}world.map.unlockedAreas.push(next);world.map.activeArea=next;const base=BUILDINGS.map((b,i)=>({...b,id:next+'-'+b.id,x:12+(i%3)*34,y:22+Math.floor(i/3)*47,area:next}));world.map.buildings.push(...base.slice(0,3));log('新区开放',next+' 已加入城市地图。','city');renderMap();persist();notify(next+' 已解锁。')}
-  function addBuildingModal(){modal('新增城市店面',`<div class="sc-form-row"><label>店面名称</label><input id="scBuildingName" placeholder="例如：月光花房、海盐面包屋" maxlength="24"></div><div class="sc-form-row"><label>店面类型 · 决定建筑与室内风格</label><select id="scBuildingType" class="sc-input"><option value="cafe">咖啡馆 / 餐饮</option><option value="bakery">面包房 / 甜品店</option><option value="flower">花店 / 植物店</option><option value="shop">生活商店</option><option value="boutique">服装精品店</option><option value="library">图书馆 / 阅读空间</option><option value="gallery">画廊 / 艺术工作室</option><option value="cinema">影院 / 娱乐</option><option value="teahouse">茶屋</option><option value="pier">码头 / 海滨设施</option><option value="plaza">广场 / 公共空间</option><option value="home">住宅</option><option value="school">学校</option><option value="studio">兴趣工作室</option><option value="park">公园</option></select></div><div class="sc-form-row"><label>店面简介</label><textarea id="scBuildingDesc" placeholder="描述这家店的特色、服务和氛围……"></textarea></div><p class="sc-note">每种类型都有独立的像素建筑、室内配色与家具组合。自建店面之后可以在地图卡片右上角删除。</p><button class="sc-btn sc-primary sc-full" data-sc-action="save-building">创建专属店面</button>`)}
-  function saveBuilding(){const name=$('scBuildingName')?.value.trim();if(!name){notify('请填写店面名称。');return}const type=$('scBuildingType').value;const places=[[15,20],[48,17],[80,22],[20,69],[52,70],[83,69],[33,42],[67,43],[15,43],[84,44],[48,88],[88,88]];const used=new Set(world.map.buildings.filter(b=>(b.area||'中心城区')===(world.map.activeArea||'中心城区')).map(b=>Math.round(b.x)+','+Math.round(b.y)));const pos=places.find(p=>!used.has(p[0]+','+p[1]))||[10+Math.random()*80,15+Math.random()*70];const icons={home:'⌂',cafe:'☕',shop:'▣',park:'♣',school:'▤',studio:'✎',bakery:'♨',library:'▤',flower:'✿',teahouse:'茶',pier:'⚓',plaza:'✦',boutique:'◇',gallery:'▧',cinema:'▣'};const building={id:uid('building'),createdByUser:true,name,icon:icons[type]||'⌂',type,x:pos[0],y:pos[1],area:world.map.activeArea||'中心城区',desc:$('scBuildingDesc').value.trim(),open:'全天',createdAt:now()};world.map.buildings.push(building);log('新建筑落成',name+' 已加入 '+(world.map.activeArea||'中心城区')+'。','city');closeModal();renderMap();persist();notify('「'+name+'」已创建，专属室内已准备好。')}
+  function addBuildingModal(){modal('新增城市店面',`<div class="sc-form-row"><label>店面名称</label><input id="scBuildingName" placeholder="例如：月光花房、海盐面包屋" maxlength="24"></div><div class="sc-form-row"><label>店面类型 · 决定建筑与室内风格</label><select id="scBuildingType" class="sc-input"><option value="cafe">咖啡馆 / 餐饮</option><option value="market">夜市 / 小吃街</option><option value="apartment">公寓 / 居民住宅</option><option value="bakery">面包房 / 甜品店</option><option value="flower">花店 / 植物店</option><option value="shop">生活商店</option><option value="boutique">服装精品店</option><option value="library">图书馆 / 阅读空间</option><option value="gallery">画廊 / 艺术工作室</option><option value="cinema">影院 / 娱乐</option><option value="teahouse">茶屋</option><option value="pier">码头 / 海滨设施</option><option value="plaza">广场 / 公共空间</option><option value="home">住宅</option><option value="school">学校</option><option value="studio">兴趣工作室</option><option value="park">公园</option></select></div><div class="sc-form-row"><label>店面简介</label><textarea id="scBuildingDesc" placeholder="描述这家店的特色、服务和氛围……"></textarea></div><p class="sc-note">每种类型都有独立的像素建筑、室内配色与家具组合。自建店面之后可以在地图卡片右上角删除。</p><button class="sc-btn sc-primary sc-full" data-sc-action="save-building">创建专属店面</button>`)}
+  function saveBuilding(){const name=$('scBuildingName')?.value.trim();if(!name){notify('请填写店面名称。');return}const type=$('scBuildingType').value;const places=[[15,20],[48,17],[80,22],[20,69],[52,70],[83,69],[33,42],[67,43],[15,43],[84,44],[48,88],[88,88]];const used=new Set(world.map.buildings.filter(b=>(b.area||'中心城区')===(world.map.activeArea||'中心城区')).map(b=>Math.round(b.x)+','+Math.round(b.y)));const pos=places.find(p=>!used.has(p[0]+','+p[1]))||[10+Math.random()*80,15+Math.random()*70];const icons={home:'⌂',apartment:'▥',market:'♨',cafe:'☕',shop:'▣',park:'♣',school:'▤',studio:'✎',bakery:'♨',library:'▤',flower:'✿',teahouse:'茶',pier:'⚓',plaza:'✦',boutique:'◇',gallery:'▧',cinema:'▣'};const building={id:uid('building'),createdByUser:true,name,icon:icons[type]||'⌂',type,x:pos[0],y:pos[1],area:world.map.activeArea||'中心城区',desc:$('scBuildingDesc').value.trim(),open:'全天',createdAt:now()};world.map.buildings.push(building);log('新建筑落成',name+' 已加入 '+(world.map.activeArea||'中心城区')+'。','city');closeModal();renderMap();persist();notify('「'+name+'」已创建，专属室内已准备好。')}
   function deleteBuilding(id){const b=world?.map?.buildings?.find(x=>String(x.id)===String(id));if(!b)return;if(!isUserCreatedBuilding(b)){notify('系统预设地点不能直接删除。');return}if(!confirm('确定删除自建店面「'+b.name+'」吗？店面家具布局会一起移除，居民会回到原住所。'))return;const home=world.map.buildings.find(x=>x.id==='home'&&x.id!==b.id)||world.map.buildings.find(x=>x.type==='home'&&x.id!==b.id);const homeId=home?.id||'home';world.residents.forEach(r=>{if(r.buildingId===b.id){r.buildingId=homeId;r.status='回到住所';r.roomPosition={x:50,y:78};const m=livingMotion(r);m.roomPath=[];m.roomPathIndex=0;m.roomTargetFurniture='';m.occupiedFurniture='';m.action='idle';r.pose='idle'}if(r.homeId===b.id)r.homeId=homeId;if(r.jobId===b.id)r.jobId='cafe'});(world.families||[]).forEach(f=>{if(f.sharedHomeId===b.id)f.sharedHomeId=homeId});if(world.currentLocation===b.id)world.currentLocation=homeId;world.map.buildings=world.map.buildings.filter(x=>x.id!==b.id);if(interiorBuildingId===b.id){$('scInterior').hidden=true;$('scWorld').hidden=false;interiorBuildingId=''}log('删除自建店面',b.name+' 已从 '+(b.area||'城市地图')+' 移除。','city');renderMap();renderInteriorResidents();persist();notify('店面「'+b.name+'」已删除。')}
   function editResidentModal(id){
     const r=currentResident(id);if(!r)return;
@@ -1939,7 +2357,7 @@
       const building=e.target.closest?.('[data-sc-building]');if(building){enterInterior(building.dataset.scBuilding);return}
       const resident=e.target.closest?.('[data-sc-resident]');if(resident){renderProfile(resident.dataset.scResident);return}
       const furniture=e.target.closest?.('[data-sc-furniture]');if(furniture){const name=furniture.dataset.scFurniture;if(['服装架','试衣镜'].includes(name)){closetModal(controlResidentId||world.residents[0]?.id);notify('打开衣柜，可以为当前角色试穿搭配。')}else useFurniture(name,furniture);return}
-      const cloth=e.target.closest?.('[data-sc-cloth]');if(cloth){const r=currentResident($('scModalBody').dataset.closetResident);if(r){const slot=cloth.dataset.slot;if(slot==='sleep'){r.wardrobe.sleepOutfit=r.wardrobe.sleepOutfit||clone(r.outfit);r.wardrobe.sleepOutfit.sleepwear=cloth.dataset.scCloth;if(r.outfit.isSleeping)r.outfit.sleepwear=cloth.dataset.scCloth}else{r.outfit[slot]=cloth.dataset.scCloth;if(slot==='dress'&&cloth.dataset.scCloth)r.outfit.top='';if(['top','bottom'].includes(slot))r.outfit.dress='';if(slot==='hair'){r.wardrobe.sleepOutfit=r.wardrobe.sleepOutfit||clone(r.outfit);r.wardrobe.sleepOutfit.hair=cloth.dataset.scCloth;}if(r.wardrobe.auto!==false)r.wardrobe.dayOutfit=clone(r.outfit)}closetModal(r.id,closetSlot);persist()}return}
+      const cloth=e.target.closest?.('[data-sc-cloth]');if(cloth){const r=currentResident($('scModalBody').dataset.closetResident);if(r){const slot=cloth.dataset.slot,item=cloth.dataset.scCloth;if(slot==='sleep'){r.wardrobe.sleepOutfit=r.wardrobe.sleepOutfit||clone(r.outfit);r.wardrobe.sleepOutfit.sleepwear=item;if(r.outfit.isSleeping)r.outfit.sleepwear=item}else{r.outfit[slot]=item;if(slot==='dress'&&item){r.outfit.top='';r.outfit.lowerWearMode='dress';}if(slot==='bottom'&&item){r.outfit.dress='';r.outfit.lowerWearMode='bottom';}if(slot==='top'&&item){r.outfit.dress='';r.outfit.lowerWearMode='bottom';}if(slot==='hair'){r.wardrobe.sleepOutfit=r.wardrobe.sleepOutfit||clone(r.outfit);r.wardrobe.sleepOutfit.hair=item;}if(slot==='outer'&&item==='outer-none')r.outfit.outer='outer-none';}if(r.wardrobe.auto!==false)r.wardrobe.dayOutfit=clone(r.outfit);if(r.wardrobe.sleepOutfit)r.wardrobe.sleepOutfit.lowerWearMode=r.outfit.lowerWearMode||'bottom';closetModal(r.id,closetSlot);persist();renderMap();renderResidents();refreshLivingDom()}return}
       const faceFeature=e.target.closest?.('[data-sc-face-feature]');if(faceFeature){const r=currentResident($('scModalBody').dataset.closetResident);if(r){r.outfit[faceFeature.dataset.scFaceFeature]=faceFeature.dataset.scFaceValue;if(r.wardrobe?.auto!==false)r.wardrobe.dayOutfit=clone(r.outfit);if(r.wardrobe?.sleepOutfit){['faceShape','eyeShape','browShape','bodyShape'].forEach(k=>r.wardrobe.sleepOutfit[k]=r.outfit[k])}closetModal(r.id,'face');persist();renderMap();renderResidents();if(!$('scInterior').hidden)renderInteriorResidents()}return}
       const color=e.target.closest?.('[data-sc-color]');if(color){const r=currentResident($('scModalBody').dataset.closetResident);if(r){const key={hair:'hairColor',top:'topColor',bottom:'bottomColor',dress:'topColor',outer:'outerColor',shoes:'shoeColor',accessory:'accessoryColor',sleep:'topColor',face:'skin'}[color.dataset.slot];if(color.dataset.slot==='sleep'){r.wardrobe.sleepOutfit=r.wardrobe.sleepOutfit||clone(r.outfit);r.wardrobe.sleepOutfit[key]=color.dataset.scColor;if(r.outfit.isSleeping)r.outfit[key]=color.dataset.scColor}else{r.outfit[key]=color.dataset.scColor;if(color.dataset.slot==='hair'||color.dataset.slot==='face'){r.wardrobe.sleepOutfit=r.wardrobe.sleepOutfit||clone(r.outfit);r.wardrobe.sleepOutfit[key]=color.dataset.scColor;}if(r.wardrobe.auto!==false)r.wardrobe.dayOutfit=clone(r.outfit)}closetModal(r.id,closetSlot);persist()}return}
       const slot=e.target.closest?.('[data-sc-slot]');if(slot){const id=$('scModalBody').dataset.closetResident;closetModal(id,slot.dataset.scSlot);return}
