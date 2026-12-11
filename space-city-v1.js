@@ -814,7 +814,6 @@
   }
   function normalizePixelLooks(){
     if(!world)return;
-    const hairStyles=residentHairCatalog({gender,outfit:merged}).map(([id])=>id);
     const hairColors=['#493d4c','#5b473b','#3a4652','#80624e','#6b4a5a','#a16e48','#34323e','#9a7560'];
     const tops=['#c4a4d3','#9eb9cf','#c5a58f','#b4c49f','#d5a5b0','#d0b776','#8c9daf','#c7b7a0'];
     (world.residents||[]).forEach(r=>{
@@ -827,6 +826,8 @@
       if(!Number.isFinite(Number(r.age)))r.age=24;
       r._pixelLookVersion=8;
       if(r._pixelLookMigratedV8)return;
+      // Hair choices must be derived from this resident after gender/outfit are normalized.
+      const hairStyles=residentHairCatalog(r).map(([id])=>id);
       const seed=[...(String(r.name||'')+'|'+String(r.id||''))].reduce((n,ch)=>(n*31+ch.charCodeAt(0))>>>0,17);
       const isDefaultHair=r.outfit.hair==='hair-wave'&&r.outfit.hairColor==='#493d4c';
       const isDefaultTop=r.outfit.topColor==='#c4a4d3';
