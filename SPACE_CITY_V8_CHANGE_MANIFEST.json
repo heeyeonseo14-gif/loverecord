@@ -1,0 +1,79 @@
+{
+  "project": "LOVE RECORD · SPACE CITY Character Creator V8",
+  "based_on": "loverecord-main (9).zip",
+  "rendering": {
+    "format": "inline SVG vector Bézier paths",
+    "character_png_assets_added": 0,
+    "character_png_assets_used": false,
+    "canvas_to_png_for_characters": false,
+    "primitive_geometry_composition_for_characters": false
+  },
+  "replace": [
+    {
+      "path": "index.html",
+      "reason": "load V8 avatar renderer and SPACE City script cache versions"
+    },
+    {
+      "path": "space-city-v1.js",
+      "reason": "parametric character editor, face/body controls, expression synchronization, wardrobe integration"
+    },
+    {
+      "path": "space-city-avatar-art.js",
+      "reason": "V8 inline SVG renderer for body, face, hair, garments, shoes, accessories and thumbnails"
+    },
+    {
+      "path": "sw.js",
+      "reason": "bump PWA cache key and preload the V8 scripts; remove obsolete character PNG preload entries"
+    }
+  ],
+  "add": [
+    {
+      "path": "SPACE-CITY-CHARACTER-CREATOR-V8.md",
+      "reason": "V8 design, compatibility and scope notes"
+    },
+    {
+      "path": "SPACE_CITY_V8_DELETE_LIST.txt",
+      "reason": "manual cleanup instructions for obsolete character-only files"
+    },
+    {
+      "path": "SPACE_CITY_V8_CHANGE_MANIFEST.json",
+      "reason": "machine-readable change manifest"
+    }
+  ],
+  "delete": [
+    {
+      "path": "assets/space-city/characters/",
+      "reason": "obsolete PNG character bases and PNG garments no longer used by V8"
+    },
+    {
+      "path": "SPACE-CITY-ATELIER-V5.md",
+      "reason": "obsolete V5 PNG wardrobe documentation"
+    },
+    {
+      "path": "SPACE-CITY-CHARACTER-CREATOR-V6.md",
+      "reason": "obsolete V6 PNG character documentation"
+    }
+  ],
+  "preserve": [
+    "assets/space-city/buildings/",
+    "assets/space-city/furniture/",
+    "assets/space-city/rooms/",
+    "all resident records and existing wardrobe IDs",
+    "all chat, farm, music and SPACE story modules"
+  ],
+  "versions": {
+    "space-city-avatar-art.js": "8",
+    "space-city-v1.js": "21",
+    "service_worker_cache": "love-record-our-little-farm-20261211-v250-space-city-character-creator-v8-vector"
+  },
+  "validation": {
+    "javascript_syntax": "passed for space-city-avatar-art.js, space-city-v1.js and sw.js",
+    "body_profiles": "passed: 10 age/gender archetypes",
+    "parameter_controls": "passed: body/face parameter changes alter rendered output",
+    "expression_sync": "passed: expression changes are rendered on the same custom face",
+    "wardrobe_thumbnail": "passed: thumbnail uses same full-character SVG renderer",
+    "svg_xml": "passed: embedded SVG documents parse successfully",
+    "character_png_assets_added": 0,
+    "android_ios_device_acceptance": "not yet performed; must verify after deployment"
+  }
+}
