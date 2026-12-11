@@ -2,24 +2,32 @@
 
 /*
  * LOVE RECORD cloud background runner.
- * Runs from GitHub Actions (public-repository standard runners are free).
- * Firebase Admin credentials must be provided as the encrypted
- * FIREBASE_SERVICE_ACCOUNT_JSON repository secret. Never commit credentials.
+ * Runs from GitHub Actions or Cloud Run. GitHub Actions uses the encrypted
+ * FIREBASE_SERVICE_ACCOUNT_JSON secret; Cloud Run uses its attached service
+ * identity through Application Default Credentials. Never commit credentials.
  */
 const admin = require('../functions/node_modules/firebase-admin');
 const webPush = require('../functions/node_modules/web-push');
+const { resolveDueSlot, calculateNextFixedDueAt } = require('./lr-background-schedule');
 
 const PROJECT_ID = 'love-record-0928';
 const SERVICE_ACCOUNT_RAW = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
-if (!SERVICE_ACCOUNT_RAW) {
-  console.error('Missing repository secret: FIREBASE_SERVICE_ACCOUNT_JSON');
+const RUNNER_SOURCE = process.env.LR_RUNNER_SOURCE || (process.env.K_SERVICE ? 'cloud-run' : 'github-actions');
+let firebaseCredential;
+if (SERVICE_ACCOUNT_RAW) {
+  let serviceAccount;
+  try { serviceAccount = JSON.parse(SERVICE_ACCOUNT_RAW); }
+  catch { console.error('FIREBASE_SERVICE_ACCOUNT_JSON is not valid JSON.'); process.exit(1); }
+  firebaseCredential = admin.credential.cert(serviceAccount);
+} else if (process.env.K_SERVICE || process.env.GOOGLE_APPLICATION_CREDENTIALS) {
+  // Cloud Run uses its attached service identity via Application Default Credentials.
+  firebaseCredential = admin.credential.applicationDefault();
+} else {
+  console.error('Missing Firebase credentials. Set FIREBASE_SERVICE_ACCOUNT_JSON for GitHub Actions or attach a Google Cloud service account for Cloud Run.');
   process.exit(1);
 }
-let serviceAccount;
-try { serviceAccount = JSON.parse(SERVICE_ACCOUNT_RAW); }
-catch { console.error('FIREBASE_SERVICE_ACCOUNT_JSON is not valid JSON.'); process.exit(1); }
 
-admin.initializeApp({ credential: admin.credential.cert(serviceAccount), projectId: PROJECT_ID });
+admin.initializeApp({ credential: firebaseCredential, projectId: PROJECT_ID });
 const db = admin.firestore();
 const messaging = admin.messaging();
 const FieldValue = admin.firestore.FieldValue;
@@ -189,7 +197,7 @@ async function sendToUserDevices(uid, payload) {
     let delivered = false, invalid = false, lastError = null;
     if (device.transport === 'web-push' || device.subscription?.endpoint) {
       if (!webPushConfigured) {
-        lastError = new Error('缺少 LR_WEBPUSH_VAPID_PRIVATE_KEY / LR_WEBPUSH_VAPID_PUBLIC_KEY GitHub Actions Secrets，无法发送 iOS Web Push。');
+        lastError = new Error('缺少 LR_WEBPUSH_VAPID_PRIVATE_KEY / LR_WEBPUSH_VAPID_PUBLIC_KEY 云端环境配置，无法发送 iOS Web Push。');
       } else {
         const pushPayload = JSON.stringify({ lrWebPush: true, data });
         for (let attempt = 1; attempt <= 3; attempt++) {
@@ -243,48 +251,136 @@ async function sendToUserDevices(uid, payload) {
   }
   return { sent: successes, active: snap.size, failed };
 }
+async function deliverQueuedCharPush(uid, requestRef, request = {}) {
+  // A Firestore lease prevents GitHub Actions and Cloud Scheduler from
+  // delivering the same queued notification at the same time.
+  const claimedRequest = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(requestRef);
+    if (!snap.exists) return null;
+    const current = snap.data() || {};
+    if (current.status !== 'pending' || (Number(current.retryLockUntil) || 0) > Date.now()) return null;
+    const lockAt = Date.now();
+    tx.set(requestRef, { retryLockUntil: lockAt + 8 * 60000, lastAttemptStartedAt: lockAt }, { merge: true });
+    return current;
+  });
+  if (!claimedRequest) return { sent: 0, active: 0, failed: 0, status: 'already-claimed' };
+
+  request = { ...request, ...claimedRequest };
+  const previousAttempts = Number(request.attemptCount) || 0;
+  const attempt = previousAttempts + 1;
+  const maxAttempts = 12;
+  let result = { sent: 0, active: 0, failed: 0 };
+  let deliveryError = '';
+
+  try {
+    result = await sendToUserDevices(uid, {
+      title: request.title || 'LOVE RECORD',
+      body: request.body || 'CHAR 给你发送了一条新消息。',
+      url: request.url || './index.html',
+      conversationId: request.conversationId || '',
+      conversationType: request.conversationType || 'single',
+      tag: request.tag || `lr-char-${request.messageId || requestRef.id}`,
+      messageId: request.messageId || '',
+      messageCount: request.messageCount || 1
+    });
+  } catch (error) {
+    deliveryError = text(error?.message || 'push delivery failed', 240);
+  }
+
+  const sent = result.sent > 0;
+  const terminal = !sent && attempt >= maxAttempts;
+  const status = sent ? 'sent' : terminal ? 'failed' : 'pending';
+  if (!deliveryError && !sent) {
+    deliveryError = result.active > 0
+      ? `push-send-failed: ${result.failed}/${result.active} active devices failed`
+      : 'no-active-device';
+  }
+
+  await requestRef.set({
+    status,
+    retryLockUntil: 0,
+    attemptCount: attempt,
+    sentDeviceCount: result.sent,
+    activeDeviceCount: result.active,
+    failedDeviceCount: result.failed,
+    lastError: deliveryError || FieldValue.delete(),
+    lastAttemptAt: Date.now(),
+    completedAt: sent || terminal ? FieldValue.serverTimestamp() : FieldValue.delete(),
+    updatedAt: FieldValue.serverTimestamp()
+  }, { merge: true });
+
+  const contextDocId = text(request.contextDocId, 180);
+  if (contextDocId) {
+    try {
+      await db.doc(`users/${uid}/background/conversations/items/${contextDocId}`).set({
+        lastRunStatus: sent ? 'sent' : terminal ? 'generated-push-failed' : 'generated-push-pending',
+        lastDeviceCount: result.sent,
+        lastActiveDeviceCount: result.active,
+        lastPushSentCount: result.sent,
+        lastPushFailedCount: result.failed,
+        lastPushAttemptAt: Date.now(),
+        lastPushError: deliveryError || FieldValue.delete()
+      }, { merge: true });
+    } catch (error) {
+      console.warn('Unable to update CHAR push status:', text(error?.message || error, 180));
+    }
+  }
+
+  if (sent) console.log(`CHAR push delivered; request=${requestRef.id}; devices=${result.sent}/${result.active}; attempt=${attempt}.`);
+  else console.warn(`CHAR push remains ${status}; request=${requestRef.id}; devices=${result.sent}/${result.active}; attempt=${attempt}/${maxAttempts}; error=${text(deliveryError, 140)}.`);
+  return { ...result, status, attemptCount: attempt, error: deliveryError };
+}
+
 async function processTestRequests(uid) {
   const queue = db.collection(`users/${uid}/background/requests/queue`);
-  const snap = await queue.where('status', '==', 'pending').limit(5).get();
+  const snap = await queue.where('status', '==', 'pending').limit(20).get();
   for (const doc of snap.docs) {
     const req = doc.data() || {};
+    if (req.type === 'char-push') {
+      await deliverQueuedCharPush(uid, doc.ref, req).catch((error) => {
+        console.warn('Queued CHAR push retry failed:', text(error?.message || error, 180));
+      });
+      continue;
+    }
     if (req.type !== 'test-push') continue;
     try {
       const result = await sendToUserDevices(uid, {
-        title: 'LOVE RECORD · 云端推送测试成功', body: '这条通知由 GitHub Actions 从云端发送，说明本机通知订阅与云端发送链路已连通。',
+        title: 'LOVE RECORD · 云端推送测试成功', body: '这条通知由云端后台工作进程发送，说明本机通知订阅与云端发送链路已连通。',
         url: './index.html', conversationId: '', conversationType: 'single', tag: 'lr-background-test', messageId: ''
       });
       const status = result.sent ? 'sent' : result.active ? 'failed' : 'no-active-device';
-      await doc.ref.set({ status, sentDeviceCount: result.sent, activeDeviceCount: result.active, failedDeviceCount: result.failed, error: status === 'failed' ? '存在已登记设备，但云端推送发送失败；请检查 Actions Secrets、FCM/Web Push 配置及日志。' : FieldValue.delete(), completedAt: FieldValue.serverTimestamp() }, { merge: true });
+      await doc.ref.set({ status, sentDeviceCount: result.sent, activeDeviceCount: result.active, failedDeviceCount: result.failed, error: status === 'failed' ? '存在已登记设备，但云端推送发送失败；请检查 Actions / Cloud Run 的 VAPID 配置及日志。' : FieldValue.delete(), completedAt: FieldValue.serverTimestamp() }, { merge: true });
     } catch (error) {
       await doc.ref.set({ status: 'failed', error: text(error?.message || 'send failed', 240), completedAt: FieldValue.serverTimestamp() }, { merge: true });
       console.warn('Test push request failed:', text(error?.message || error, 180));
     }
   }
 }
+
 async function claimConversation(ref, intervalMinutes) {
   const now = Date.now();
-  const intervalMs = intervalMinutes * 60000;
   return db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     if (!snap.exists) return { claimed: false, reason: 'missing-context' };
     const data = snap.data() || {};
-    const last = Number(data.lastGeneratedAt) || 0;
     const lock = Number(data.lockUntil) || 0;
     if (lock > now) return { claimed: false, reason: 'locked' };
-    // Keep a conversation due until it has generated successfully. A delayed
-    // GitHub run is picked up by the next 5-minute poll; after success,
-    // nextDueAt is reset from the actual generation time to avoid catch-up bursts.
-    const previousInterval = Number(data.scheduledIntervalMinutes) || 0;
-    const storedNextDue = Number(data.nextDueAt) || 0;
-    const dueAt = storedNextDue && previousInterval === intervalMinutes
-      ? storedNextDue
-      : (last ? last + intervalMs : 0);
-    if (dueAt && dueAt > now) return { claimed: false, reason: 'interval-not-due', dueAt };
-    tx.set(ref, { lockUntil: now + 4 * 60000, lastAttemptAt: now, claimedDueAt: dueAt || now }, { merge: true });
-    return { claimed: true, reason: 'claimed', dueAt: dueAt || now };
+
+    const schedule = resolveDueSlot(data, intervalMinutes, now);
+    if (!schedule.isDue) return { claimed: false, reason: 'interval-not-due', dueAt: schedule.dueAt };
+
+    const scheduleLagMs = Math.max(0, now - schedule.dueAt);
+    tx.set(ref, {
+      lockUntil: now + 8 * 60000,
+      lastAttemptAt: now,
+      claimedDueAt: schedule.dueAt,
+      lastScheduleCheckAt: now,
+      lastScheduleLagMs: scheduleLagMs
+    }, { merge: true });
+    return { claimed: true, reason: 'claimed', dueAt: schedule.dueAt, scheduleLagMs, sameSchedule: schedule.sameSchedule };
   });
 }
+
 async function runConversation(uid, userName, settings, controlDoc, api) {
   const control = controlDoc.data() || {};
   const kind = control.type === 'group' ? 'group' : 'single';
@@ -335,36 +431,68 @@ async function runConversation(uid, userName, settings, controlDoc, api) {
       return true;
     }
     const createdAt = Date.now();
+    const fixedSchedule = calculateNextFixedDueAt(claim.dueAt, interval, createdAt);
     const messageRefs = [];
+    const messagePayloads = [];
     for (let i = 0; i < batch.length; i++) {
       const item = batch[i];
       const messageRef = db.collection(`users/${uid}/background/messages/items`).doc();
       const senderName = kind === 'group' ? item.senderName : text(context.person?.name || '角色', 80);
-      await messageRef.set({
+      messageRefs.push(messageRef);
+      messagePayloads.push({
         type: kind, conversationId: id, senderId: kind === 'group' ? item.senderId : '',
         senderName, text: item.text, createdAt: createdAt + i,
-        status: 'pending', source: 'github-actions-char', batchId: createdAt.toString(36), batchIndex: i, batchSize: batch.length
+        status: 'pending', source: `${RUNNER_SOURCE}-char`, batchId: createdAt.toString(36), batchIndex: i, batchSize: batch.length
       });
-      messageRefs.push(messageRef);
     }
     const first = batch[0];
     const title = kind === 'group' ? (text(context.name || '群聊', 80) + ' · ' + first.senderName) : text(context.person?.name || '角色', 80);
     const body = first.text.slice(0, 116) + (batch.length > 1 ? `（还有 ${batch.length - 1} 条新消息）` : '');
-    const delivery = await sendToUserDevices(uid, {
-      title, body, url: './index.html', conversationId: id, conversationType: kind,
-      tag: `lr-char-${kind}-${id.slice(0, 32)}-${createdAt.toString(36)}`,
-      messageId: messageRefs[0].id, messageCount: batch.length
-    });
+    const pushTag = `lr-char-${kind}-${id.slice(0, 32)}-${messageRefs[0].id}`;
+    const pushQueueRef = db.collection(`users/${uid}/background/requests/queue`).doc(`char-${messageRefs[0].id}`);
     const previous = Array.isArray(context.recentMessages) ? context.recentMessages.slice(-20) : [];
     for (let i = 0; i < batch.length; i++) {
       previous.push({ role: 'assistant', name: kind === 'group' ? batch[i].senderName : text(context.person?.name || '角色', 80), text: batch[i].text.slice(0, 1800), at: createdAt + i });
     }
-    await contextRef.set({
-      recentMessages: previous.slice(-20), lastGeneratedAt: createdAt, nextDueAt: createdAt + interval * 60000, scheduledIntervalMinutes: interval, lastMessageId: messageRefs.at(-1).id,
-      lockUntil: 0, lastRunStatus: delivery.sent ? 'sent' : delivery.active ? 'generated-push-failed' : 'generated-no-device',
-      lastDeviceCount: delivery.sent, lastActiveDeviceCount: delivery.active, lastPushSentCount: delivery.sent, lastPushFailedCount: delivery.failed, lastBatchCount: batch.length, lastCancelReason: FieldValue.delete(), lastError: FieldValue.delete()
+
+    // Persist both the generated messages and a retryable push request before
+    // contacting devices. If FCM/Web Push is temporarily unavailable, the CHAR
+    // batch is not regenerated; the next worker poll retries this same push.
+    const batchWriter = db.batch();
+    messageRefs.forEach((messageRef, index) => batchWriter.set(messageRef, messagePayloads[index]));
+    batchWriter.set(pushQueueRef, {
+      type: 'char-push', status: 'pending', attemptCount: 0,
+      contextDocId: controlDoc.id, conversationId: id, conversationType: kind,
+      title, body, url: './index.html', tag: pushTag,
+      messageId: messageRefs[0].id, messageCount: batch.length,
+      createdAt, updatedAt: FieldValue.serverTimestamp()
     }, { merge: true });
-    console.log(`CHAR batch generated for UID ${uid.slice(0, 8)} / ${kind} conversation; messages=${batch.length}; devices=${delivery.sent}/${delivery.active}; lastGeneratedAt=${createdAt}; nextDueAt=${createdAt + interval * 60000}; interval=${interval}m`);
+    batchWriter.set(contextRef, {
+      recentMessages: previous.slice(-20),
+      lastGeneratedAt: createdAt,
+      lastScheduledAt: claim.dueAt,
+      lastScheduleLagMs: Math.max(0, createdAt - claim.dueAt),
+      lastSkippedScheduleSlots: fixedSchedule.skippedSlots,
+      nextDueAt: fixedSchedule.nextDueAt,
+      scheduledIntervalMinutes: interval,
+      scheduleAnchorAt: claim.sameSchedule
+        ? (Number(context.scheduleAnchorAt) || claim.dueAt)
+        : (Number(context.lastGeneratedAt) || claim.dueAt),
+      lastMessageId: messageRefs.at(-1).id,
+      lockUntil: 0,
+      lastRunStatus: 'generated-push-pending',
+      lastBatchCount: batch.length,
+      lastCancelReason: FieldValue.delete(),
+      lastError: FieldValue.delete()
+    }, { merge: true });
+    await batchWriter.commit();
+
+    const delivery = await deliverQueuedCharPush(uid, pushQueueRef, {
+      type: 'char-push', contextDocId: controlDoc.id, conversationId: id, conversationType: kind,
+      title, body, url: './index.html', tag: pushTag, messageId: messageRefs[0].id, messageCount: batch.length,
+      attemptCount: 0
+    });
+    console.log(`CHAR batch generated for UID ${uid.slice(0, 8)} / ${kind} conversation; messages=${batch.length}; devices=${delivery.sent}/${delivery.active}; scheduledAt=${claim.dueAt}; generatedAt=${createdAt}; scheduleLagMs=${Math.max(0, createdAt - claim.dueAt)}; skippedSlots=${fixedSchedule.skippedSlots}; nextDueAt=${fixedSchedule.nextDueAt}; interval=${interval}m; pushStatus=${delivery.status}`);
     return true;
   } catch (error) {
     await contextRef.set({ lockUntil: 0, lastRunStatus: 'error', lastError: text(error?.message || 'generation failed', 240), lastAttemptAt: Date.now() }, { merge: true });
@@ -373,9 +501,10 @@ async function runConversation(uid, userName, settings, controlDoc, api) {
   }
 }
 async function run() {
+  const runnerStartedAt = Date.now();
   const userSnap = await db.collection('users').get();
   let failures = 0;
-  console.log('Background runner: users=', userSnap.size);
+  console.log(`Background runner started: source=${RUNNER_SOURCE}; startedAt=${runnerStartedAt}; users=${userSnap.size}.`);
   for (const userDoc of userSnap.docs) {
     const uid = userDoc.id;
     try {
@@ -389,6 +518,7 @@ async function run() {
         continue;
       }
       const settings = settingsSnap.data() || {};
+      await root.doc('settings').set({ lastWorkerCheckAt: runnerStartedAt, lastWorkerSource: RUNNER_SOURCE }, { merge: true });
       // Prefer the explicit flag written by newer clients. Fall back to `enabled`
       // for older V28–V36 installs. This is the cloud-background switch only;
       // foregroundAutonomousEnabled is intentionally never consulted by this runner.
@@ -421,4 +551,9 @@ async function run() {
   }
   if (failures) throw new Error(`${failures} background conversation(s) failed; GitHub Actions will retry the runner.`);
 }
-run().then(() => { console.log('Background runner completed.'); process.exit(0); }).catch((error) => { console.error('Background runner fatal error:', text(error?.message || error, 300)); process.exit(1); });
+if (require.main === module) {
+  run().then((result) => { console.log('Background runner completed.', result || ''); process.exit(0); })
+    .catch((error) => { console.error('Background runner fatal error:', text(error?.message || error, 300)); process.exit(1); });
+} else {
+  module.exports = { run, calculateNextFixedDueAt };
+}
