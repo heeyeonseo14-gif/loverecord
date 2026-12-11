@@ -771,8 +771,15 @@
       }
       add('本机推送登记', registered ? ('已登记 · ' + (settings.pushTransport === 'web-push' ? 'iOS 标准 Web Push' : 'Android Firebase FCM')) : '尚未在 Firestore 确认登记', registered ? 'ok' : 'warn');
       add('后台保活总开关', settings.backgroundEnabled ? '已开启（本机设置；独立于前台自主发消息）' : '未开启（本机设置）', settings.backgroundEnabled ? 'ok' : 'info');
-      add('CHAR 云端同步', settings.cloudLastSyncError ? ('上次同步失败：' + String(settings.cloudLastSyncError).slice(0, 100)) : settings.cloudContextSyncedAt ? ('上次成功同步 ' + Number(settings.cloudConversationCount || 0) + ' 个聊天；仍需云端工作流执行') : '尚未同步角色/记忆/API 配置', settings.cloudLastSyncError ? 'warn' : settings.cloudContextSyncedAt ? 'ok' : 'warn');
-      add('云端定时任务', 'GitHub Actions 约每 5 分钟巡检一次；实际可能延迟，角色生成仍遵循聊天间隔', 'info');
+      add('CHAR 云端同步', settings.cloudLastSyncError ? ('上次同步失败：' + String(settings.cloudLastSyncError).slice(0, 100)) : settings.cloudContextSyncedAt ? ('上次成功同步 ' + Number(settings.cloudConversationCount || 0) + ' 个聊天；仍需云端工作进程执行') : '尚未同步角色/记忆/API 配置', settings.cloudLastSyncError ? 'warn' : settings.cloudContextSyncedAt ? 'ok' : 'warn');
+      try {
+        const cloudSettingsSnap = await dbFor().collection('users').doc(currentUser.uid).collection('background').doc('settings').get();
+        const cloudSettings = cloudSettingsSnap.exists ? (cloudSettingsSnap.data() || {}) : {};
+        const lastWorkerCheckAt = Number(cloudSettings.lastWorkerCheckAt) || 0;
+        const lastWorkerSource = String(cloudSettings.lastWorkerSource || '未知执行器');
+        add('云端最近巡检', lastWorkerCheckAt ? (new Date(lastWorkerCheckAt).toLocaleString('zh-CN', { hour12: false }) + ' · ' + lastWorkerSource) : '尚未收到云端工作进程心跳', lastWorkerCheckAt ? 'ok' : 'warn');
+      } catch (error) { add('云端最近巡检', '读取失败：' + (error?.message || error), 'warn'); }
+      add('云端定时任务', 'GitHub Actions 免费模式约每 5 分钟巡检，可能延迟或漏触发；可选 Cloud Scheduler + Cloud Run 提高调度稳定性。', 'info');
       const passed = checks.filter((x) => x.level === 'ok').length;
       const pending = checks.filter((x) => x.level === 'warn').length;
       if (summary) summary.textContent = '检测完成 · ' + passed + ' 项通过 · ' + pending + ' 项待处理';

@@ -2133,7 +2133,7 @@ html.lr-lock-active #loveIntro *{animation-play-state:paused!important}
         <select id="lrBackgroundTimezone"><option value="Asia/Shanghai" selected>中国 · 上海（UTC+8）</option><option value="Asia/Kuala_Lumpur">马来西亚 · 吉隆坡（UTC+8）</option><option value="Asia/Singapore">新加坡（UTC+8）</option><option value="Asia/Hong_Kong">中国香港（UTC+8）</option><option value="Asia/Taipei">中国台湾 · 台北（UTC+8）</option><option value="Asia/Tokyo">日本 · 东京（UTC+9）</option><option value="Asia/Seoul">韩国 · 首尔（UTC+9）</option><option value="Asia/Bangkok">泰国 · 曼谷（UTC+7）</option><option value="Asia/Dubai">阿联酋 · 迪拜（UTC+4）</option><option value="Europe/London">英国 · 伦敦</option><option value="Europe/Paris">法国 · 巴黎</option><option value="America/New_York">美国 · 纽约</option><option value="America/Los_Angeles">美国 · 洛杉矶</option><option value="Australia/Sydney">澳大利亚 · 悉尼</option><option value="UTC">UTC</option></select>
         <label for="lrBackgroundMessagesPerRun">后台每轮主动消息数</label>
         <select id="lrBackgroundMessagesPerRun"><option value="2-3" selected>自然发送 2–3 条</option><option value="1">每轮 1 条</option></select>
-        <div class="settings-help">免费方案使用 GitHub Actions 约每 5 分钟巡检一次，到期后尽快执行并保留失败重试。GitHub 定时任务可能延迟或漏触发，不能保证严格在第 15 分钟整送达；不需要绑定银行卡或升级 Firebase Blaze。</div>
+        <div class="settings-help">CHAR 使用固定间隔时间轴：例如 15 分钟就是按原定时段推进，不会因你回复或角色发言而重新计时。若云端执行迟到，会跳过已经错过的时段，不会连续补发多轮；生成失败则保留到期任务，等待下一轮重试。免费模式由 GitHub Actions 约每 5 分钟巡检，可能延迟或漏触发，不能保证准点；可选部署 ZIP 内的 Cloud Scheduler + Cloud Run（需要关联 Google Cloud Billing）以提高调度稳定性。</div>
         <label class="lr-background-toggle"><span><strong>夜间免打扰</strong><small>只有主动开启时才暂停消息；默认关闭，避免无意中阻断定时联系。</small></span><input id="lrBackgroundQuietEnabled" type="checkbox"></label>
         <div class="lr-background-time-row"><label>开始 <input id="lrBackgroundQuietStart" type="time" value="23:00"></label><label>结束 <input id="lrBackgroundQuietEnd" type="time" value="08:00"></label></div>
         <button class="btn" id="lrBackgroundSavePrefs" type="button">保存后台活动设置</button>
@@ -2145,7 +2145,7 @@ html.lr-lock-active #loveIntro *{animation-play-state:paused!important}
         <div id="lrBackgroundCheckDetails" class="lr-background-check-details" aria-live="polite">点击「测试后台运行状态」，检查 Firebase、匿名身份、通知权限和本机推送登记。</div>
         <div class="settings-diagnostic-row"><span>CHAR 云端活动</span><strong id="lrBackgroundAiStatus">等待角色云端同步</strong></div>
       </div>
-      <p class="settings-help">Android：建议使用最新版 Chrome 并允许网站通知。iPhone / iPad：需 iOS / iPadOS 16.4 或更新版本，在 Safari 中点「分享 → 添加到主屏幕」，再从主屏幕图标打开 LOVE RECORD 并启用通知；普通 Safari 标签页不会接收此类 Web Push。CHAR 云端任务由 GitHub Actions 定时执行，不依赖 Firebase Cloud Functions。系统专注模式、省电策略、断网或推送服务延迟仍可能影响送达时间。</p>
+      <p class="settings-help">Android：建议使用最新版 Chrome 并允许网站通知。iPhone / iPad：需 iOS / iPadOS 16.4 或更新版本，在 Safari 中点「分享 → 添加到主屏幕」，再从主屏幕图标打开 LOVE RECORD 并启用通知；普通 Safari 标签页不会接收此类 Web Push。云端 CHAR 可由 GitHub Actions 免费巡检，或选用 Cloud Scheduler + Cloud Run；两者都不是秒级硬实时系统。系统专注模式、省电策略、断网或推送服务延迟仍可能影响送达时间。</p>
       <p class="settings-help">首次启用还需要发布按 UID 隔离的 Firestore Rules，并在 GitHub Actions Secrets 中添加 Firebase 服务账户 JSON（只保存在 GitHub Secret，绝不能放入仓库或发给他人）。AI API 调用费用由你当前使用的 API 服务商决定。</p>
     </div>
     <div class="card settings-info-card"><button class="settings-accordion" id="settingsDiagnosticsToggle" type="button" aria-expanded="false"><span><strong>运行环境与诊断</strong><small>普通用户可保持折叠，需要排查问题时再展开</small></span><span class="settings-accordion-mark">＋</span></button>

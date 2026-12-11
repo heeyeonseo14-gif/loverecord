@@ -1,0 +1,10 @@
+.git
+.github
+**/node_modules
+*.zip
+*.log
+.env
+.env.*
+*service-account*.json
+firebase-adminsdk*.json
+.DS_Store
