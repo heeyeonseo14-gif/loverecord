@@ -28,12 +28,14 @@ jobs:
           node-version: "24"
           package-manager-cache: false
 
-      - name: Install Firebase Admin SDK
+      - name: Install background delivery dependencies
         run: npm install --prefix functions --omit=dev --no-audit --no-fund
 
       - name: Run cloud CHAR background tasks
         env:
           FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          LR_WEBPUSH_VAPID_PRIVATE_KEY: ${{ secrets.LR_WEBPUSH_VAPID_PRIVATE_KEY }}
+          LR_WEBPUSH_VAPID_PUBLIC_KEY: ${{ secrets.LR_WEBPUSH_VAPID_PUBLIC_KEY }}
         run: |
           for attempt in 1 2 3; do
             echo "Background runner attempt ${attempt}/3"
