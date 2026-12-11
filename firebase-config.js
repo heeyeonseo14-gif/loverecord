@@ -16,3 +16,7 @@ self.LR_FIREBASE_CONFIG = {
 // → Cloud Messaging → Web Push certificates. Leave blank until configured.
 self.LR_FIREBASE_VAPID_KEY = 'BFkC4_SDJTsNKNJJyRsW_-bOx2pUmqycmlwmXOdSWrkQBw5U4b1AI2i8ZRNS6zST5-WaVU5vapRHAbU1ZSW0B2A';
 self.LR_FIREBASE_FUNCTIONS_REGION = 'asia-southeast1';
+
+// Standard Web Push VAPID public key for iOS/iPadOS Home Screen web apps.
+// The matching private key must stay in GitHub Actions Secrets only.
+self.LR_WEBPUSH_VAPID_PUBLIC_KEY = 'BL64MLYWkPfbAUooYO16P_UeSFLGFl6-TsP0I0xiqKbPjqWrq5KCNzMdP_ObA-yXRlWP8zGlGERWsY7dNYGyFRQ';

@@ -7,7 +7,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="LOVE RECORD">
-<link rel="manifest" href="./manifest.json?v=118">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="manifest" href="./manifest.json?v=120">
 <link rel="icon" href="./icon-192.png">
 <link rel="stylesheet" href="./home-fixed-layout-v1.css?v=11">
 <title>LOVE RECORD</title>
@@ -2113,7 +2115,7 @@ html.lr-lock-active #loveIntro *{animation-play-state:paused!important}
     <div class="card settings-info-card" id="lrBackgroundCard">
       <div class="settings-section-kicker">BACKGROUND &amp; PUSH</div>
       <h3>后台活动与消息推送</h3>
-      <p>通过 Firebase Cloud Messaging 接收后台通知。即使 LOVE RECORD 页面不在前台，也可以由系统推送唤醒通知。</p>
+      <p>LOVE RECORD 关闭或处于后台时，由云端向已登记设备发送通知。Android 使用 Firebase FCM；iPhone / iPad 使用标准 Web Push。</p>
       <div class="settings-diagnostic-row"><span>推送接入状态</span><strong id="lrBackgroundStatus">等待 Firebase 配置</strong></div>
       <button class="btn primary" id="lrBackgroundEnable" type="button">启用本机后台通知</button>
       <div class="lr-background-preferences">
@@ -2136,14 +2138,14 @@ html.lr-lock-active #loveIntro *{animation-play-state:paused!important}
         <div class="lr-background-time-row"><label>开始 <input id="lrBackgroundQuietStart" type="time" value="23:00"></label><label>结束 <input id="lrBackgroundQuietEnd" type="time" value="08:00"></label></div>
         <button class="btn" id="lrBackgroundSavePrefs" type="button">保存后台活动设置</button>
         <button class="btn primary" id="lrBackgroundSyncContext" type="button">同步角色资料与近期记忆到云端</button>
-        <div class="settings-help">只有明确授权后，才会同步已开启后台保活的聊天角色设定、最近 20 条文字消息和当前 AI API 配置；图片、语音及附件不会上传。API Key 将保存在当前 UID 的 Firebase 私有数据路径中。</div>
+        <div class="settings-help">只有明确授权后，才会同步已开启后台保活的聊天角色设定、最近 20 条文字消息和当前 AI API 配置；图片、语音及附件不会上传。API Key 保存在当前 UID 的 Firebase 私有数据路径中。同步会自动修复此前残留的聊天删除标记。</div>
         <button class="btn" id="lrBackgroundTestPush" type="button">发送测试通知</button>
         <button class="btn primary" id="lrBackgroundRunCheck" type="button">测试后台运行状态</button>
         <div class="settings-diagnostic-row"><span>后台检测结果</span><strong id="lrBackgroundCheckSummary" role="status" aria-live="polite">尚未检测</strong></div>
         <div id="lrBackgroundCheckDetails" class="lr-background-check-details" aria-live="polite">点击「测试后台运行状态」，检查 Firebase、匿名身份、通知权限和本机推送登记。</div>
         <div class="settings-diagnostic-row"><span>CHAR 云端活动</span><strong id="lrBackgroundAiStatus">等待角色云端同步</strong></div>
       </div>
-      <p class="settings-help">网页关闭后由 Firebase Cloud Messaging / Service Worker 接收通知；CHAR 云端任务由公开仓库的 GitHub Actions 定时执行，不依赖 Firebase Cloud Functions。Android 强制停止 Chrome、断网或系统限制推送时，无法保证即时送达。</p>
+      <p class="settings-help">Android：建议使用最新版 Chrome 并允许网站通知。iPhone / iPad：需 iOS / iPadOS 16.4 或更新版本，在 Safari 中点「分享 → 添加到主屏幕」，再从主屏幕图标打开 LOVE RECORD 并启用通知；普通 Safari 标签页不会接收此类 Web Push。CHAR 云端任务由 GitHub Actions 定时执行，不依赖 Firebase Cloud Functions。系统专注模式、省电策略、断网或推送服务延迟仍可能影响送达时间。</p>
       <p class="settings-help">首次启用还需要发布按 UID 隔离的 Firestore Rules，并在 GitHub Actions Secrets 中添加 Firebase 服务账户 JSON（只保存在 GitHub Secret，绝不能放入仓库或发给他人）。AI API 调用费用由你当前使用的 API 服务商决定。</p>
     </div>
     <div class="card settings-info-card"><button class="settings-accordion" id="settingsDiagnosticsToggle" type="button" aria-expanded="false"><span><strong>运行环境与诊断</strong><small>普通用户可保持折叠，需要排查问题时再展开</small></span><span class="settings-accordion-mark">＋</span></button>
@@ -3725,13 +3727,14 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPro
 $('installBtn').onclick=async()=>{if(!deferredPrompt){toast('请打开浏览器菜单 → 添加到主屏幕');return}deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;$('installBox').classList.remove('show')};
 window.addEventListener('appinstalled',()=>{$('installBox').classList.remove('show');toast('已经加入主屏幕啦')});
  
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=31',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=33',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
 
 // Explicitly selected background context provider. Only text/profile fields are exported.
 window.__LOVE_RECORD_GET_BACKGROUND_CONTEXT = async (options = {}) => {
   await Promise.all([window.__lrLongStorageReady, window.__lrChatStorageReady, window.__LOVE_RECORD_PEOPLE_READY, window.__lrChatContactsReady].filter(Boolean).map(p => Promise.resolve(p).catch(() => {})));
   const apiConfig = { apiBase: String(state.apiBase || '').trim(), apiKey: String(state.apiKey || '').trim(), apiModel: String(state.apiModel || '').trim() };
   const conversations = [];
+  const unresolvedControls = [];
   const people = Array.isArray(state.people) ? state.people : [];
   const controls = (window.LRBackground?.getEnabledControls?.() || []).slice();
   if (options?.includeForeground) {
@@ -3749,7 +3752,7 @@ window.__LOVE_RECORD_GET_BACKGROUND_CONTEXT = async (options = {}) => {
   for (const control of controls.filter(x => x.type === 'single')) {
     const id = String(control.conversationId || '');
     const person = people.find(x => String(x.id) === id);
-    if (!person) continue;
+    if (!person) { unresolvedControls.push(id); continue; }
     const meta = typeof chatMeta === 'function' ? chatMeta(id) : {};
     const persona = selfPersonas.find(x => String(x.id) === String(meta.personaId || '')) || null;
     const world = worlds.find(x => String(x.id) === String(meta.worldId || '')) || null;
@@ -3762,7 +3765,7 @@ window.__LOVE_RECORD_GET_BACKGROUND_CONTEXT = async (options = {}) => {
       timeZone: String(meta.timeZone || (JSON.parse(localStorage.getItem('lr-background-settings-v1')||'{}').timezone) || 'Asia/Shanghai'),
       strongTimeAwarenessEnabled: meta.strongTimeAwarenessEnabled !== false,
       intervalMinutes: meta.backgroundIntervalMinutes || null,
-      backgroundActivityEnabled: meta.backgroundActivityEnabled === true,
+      backgroundActivityEnabled: control.enabled === true && control.backgroundEnabled !== false,
       foregroundAutonomousEnabled: meta.foregroundAutonomousEnabled === true,
       foregroundIntervalMinutes: Math.min(30, Math.max(1, Number(meta.foregroundIntervalMinutes) || 2)),
       foregroundMessagesPerRun: String(meta.foregroundMessagesPerRun || '2-3'),
@@ -3781,7 +3784,7 @@ window.__LOVE_RECORD_GET_BACKGROUND_CONTEXT = async (options = {}) => {
       conversations.push(...groupSnapshots.filter(x => allowedGroups.has(String(x.conversationId))));
     }
   }
-  return { userName: String(state.name || '用户'), apiConfig, conversations };
+  return { userName: String(state.name || '用户'), apiConfig, conversations, unresolvedControls };
 };
 
 (async()=>{state.language='zh';ensureSelfPersonas();ensureWorldData();if(state.activeSpaceId&&state.spaces.some(x=>x.id===state.activeSpaceId)){activeSpaceId=state.activeSpaceId;state.events=(state.spaces.find(x=>x.id===activeSpaceId)?.events||[]).slice()}await openDB();renderHome();renderMemories();renderSettings();renderSpacePeople();renderScene();applyLanguage()})();
@@ -4149,8 +4152,8 @@ body.lr-user-app-open{overflow:hidden}
 <script src="./lr-group-chat-v1.js?v=46"></script>
   <script src="./lr-call-system-v1.js?v=8"></script>
 <script src="./lr-sticker-center-v1.js?v=6"></script>
-<script src="./firebase-config.js?v=7"></script>
-<script src="./lr-background-v1.js?v=15"></script>
+<script src="./firebase-config.js?v=9"></script>
+<script src="./lr-background-v1.js?v=17"></script>
 <script src="./lr-messaging-enhancements-v1.js?v=4"></script>
 
 <style id="lr-dream-fate-launcher-icon-v1">

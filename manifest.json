@@ -1,1 +1,29 @@
-{"name":"LOVE RECORD","short_name":"LOVE RECORD","start_url":"./index.html","scope":"./","display":"standalone","background_color":"#f7f3f9","theme_color":"#f7f3f9","description":"LOVE RECORD · Your little world","icons":[{"src":"./icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},{"src":"./icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"}]}
+{
+  "name": "LOVE RECORD",
+  "short_name": "LOVE RECORD",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f3f9",
+  "theme_color": "#f7f3f9",
+  "description": "LOVE RECORD · Your little world · Android and iOS Home Screen web app",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "id": "./index.html",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ]
+}
