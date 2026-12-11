@@ -7,6 +7,7 @@
  * FIREBASE_SERVICE_ACCOUNT_JSON repository secret. Never commit credentials.
  */
 const admin = require('../functions/node_modules/firebase-admin');
+const webPush = require('../functions/node_modules/web-push');
 
 const PROJECT_ID = 'love-record-0928';
 const SERVICE_ACCOUNT_RAW = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
@@ -22,6 +23,10 @@ admin.initializeApp({ credential: admin.credential.cert(serviceAccount), project
 const db = admin.firestore();
 const messaging = admin.messaging();
 const FieldValue = admin.firestore.FieldValue;
+const WEBPUSH_PUBLIC_KEY = process.env.LR_WEBPUSH_VAPID_PUBLIC_KEY || '';
+const WEBPUSH_PRIVATE_KEY = process.env.LR_WEBPUSH_VAPID_PRIVATE_KEY || '';
+const webPushConfigured = !!(WEBPUSH_PUBLIC_KEY && WEBPUSH_PRIVATE_KEY);
+if (webPushConfigured) webPush.setVapidDetails('https://github.com/heeyeonseo14-gif/loverecord', WEBPUSH_PUBLIC_KEY, WEBPUSH_PRIVATE_KEY);
 
 function text(value, max = 12000) { return String(value ?? '').slice(0, max); }
 function minuteOfDay(value) {
@@ -177,11 +182,41 @@ function parseGroupBatch(raw, members, max = 3) {
 async function sendToUserDevices(uid, payload) {
   const snap = await db.collection(`users/${uid}/devices`).where('active', '==', true).limit(30).get();
   let successes = 0;
+  let failed = 0;
   const data = Object.fromEntries(Object.entries(payload).map(([k, v]) => [k, String(v ?? '')]));
   for (const doc of snap.docs) {
-    const token = text(doc.data()?.token, 4096);
-    if (!token) continue;
+    const device = doc.data() || {};
     let delivered = false, invalid = false, lastError = null;
+    if (device.transport === 'web-push' || device.subscription?.endpoint) {
+      if (!webPushConfigured) {
+        lastError = new Error('缺少 LR_WEBPUSH_VAPID_PRIVATE_KEY / LR_WEBPUSH_VAPID_PUBLIC_KEY GitHub Actions Secrets，无法发送 iOS Web Push。');
+      } else {
+        const pushPayload = JSON.stringify({ lrWebPush: true, data });
+        for (let attempt = 1; attempt <= 3; attempt++) {
+          try {
+            await webPush.sendNotification(device.subscription, pushPayload, { TTL: 300, urgency: 'high' });
+            successes++; delivered = true; break;
+          } catch (error) {
+            lastError = error;
+            const statusCode = Number(error?.statusCode || error?.status || 0);
+            if (statusCode === 404 || statusCode === 410) {
+              invalid = true;
+              await doc.ref.set({ active: false, invalidAt: FieldValue.serverTimestamp(), lastDeliveryError: `web-push-${statusCode}` }, { merge: true });
+              break;
+            }
+            if (attempt < 3) await new Promise(resolve => setTimeout(resolve, attempt * 3000));
+          }
+        }
+      }
+      if (!delivered && !invalid) {
+        failed++;
+        console.warn('Standard Web Push delivery failed:', text(lastError?.message || 'unknown-error', 180));
+        await doc.ref.set({ lastDeliveryError: text(lastError?.message || 'web-push-unknown-error', 180), lastDeliveryAttemptAt: FieldValue.serverTimestamp() }, { merge: true }).catch(() => {});
+      }
+      continue;
+    }
+    const token = text(device.token, 4096);
+    if (!token) continue;
     for (let attempt = 1; attempt <= 3; attempt++) {
       try {
         await messaging.send({ token, data, webpush: { headers: { Urgency: 'high' } } });
@@ -201,11 +236,12 @@ async function sendToUserDevices(uid, payload) {
       }
     }
     if (!delivered && !invalid) {
+      failed++;
       console.warn('FCM delivery failed after 3 attempts:', lastError?.code || 'unknown-error');
       await doc.ref.set({ lastDeliveryError: text(lastError?.code || lastError?.message || 'unknown-error', 180), lastDeliveryAttemptAt: FieldValue.serverTimestamp() }, { merge: true }).catch(() => {});
     }
   }
-  return successes;
+  return { sent: successes, active: snap.size, failed };
 }
 async function processTestRequests(uid) {
   const queue = db.collection(`users/${uid}/background/requests/queue`);
@@ -214,11 +250,12 @@ async function processTestRequests(uid) {
     const req = doc.data() || {};
     if (req.type !== 'test-push') continue;
     try {
-      const count = await sendToUserDevices(uid, {
-        title: 'LOVE RECORD', body: '后台通知测试成功。你可以在手机通知栏看到这条消息。',
+      const result = await sendToUserDevices(uid, {
+        title: 'LOVE RECORD · 云端推送测试成功', body: '这条通知由 GitHub Actions 从云端发送，说明本机通知订阅与云端发送链路已连通。',
         url: './index.html', conversationId: '', conversationType: 'single', tag: 'lr-background-test', messageId: ''
       });
-      await doc.ref.set({ status: count ? 'sent' : 'no-active-device', sentDeviceCount: count, completedAt: FieldValue.serverTimestamp() }, { merge: true });
+      const status = result.sent ? 'sent' : result.active ? 'failed' : 'no-active-device';
+      await doc.ref.set({ status, sentDeviceCount: result.sent, activeDeviceCount: result.active, failedDeviceCount: result.failed, error: status === 'failed' ? '存在已登记设备，但云端推送发送失败；请检查 Actions Secrets、FCM/Web Push 配置及日志。' : FieldValue.delete(), completedAt: FieldValue.serverTimestamp() }, { merge: true });
     } catch (error) {
       await doc.ref.set({ status: 'failed', error: text(error?.message || 'send failed', 240), completedAt: FieldValue.serverTimestamp() }, { merge: true });
       console.warn('Test push request failed:', text(error?.message || error, 180));
@@ -252,12 +289,15 @@ async function runConversation(uid, userName, settings, controlDoc, api) {
   const control = controlDoc.data() || {};
   const kind = control.type === 'group' ? 'group' : 'single';
   const id = text(control.conversationId, 180);
-  if (!id || control.enabled !== true || control.backgroundEnabled === false) return true;
+  if (!id || control.enabled !== true || control.backgroundEnabled === false || control.deletedLocally === true) {
+    if (control.deletedLocally === true) console.log(`Skip ${kind} ${id.slice(0,24)}: control still has deletedLocally=true; waiting for a fresh client sync to restore it.`);
+    return true;
+  }
   const contextRef = db.doc(`users/${uid}/background/conversations/items/${controlDoc.id}`);
   const contextSnap = await contextRef.get();
   if (!contextSnap.exists) { console.log(`Skip ${kind} ${id.slice(0, 24)}: cloud context missing.`); return true; }
   const context = contextSnap.data() || {};
-  if (context.enabled !== true || context.conversationId !== id || context.type !== kind) { console.log(`Skip ${kind} ${id.slice(0, 24)}: context disabled or mismatched.`); return true; }
+  if (context.enabled !== true || context.deletedLocally === true || context.conversationId !== id || context.type !== kind) { console.log(`Skip ${kind} ${id.slice(0, 24)}: context disabled, locally deleted, or mismatched; enabled=${context.enabled === true}; deletedLocally=${context.deletedLocally === true}.`); return true; }
   const perConversationInterval = Number(control.intervalMinutes);
   const globalDefaultInterval = Number(settings.intervalMinutes) || 120;
   const selectedInterval = Number.isFinite(perConversationInterval) && perConversationInterval > 0 ? perConversationInterval : globalDefaultInterval;
@@ -275,9 +315,23 @@ async function runConversation(uid, userName, settings, controlDoc, api) {
     // A contact/group may be deleted while the AI request is in flight. Re-check
     // both authoritative Firestore records before persisting or pushing anything.
     const [freshControl, freshContext] = await Promise.all([controlDoc.ref.get(), contextRef.get()]);
-    if (!freshControl.exists || freshControl.data()?.enabled !== true || freshControl.data()?.backgroundEnabled === false || !freshContext.exists || freshContext.data()?.enabled !== true || freshContext.data()?.deletedLocally === true) {
-      await contextRef.set({ lockUntil:0, lastRunStatus:'cancelled-disabled-before-send', lastCancelledAt:Date.now() }, { merge:true });
-      console.log(`Discard ${kind} ${id.slice(0,24)}: conversation was disabled/deleted during AI generation; no message or push sent.`);
+    const controlNow = freshControl.data() || {};
+    const contextNow = freshContext.data() || {};
+    const cancelReasons = [];
+    if (!freshControl.exists) cancelReasons.push('control-missing');
+    else {
+      if (controlNow.enabled !== true) cancelReasons.push('control-disabled');
+      if (controlNow.backgroundEnabled === false) cancelReasons.push('control-background-off');
+      if (controlNow.deletedLocally === true) cancelReasons.push('control-deletedLocally');
+    }
+    if (!freshContext.exists) cancelReasons.push('context-missing');
+    else {
+      if (contextNow.enabled !== true) cancelReasons.push('context-disabled');
+      if (contextNow.deletedLocally === true) cancelReasons.push('context-deletedLocally');
+    }
+    if (cancelReasons.length) {
+      await contextRef.set({ lockUntil:0, lastRunStatus:'cancelled-disabled-before-send', lastCancelReason:cancelReasons.join(','), lastCancelledAt:Date.now() }, { merge:true });
+      console.log(`Discard ${kind} ${id.slice(0,24)}: ${cancelReasons.join(',')}; no message or push sent.`);
       return true;
     }
     const createdAt = Date.now();
@@ -296,7 +350,7 @@ async function runConversation(uid, userName, settings, controlDoc, api) {
     const first = batch[0];
     const title = kind === 'group' ? (text(context.name || '群聊', 80) + ' · ' + first.senderName) : text(context.person?.name || '角色', 80);
     const body = first.text.slice(0, 116) + (batch.length > 1 ? `（还有 ${batch.length - 1} 条新消息）` : '');
-    const deviceCount = await sendToUserDevices(uid, {
+    const delivery = await sendToUserDevices(uid, {
       title, body, url: './index.html', conversationId: id, conversationType: kind,
       tag: `lr-char-${kind}-${id.slice(0, 32)}-${createdAt.toString(36)}`,
       messageId: messageRefs[0].id, messageCount: batch.length
@@ -307,10 +361,10 @@ async function runConversation(uid, userName, settings, controlDoc, api) {
     }
     await contextRef.set({
       recentMessages: previous.slice(-20), lastGeneratedAt: createdAt, nextDueAt: createdAt + interval * 60000, scheduledIntervalMinutes: interval, lastMessageId: messageRefs.at(-1).id,
-      lockUntil: 0, lastRunStatus: deviceCount ? 'sent' : 'generated-no-device',
-      lastDeviceCount: deviceCount, lastBatchCount: batch.length, lastError: FieldValue.delete()
+      lockUntil: 0, lastRunStatus: delivery.sent ? 'sent' : delivery.active ? 'generated-push-failed' : 'generated-no-device',
+      lastDeviceCount: delivery.sent, lastActiveDeviceCount: delivery.active, lastPushSentCount: delivery.sent, lastPushFailedCount: delivery.failed, lastBatchCount: batch.length, lastCancelReason: FieldValue.delete(), lastError: FieldValue.delete()
     }, { merge: true });
-    console.log(`CHAR batch generated for UID ${uid.slice(0, 8)} / ${kind} conversation; messages=${batch.length}; devices=${deviceCount}; lastGeneratedAt=${createdAt}; nextDueAt=${createdAt + interval * 60000}; interval=${interval}m`);
+    console.log(`CHAR batch generated for UID ${uid.slice(0, 8)} / ${kind} conversation; messages=${batch.length}; devices=${delivery.sent}/${delivery.active}; lastGeneratedAt=${createdAt}; nextDueAt=${createdAt + interval * 60000}; interval=${interval}m`);
     return true;
   } catch (error) {
     await contextRef.set({ lockUntil: 0, lastRunStatus: 'error', lastError: text(error?.message || 'generation failed', 240), lastAttemptAt: Date.now() }, { merge: true });
