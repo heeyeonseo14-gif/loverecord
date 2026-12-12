@@ -5,7 +5,7 @@ const SOURCES=['netease','joox','bilibili'];
 const MUSIC_API='https://music-api.gdstudio.xyz/api.php';
 // Shared LOVE RECORD music proxy. Change this single constant only when the developer migrates the service.
 const MUSIC_PROXY_API='https://love-record-music-proxy.vercel.app/api/music';
-let db,audio,tracks=[],current=null,queue=[],history=[],objectUrl=null,onlineResults=[],coverData='',lyricsLines=[],activeLyricIndex=-1,togetherIds=[],playRequestId=0;
+let db,audio,tracks=[],current=null,queue=[],history=[],objectUrl=null,onlineResults=[],coverData='',lyricsLines=[],activeLyricIndex=-1,togetherIds=[],playRequestId=0,fallbackNoticeShown=false;
 const $=id=>document.getElementById(id);
 function req(r){return new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
 function openDB(){return new Promise((res,rej)=>{const r=indexedDB.open(DB);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains(STORE))d.createObjectStore(STORE,{keyPath:'id'});if(!d.objectStoreNames.contains(META))d.createObjectStore(META,{keyPath:'key'})};r.onsuccess=()=>{db=r.result;res()};r.onerror=()=>rej(r.error)})}
@@ -131,6 +131,7 @@ async function apiJson(url,{timeoutMs=20000,retries=1}={}){
    try{data=JSON.parse(text)}catch{
     const error=new Error('内置音乐服务返回的数据格式无法识别');error.status=response.status;throw error;
    }
+   if(data?.failedOver&&!fallbackNoticeShown){fallbackNoticeShown=true;toast('主音乐线路暂时不可用，已自动切换 GD Studio 备用域名 ♡')}
    if(!response.ok||data?.ok===false||data?.error){
     const detail=data?.error||data?.message||`音乐服务 HTTP ${response.status}`;
     const error=new Error(typeof detail==='string'?detail:JSON.stringify(detail));
@@ -146,7 +147,7 @@ async function apiJson(url,{timeoutMs=20000,retries=1}={}){
     lastError=new Error('暂时无法连接 LOVE RECORD 内置音乐服务，请检查网络后重试');lastError.status=0;
    }else lastError=error;
    const status=Number(lastError.status||lastError.upstreamStatus||0);
-   const retryable=[0,502,503,504].includes(status);
+   const retryable=[0,503,504].includes(status);
    if(attempt<retries&&retryable){await new Promise(resolve=>setTimeout(resolve,650*(attempt+1)));continue;}
    throw lastError;
   }finally{clearTimeout(timer)}
@@ -166,7 +167,7 @@ async function searchOnline(){
    try{batches.push({source,items:normalizeList(await apiJson(u.toString()),source),error:null})}
    catch(error){
     batches.push({source,items:[],error});
-    if(/暂时无法连接 LOVE RECORD 内置音乐服务|内置音乐服务请求超时|请求过于频繁/.test(error.message))break;
+    if(/暂时无法连接 LOVE RECORD 内置音乐服务|内置音乐服务请求超时|请求过于频繁|GD Studio 的官方音乐接口暂时都无法连接/.test(error.message))break;
    }
   }
   onlineResults=batches.flatMap(x=>x.items);
@@ -198,7 +199,7 @@ async function resolveOnline(t){
  // A saved stream URL is reusable only when we recorded its resolution time.
  // Older versions persisted URLs without an expiry timestamp; refresh those.
  const resolvedAt=Number(t.urlResolvedAt||0);
- if(t.url&&/^https?:\/\//i.test(t.url)&&resolvedAt>0&&Date.now()-resolvedAt<=90000)return t.url;
+ if(t.url&&/^https?:\/\//i.test(t.url)&&resolvedAt>0&&Date.now()-resolvedAt<=15000)return t.url;
  // Current GD Studio docs identify `id` as track_id and mark `url_id` deprecated.
  const trackId=t.remoteId||t.id;
  if(!trackId)throw new Error('缺少歌曲编号，请重新搜索后再试');
@@ -210,7 +211,7 @@ async function resolveOnline(t){
    const url=data?.url||data?.data?.url||data?.data?.play_url||data?.music_url||data?.data?.music_url||(typeof data==='string'?data:'');
    if(url&&/^https?:\/\//i.test(url))return url;
    lastError=new Error('该来源暂时没有可用的播放地址');
-  }catch(error){lastError=error;if(/无法连接音乐服务|连接音乐服务超时|请求过于频繁|暂时不可用|HTTP \d{3}/.test(error.message))throw error;}
+  }catch(error){lastError=error;if(/无法连接音乐服务|连接音乐服务超时|请求过于频繁|暂时不可用|官方音乐接口暂时都无法连接|HTTP \d{3}/.test(error.message))throw error;}
  }
  throw lastError||new Error('该来源暂时没有可用的播放地址');
 }
@@ -255,7 +256,7 @@ async function playTrack(t){
 function toggle(){
  if(!current){if(tracks[0])playTrack(tracks[0].kind==='online'?tracks[0]:{...tracks[0],kind:'local'});else if(queue.length)next();else toast('请先添加或搜索歌曲');return}
  if(audio.paused){
-  const expiredOnline=current.kind==='online'&&(!audio.src||!current.url||Date.now()-Number(current.urlResolvedAt||0)>90000);
+  const expiredOnline=current.kind==='online'&&(!audio.src||!current.url||Date.now()-Number(current.urlResolvedAt||0)>15000);
   if(expiredOnline){playTrack(current);return}
   audio.play().then(setButtons).catch(error=>{
    if(current?.kind==='online'&&(audio.error?.code===4||error?.name==='NotSupportedError')){
@@ -502,7 +503,7 @@ function init(){
  };
  openDB().then(async()=>{
   await loadVinylCover();const saved=await loadState();await all();await loadTogether();
-  if(saved){if(saved.kind==='local'){const t=tracks.find(x=>x.id===saved.id);if(t){current={...t,kind:'local'};objectUrl=URL.createObjectURL(t.blob);audio.src=objectUrl;updateLabels(current)}}else{current={...saved,kind:'online'};const fresh=!!saved.url&&Date.now()-Number(saved.urlResolvedAt||0)<=90000;if(fresh)audio.src=saved.url;else{current.url='';current.urlResolvedAt=0}updateLabels(current)}}
+  if(saved){if(saved.kind==='local'){const t=tracks.find(x=>x.id===saved.id);if(t){current={...t,kind:'local'};objectUrl=URL.createObjectURL(t.blob);audio.src=objectUrl;updateLabels(current)}}else{current={...saved,kind:'online'};const fresh=!!saved.url&&Date.now()-Number(saved.urlResolvedAt||0)<=15000;if(fresh)audio.src=saved.url;else{current.url='';current.urlResolvedAt=0}updateLabels(current)}}
  }).catch(()=>toast('音乐库初始化失败'));
 }
 
