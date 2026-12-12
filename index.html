@@ -3337,12 +3337,17 @@ function applyLanguage(){
 
 function nav(page){
   const dock=document.querySelector('.nav');
-  if(page==='music'){
-    if(dock)dock.style.setProperty('display','none');
-  }else if(page!=='space'){
+  if(page==='space'){
+    document.body.classList.add('lr-space-standalone');
+    if(dock){dock.style.setProperty('display','none','important');dock.style.setProperty('visibility','hidden','important');dock.style.setProperty('pointer-events','none','important');dock.setAttribute('aria-hidden','true')}
+  }else{
     document.body.classList.remove('lr-space-standalone');
-    if(dock){dock.style.removeProperty('display');dock.style.removeProperty('visibility');dock.style.removeProperty('pointer-events')}
-  }else if(dock){dock.style.removeProperty('display')}
+    if(dock){
+      dock.style.removeProperty('display');dock.style.removeProperty('visibility');dock.style.removeProperty('pointer-events');
+      dock.removeAttribute('aria-hidden');
+      if(page==='music')dock.style.setProperty('display','none','important');
+    }
+  }
   document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));
   const target=$(page);if(!target)return;
   target.classList.add('active');
@@ -4207,8 +4212,8 @@ if(loveIntro){
 </script>
 
 
-<script src="./space-v2.js?v=64"></script>
-<script src="./space-story-v1.js?v=19"></script>
+<script src="./space-v2.js?v=65"></script>
+<script src="./space-story-v1.js?v=20"></script>
 <script src="./games-v1.js?v=100"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script src="./farm-home-3d.js?v=28"></script>

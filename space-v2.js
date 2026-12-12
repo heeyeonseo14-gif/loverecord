@@ -126,7 +126,7 @@
     document.querySelectorAll('.page').forEach(page=>page.classList.toggle('active',page.id==='space'));
     document.body.classList.remove('launcher-open');
     document.body.classList.add('lr-space-standalone');
-    const nav=document.querySelector('.nav');if(nav)nav.style.setProperty('display','none','important');
+    const nav=document.querySelector('.nav');if(nav){nav.style.setProperty('display','none','important');nav.style.setProperty('visibility','hidden','important');nav.style.setProperty('pointer-events','none','important');nav.setAttribute('aria-hidden','true');}
     $('systemAppbar')?.classList.add('show');
     const appTitle=$('systemAppTitle');if(appTitle)appTitle.textContent='SPACE';
     window.scrollTo(0,0);
