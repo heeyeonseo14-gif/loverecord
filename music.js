@@ -41,15 +41,27 @@ async function readHomeWallpaper(){
   get.onsuccess=()=>resolve(typeof get.result==='string'?get.result:null);get.onerror=()=>reject(get.error);
  })}finally{appearanceDb.close()}
 }
+let lastMusicWallpaper='';
+let wallpaperSyncRunning=false;
 async function syncMusicBackground(){
- const page=$('music');if(!page)return;
+ const page=$('music');if(!page||wallpaperSyncRunning)return;
+ wallpaperSyncRunning=true;
  try{
   const image=await readHomeWallpaper();
-  if(image)page.style.setProperty('--lr-music-home-bg','url('+JSON.stringify(image)+')');
-  else page.style.removeProperty('--lr-music-home-bg');
+  const next=typeof image==='string'&&image?image:'';
+  if(next!==lastMusicWallpaper){
+   if(next)page.style.setProperty('--lr-music-home-bg','url('+JSON.stringify(next)+')');
+   else page.style.removeProperty('--lr-music-home-bg');
+   lastMusicWallpaper=next;
+   page.dataset.homeWallpaperSynced=next?'true':'false';
+  }
  }catch(error){console.warn('[LOVE RECORD MUSIC] homepage wallpaper sync failed:',error)}
+ finally{wallpaperSyncRunning=false}
 }
 window.LRMusicSyncBackground=syncMusicBackground;
+window.addEventListener('lr-home-wallpaper-updated',()=>syncMusicBackground());
+window.addEventListener('storage',event=>{if(event.key==='lr-home-wallpaper-revision')syncMusicBackground()});
+try{if('BroadcastChannel'in window){const wallpaperChannel=new BroadcastChannel('lr-home-wallpaper');wallpaperChannel.addEventListener('message',event=>{if(event.data?.type==='updated')syncMusicBackground()})}}catch(_){}
 function publishMusicState(){
  const cover=$('musicMainCover');
  const state={title:current?.title||'还没有播放歌曲',artist:current?(current.artist||current.source||'音乐'):'从你的音乐库选择一首歌',playing:!!(audio&&!audio.paused),cover:cover&&cover.getAttribute('src')?cover.src:'',currentTime:audio?.currentTime||0,duration:audio?.duration||0};
