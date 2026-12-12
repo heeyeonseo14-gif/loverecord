@@ -1,0 +1,10 @@
+SPACE CITY V19 · Mini People / Face Preview / Pixel Art Cleanup
+
+- Updated all adult, teen, child and elder avatar profiles to a compact mini-chibi proportion with a larger head and shorter body/legs.
+- Face, hair, torso, clothing, shoes and accessories all share one 420x630 SVG coordinate system.
+- Removed legacy CSS rules that enlarged the face/profile preview; resident cards and closet thumbnails now show the full character at small size.
+- Kept face editor preview at compact full-body size alongside the face controls.
+- Removed old river/road overlay divs, weather CSS dot/stripe overlays and room pseudo-element grid overlays; the environment uses its custom SVG path backdrops.
+- Retained existing separate male/female outfit catalogues, item IDs, residents, world IDs, IndexedDB data and save schema.
+- No SPACE PNG art assets or Canvas-to-PNG raster pipeline. PWA launcher icons remain.
+- Service Worker cache updated to v265; SPACE scripts use cache query v20.

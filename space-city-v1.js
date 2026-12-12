@@ -131,9 +131,9 @@
   }
   const FEMALE_WARDROBE={
     hair:HAIR_STYLES_FEMALE,
-    top:[['top-tee','修身基础 T 恤'],['top-shirt','法式日常衬衫'],['top-knit','柔软针织衫'],['top-cardigan','短款针织开衫'],['top-sweater','宽松毛衣'],['top-blouse','荷叶边衬衫'],['top-turtleneck','高领针织'],['top-offshoulder','一字肩上衣'],['top-sailor','水手领上衣'],['top-vest','针织背心'],['top-camisole','细肩带背心'],['top-lace','蕾丝上衣'],['top-crop','短款上衣'],['top-sports','运动上衣'],['top-sweatshirt','圆领卫衣'],['top-denim','牛仔衬衫']],
-    bottom:[['bottom-jeans','高腰牛仔裤'],['bottom-wide','垂坠阔腿裤'],['bottom-skirt','A 字半身裙'],['bottom-shorts','休闲短裤'],['bottom-pleated','学院百褶裙'],['bottom-long-skirt','飘逸长裙'],['bottom-leggings','贴身长裤'],['bottom-culottes','西装阔腿短裤'],['bottom-flare','微喇牛仔裤'],['bottom-micro','短款迷你裙'],['bottom-tailored','西装长裤']],
-    dress:CLOTHES.dress,
+    top:[['top-tee','修身基础 T 恤'],['top-shirt','法式日常衬衫'],['top-knit','柔软针织衫'],['top-cardigan','短款针织开衫'],['top-sweater','宽松毛衣'],['top-blouse','荷叶边衬衫'],['top-turtleneck','高领针织'],['top-offshoulder','一字肩上衣'],['top-sailor','水手领上衣'],['top-vest','针织背心'],['top-camisole','细肩带背心'],['top-lace','蕾丝上衣'],['top-crop','短款上衣'],['top-sports','运动上衣'],['top-sweatshirt','圆领卫衣'],['top-denim','牛仔衬衫'],['top-wrap','法式交叠系带衫'],['top-tweed','短款粗花呢外套'],['top-puff','泡泡袖方领衫']],
+    bottom:[['bottom-jeans','高腰牛仔裤'],['bottom-wide','垂坠阔腿裤'],['bottom-skirt','A 字半身裙'],['bottom-shorts','休闲短裤'],['bottom-pleated','学院百褶裙'],['bottom-long-skirt','飘逸长裙'],['bottom-leggings','贴身长裤'],['bottom-culottes','西装阔腿短裤'],['bottom-flare','微喇牛仔裤'],['bottom-micro','短款迷你裙'],['bottom-tailored','西装长裤'],['bottom-tiered-skirt','多层荷叶长裙'],['bottom-ribbon-shorts','蝴蝶结短裤']],
+    dress:[...CLOTHES.dress,['dress-corset','收腰 corset 连衣裙']],
     outer:[['outer-none','不穿外套'],['outer-cardigan','轻柔针织外搭'],['outer-jacket','短款夹克'],['outer-coat','长款大衣'],['outer-trench','经典风衣'],['outer-denim','牛仔外套'],['outer-puffer','轻羽绒服'],['outer-blazer','修身西装外套'],['outer-hooded','连帽外套'],['outer-varsity','学院棒球夹克'],['outer-fleece','绒感外套']],
     shoes:[['shoes-sneaker','复古运动鞋'],['shoes-canvas','帆布鞋'],['shoes-boots','短靴'],['shoes-sandal','细带凉鞋'],['shoes-loafer','乐福鞋'],['shoes-maryjane','玛丽珍鞋'],['shoes-platform','厚底鞋'],['shoes-heels','低跟鞋'],['shoes-leather','皮鞋']],
     accessory:[['acc-none','不佩戴配饰'],['acc-ribbon','发带蝴蝶结'],['acc-flower','花朵发饰'],['acc-earrings','精致耳饰'],['acc-necklace','细链项链'],['acc-purse','小手提包'],['acc-bag','斜挎包'],['acc-backpack','双肩包'],['acc-beret','贝雷帽'],['acc-hat','休闲帽'],['acc-glasses','眼镜'],['acc-scarf','围巾'],['acc-watch','手表']],
@@ -141,8 +141,8 @@
   };
   const MALE_WARDROBE={
     hair:HAIR_STYLES_MALE,
-    top:[['top-tee','基础短袖 T 恤'],['top-shirt','休闲衬衫'],['top-knit','质感针织衫'],['top-hoodie','连帽卫衣'],['top-sweater','宽松毛衣'],['top-turtleneck','半高领针织'],['top-polo','POLO 衫'],['top-vest','针织背心'],['top-denim','牛仔衬衫'],['top-sweatshirt','圆领卫衣']],
-    bottom:[['bottom-pants','直筒长裤'],['bottom-jeans','经典牛仔裤'],['bottom-cargo','多口袋工装裤'],['bottom-shorts','休闲短裤'],['bottom-wide','宽松阔腿裤'],['bottom-jogger','束脚运动裤'],['bottom-tailored','西装长裤'],['bottom-flare','微喇长裤'],['bottom-leggings','修身长裤']],
+    top:[['top-tee','基础短袖 T 恤'],['top-shirt','休闲衬衫'],['top-knit','质感针织衫'],['top-hoodie','连帽卫衣'],['top-sweater','宽松毛衣'],['top-turtleneck','半高领针织'],['top-polo','POLO 衫'],['top-vest','针织背心'],['top-denim','牛仔衬衫'],['top-sweatshirt','圆领卫衣'],['top-varsity','学院棒球夹克'],['top-overshirt','宽松工装衬衫'],['top-halfzip','半拉链针织衫']],
+    bottom:[['bottom-pants','直筒长裤'],['bottom-jeans','经典牛仔裤'],['bottom-cargo','多口袋工装裤'],['bottom-shorts','休闲短裤'],['bottom-wide','宽松阔腿裤'],['bottom-jogger','束脚运动裤'],['bottom-tailored','西装长裤'],['bottom-flare','微喇长裤'],['bottom-leggings','修身长裤'],['bottom-pleated-trousers','复古打褶西裤']],
     outer:[['outer-none','不穿外套'],['outer-jacket','短款夹克'],['outer-coat','长款大衣'],['outer-trench','经典风衣'],['outer-denim','牛仔外套'],['outer-puffer','轻羽绒服'],['outer-blazer','西装外套'],['outer-hooded','连帽外套'],['outer-varsity','棒球夹克'],['outer-fleece','绒感外套']],
     shoes:[['shoes-sneaker','运动鞋'],['shoes-canvas','帆布鞋'],['shoes-boots','工装短靴'],['shoes-loafer','乐福鞋'],['shoes-leather','牛津皮鞋'],['shoes-sandal','凉拖鞋'],['shoes-platform','厚底鞋']],
     accessory:[['acc-none','不佩戴配饰'],['acc-glasses','眼镜'],['acc-hat','棒球帽'],['acc-beret','贝雷帽'],['acc-necklace','项链'],['acc-scarf','围巾'],['acc-watch','腕表'],['acc-bag','斜挎包'],['acc-backpack','双肩包'],['acc-bowtie','领结']],
@@ -744,7 +744,7 @@
 `;
     st.textContent += `
 /* SPACE CITY CHARACTER CREATOR V6 · DEMOGRAPHIC BASES / FACIAL VECTOR CUSTOMIZATION / LAYERED WARDROBE */
-#space.lr-space-city-shell .sc-character-art{position:relative!important;display:block!important;width:100%!important;height:100%!important;aspect-ratio:420/1080;overflow:visible!important;isolation:isolate;transform:rotate(var(--sc-doll-tilt,0deg)) scaleX(var(--sc-body-scale,1));transform-origin:50% 94%;line-height:0!important;}
+#space.lr-space-city-shell .sc-character-art{position:relative!important;display:block!important;width:100%!important;height:100%!important;aspect-ratio:420/630;overflow:visible!important;isolation:isolate;transform:rotate(var(--sc-doll-tilt,0deg)) scaleX(var(--sc-body-scale,1));transform-origin:50% 94%;line-height:0!important;}
 #space.lr-space-city-shell .sc-avatar-layer{position:absolute!important;inset:0!important;display:block!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:contain!important;image-rendering:auto!important;pointer-events:none!important;user-select:none!important;}
 #space.lr-space-city-shell .sc-avatar-hair-back{z-index:0!important;}
 #space.lr-space-city-shell .sc-avatar-body{z-index:1!important;}
@@ -848,14 +848,14 @@
 
 #space.lr-space-city-shell .sc-closet-content[data-active-slot="face"] .sc-closet-mirror{background:radial-gradient(ellipse at 50% 38%,#fffaf5 0,#eadce9 78%)!important;}
 #space.lr-space-city-shell .sc-closet-content[data-active-slot="face"] .sc-closet-avatar{overflow:hidden!important;position:relative!important;}
-#space.lr-space-city-shell .sc-closet-content[data-active-slot="face"] .sc-closet-avatar .sc-character-art{transform:scale(3.65)!important;transform-origin:50% 4%!important;}
+/* V17 removes the old 3.65x face-only zoom: the face editor now shows the complete mini character. */
 #space.lr-space-city-shell .sc-closet-content[data-active-slot="face"] .sc-closet-avatar .sc-avatar-layer{image-rendering:auto!important;}
 #space.lr-space-city-shell .sc-closet-content[data-active-slot="face"] .sc-face-range-grid{gap:8px!important;}
 #space.lr-space-city-shell .sc-closet-content[data-active-slot="face"] .sc-face-range-grid .sc-face-feature{padding:8px 9px!important;background:linear-gradient(145deg,#fffdfa,#f7eff7)!important;border:1px solid #e4d6e5!important;border-radius:10px!important;}
 #space.lr-space-city-shell .sc-closet-content[data-active-slot="face"] .sc-face-range-grid .sc-face-feature b{font-size:10px!important;color:#715d78!important;}
 #space.lr-space-city-shell .sc-closet-content[data-active-slot="face"] .sc-face-range{accent-color:#a783b2!important;}
 #space.lr-space-city-shell .sc-clothes-item.active .sc-cloth-name{color:#654e70!important;font-weight:700!important;}
-@media(max-width:430px){#space.lr-space-city-shell .sc-closet-content[data-active-slot="face"] .sc-closet-avatar .sc-character-art{transform:scale(3.25)!important;}}
+
 
 /* V10 polish: the character atelier is a smooth fashion illustration, not pixel art. */
 #space.lr-space-city-shell .sc-character-art,
@@ -946,7 +946,7 @@
     st.textContent += `
 /* SPACE CITY V15 · MINI CHIBI ATELIER — vector-only, no raster sprite sheets */
 #space.lr-space-city-shell .sc-character-art{
-  width:100%!important;height:100%!important;aspect-ratio:420/520!important;
+  width:100%!important;height:100%!important;aspect-ratio:420/630!important;
   display:block!important;position:relative!important;overflow:visible!important;
   transform:rotate(var(--sc-doll-tilt,0deg)) scale(var(--sc-body-scale,1),var(--sc-body-scale-y,1))!important;
   transform-origin:50% 94%!important;line-height:0!important;
@@ -979,7 +979,7 @@
 #space.lr-space-city-shell .sc-cloth-name{font-size:10px!important;line-height:1.35!important;min-height:24px!important;}
 #space.lr-space-city-shell .sc-cloth-check{font-size:8px!important;}
 #space.lr-space-city-shell .sc-sprite .sc-character-art,
-#space.lr-space-city-shell .sc-room-person .sc-character-art{aspect-ratio:420/520!important;}
+#space.lr-space-city-shell .sc-room-person .sc-character-art{aspect-ratio:420/630!important;}
 #space.lr-space-city-shell .sc-sprite .sc-avatar-layer,
 #space.lr-space-city-shell .sc-room-person .sc-avatar-layer{image-rendering:auto!important;}
 #space.lr-space-city-shell .sc-sprite,#space.lr-space-city-shell .sc-room-person{width:46px!important;height:57px!important;filter:drop-shadow(0 2px 2px rgba(55,42,48,.16))!important;}
@@ -992,6 +992,145 @@
  #space.lr-space-city-shell .sc-cloth-model-preview{width:56px!important;height:69px!important;}
 }
 `;
+
+    st.textContent += `
+/* SPACE CITY V17 · compact face editor + consistent full-body chibi preview */
+#space.lr-space-city-shell .sc-character-art{aspect-ratio:420/630!important;width:100%!important;height:100%!important;transform:rotate(var(--sc-doll-tilt,0deg)) scale(var(--sc-body-scale,1),var(--sc-body-scale-y,1))!important;transform-origin:50% 94%!important;overflow:visible!important;}
+#space.lr-space-city-shell .sc-avatar-layer{width:100%!important;height:100%!important;inset:0!important;object-fit:contain!important;max-width:none!important;max-height:none!important;}
+#space.lr-space-city-shell .sc-profile-preview{width:108px!important;height:162px!important;max-width:100%!important;margin:4px auto 12px!important;overflow:hidden!important;display:grid!important;place-items:center!important;border-radius:14px!important;}
+#space.lr-space-city-shell .sc-profile-preview .sc-character-animated,#space.lr-space-city-shell .sc-profile-preview .sc-character-art{width:100%!important;height:100%!important;}
+#space.lr-space-city-shell .sc-closet-stage{padding:8px 10px 8px!important;min-height:0!important;}
+#space.lr-space-city-shell .sc-closet-mirror{width:136px!important;height:190px!important;max-width:76%!important;margin:7px auto!important;overflow:hidden!important;}
+#space.lr-space-city-shell .sc-closet-avatar{width:90px!important;height:135px!important;max-width:100%!important;overflow:hidden!important;}
+#space.lr-space-city-shell .sc-closet-avatar .sc-character-animated,#space.lr-space-city-shell .sc-closet-avatar .sc-character-art{width:100%!important;height:100%!important;}
+#space.lr-space-city-shell .sc-cloth-thumb{height:100px!important;min-height:100px!important;overflow:hidden!important;display:grid!important;place-items:center!important;}
+#space.lr-space-city-shell .sc-cloth-model-preview{width:60px!important;height:90px!important;max-width:100%!important;overflow:hidden!important;margin:0 auto!important;}
+#space.lr-space-city-shell .sc-cloth-model-preview .sc-character-animated,#space.lr-space-city-shell .sc-cloth-model-preview .sc-character-art{width:100%!important;height:100%!important;}
+#space.lr-space-city-shell .sc-clothes-item{min-height:126px!important;padding:7px!important;gap:5px!important;overflow:hidden!important;}
+#space.lr-space-city-shell .sc-sprite,#space.lr-space-city-shell .sc-room-person{width:42px!important;height:63px!important;}
+#space.lr-space-city-shell .sc-sprite .sc-character-art,#space.lr-space-city-shell .sc-room-person .sc-character-art{aspect-ratio:420/630!important;}
+/* Face editor: a small full-body doll stays beside the controls; no zoomed crop. */
+#space.lr-space-city-shell .sc-closet-content[data-active-slot="face"] .sc-closet-stage{display:grid!important;grid-template-columns:76px minmax(0,1fr)!important;grid-template-rows:auto 1fr!important;column-gap:9px!important;align-items:center!important;padding:7px 9px!important;margin:0 0 9px!important;position:sticky!important;top:0!important;z-index:55!important;}
+#space.lr-space-city-shell .sc-closet-content[data-active-slot="face"] .sc-closet-stage-top{grid-column:1/-1!important;margin-bottom:5px!important;}
+#space.lr-space-city-shell .sc-closet-content[data-active-slot="face"] .sc-closet-mirror{grid-column:1!important;grid-row:2!important;width:70px!important;height:105px!important;max-width:none!important;margin:0!important;overflow:hidden!important;border-radius:36px 36px 8px 8px!important;}
+#space.lr-space-city-shell .sc-closet-content[data-active-slot="face"] .sc-closet-avatar{width:64px!important;height:96px!important;overflow:hidden!important;}
+#space.lr-space-city-shell .sc-closet-content[data-active-slot="face"] .sc-closet-avatar .sc-character-art{transform:rotate(var(--sc-doll-tilt,0deg)) scale(var(--sc-body-scale,1),var(--sc-body-scale-y,1))!important;transform-origin:50% 94%!important;}
+#space.lr-space-city-shell .sc-closet-content[data-active-slot="face"] .sc-closet-caption{grid-column:2!important;grid-row:2!important;align-self:center!important;display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:4px!important;padding:0!important;border:0!important;}
+#space.lr-space-city-shell .sc-closet-content[data-active-slot="face"] .sc-face-range-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important;}
+#space.lr-space-city-shell .sc-closet-content[data-active-slot="face"] .sc-face-feature{min-width:0!important;padding:7px 8px!important;}
+@media(max-width:430px){
+ #space.lr-space-city-shell .sc-closet-mirror{width:128px!important;height:178px!important;}
+ #space.lr-space-city-shell .sc-closet-avatar{width:84px!important;height:126px!important;}
+ #space.lr-space-city-shell .sc-cloth-model-preview{width:56px!important;height:84px!important;}
+ #space.lr-space-city-shell .sc-cloth-thumb{height:94px!important;min-height:94px!important;}
+ #space.lr-space-city-shell .sc-closet-content[data-active-slot="face"] .sc-closet-stage{grid-template-columns:70px minmax(0,1fr)!important;}
+ #space.lr-space-city-shell .sc-closet-content[data-active-slot="face"] .sc-closet-mirror{width:64px!important;height:98px!important;}
+ #space.lr-space-city-shell .sc-closet-content[data-active-slot="face"] .sc-closet-avatar{width:58px!important;height:88px!important;}
+}
+
+`;
+
+    st.textContent += `
+/* SPACE CITY V18 · one source of truth for mini-chibi scale and pixel atelier */
+#space.lr-space-city-shell .sc-character-art{width:100%!important;height:100%!important;aspect-ratio:420/630!important;overflow:hidden!important;transform:rotate(var(--sc-doll-tilt,0deg)) scale(var(--sc-body-scale,1),var(--sc-body-scale-y,1))!important;transform-origin:50% 94%!important;}
+#space.lr-space-city-shell .sc-avatar-layer{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:contain!important;object-position:center bottom!important;transform:none!important;image-rendering:pixelated!important;}
+#space.lr-space-city-shell .sc-character-animated{display:block!important;width:100%!important;height:100%!important;line-height:0!important;overflow:hidden!important;}
+#space.lr-space-city-shell .sc-sprite{width:29px!important;height:44px!important;overflow:hidden!important;image-rendering:pixelated!important;}
+#space.lr-space-city-shell .sc-room-person{width:31px!important;height:47px!important;overflow:hidden!important;image-rendering:pixelated!important;}
+#space.lr-space-city-shell .sc-closet-stage{padding:9px 10px!important;min-height:0!important;overflow:hidden!important;}
+#space.lr-space-city-shell .sc-closet-mirror{width:126px!important;height:176px!important;max-width:74%!important;margin:7px auto 6px!important;overflow:hidden!important;border-radius:64px 64px 10px 10px!important;}
+#space.lr-space-city-shell .sc-closet-avatar{width:82px!important;height:123px!important;max-width:100%!important;overflow:hidden!important;}
+#space.lr-space-city-shell .sc-closet-avatar .sc-character-animated,#space.lr-space-city-shell .sc-closet-avatar .sc-character-art{width:100%!important;height:100%!important;}
+#space.lr-space-city-shell .sc-profile-preview{width:74px!important;height:111px!important;max-width:100%!important;overflow:hidden!important;margin:4px auto 10px!important;}
+#space.lr-space-city-shell .sc-profile-preview .sc-character-animated,#space.lr-space-city-shell .sc-profile-preview .sc-character-art{width:100%!important;height:100%!important;}
+#space.lr-space-city-shell .sc-clothes-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;}
+#space.lr-space-city-shell .sc-clothes-item{min-height:0!important;padding:7px!important;gap:4px!important;overflow:hidden!important;}
+#space.lr-space-city-shell .sc-cloth-thumb{height:88px!important;min-height:88px!important;overflow:hidden!important;display:grid!important;place-items:center!important;}
+#space.lr-space-city-shell .sc-cloth-model-preview{width:42px!important;height:63px!important;max-width:100%!important;overflow:hidden!important;margin:0 auto!important;}
+#space.lr-space-city-shell .sc-cloth-model-preview .sc-character-animated,#space.lr-space-city-shell .sc-cloth-model-preview .sc-character-art{width:100%!important;height:100%!important;}
+#space.lr-space-city-shell .sc-cloth-name{min-height:26px!important;font-size:10px!important;line-height:1.35!important;}
+#space.lr-space-city-shell .sc-cloth-check{font-size:8px!important;}
+#space.lr-space-city-shell .sc-town-map{background-repeat:no-repeat!important;background-position:center!important;background-size:100% 100%!important;image-rendering:pixelated!important;}
+#space.lr-space-city-shell .sc-building-vector-art,#space.lr-space-city-shell .sc-furniture-vector-art,#space.lr-space-city-shell .sc-map-decoration img{image-rendering:pixelated!important;shape-rendering:crispEdges!important;}
+#space.lr-space-city-shell .sc-building-vector-art{width:min(100%,148px)!important;height:100px!important;object-fit:contain!important;}
+#space.lr-space-city-shell .sc-furniture-vector-art{width:100%!important;height:100%!important;object-fit:contain!important;}
+#space.lr-space-city-shell .sc-furniture{background:transparent!important;border:0!important;box-shadow:none!important;}
+#space.lr-space-city-shell .sc-furniture-label{border:0!important;box-shadow:none!important;border-radius:2px!important;background:rgba(255,247,226,.88)!important;}
+#space.lr-space-city-shell .sc-room{background-size:100% 100%!important;background-repeat:no-repeat!important;background-position:center!important;image-rendering:pixelated!important;}
+#space.lr-space-city-shell .sc-closet-content[data-active-slot="face"] .sc-closet-stage{display:grid!important;grid-template-columns:64px minmax(0,1fr)!important;grid-template-rows:auto 1fr!important;align-items:center!important;gap:7px!important;position:sticky!important;top:0!important;z-index:55!important;padding:6px 8px!important;}
+#space.lr-space-city-shell .sc-closet-content[data-active-slot="face"] .sc-closet-stage-top{grid-column:1/-1!important;}
+#space.lr-space-city-shell .sc-closet-content[data-active-slot="face"] .sc-closet-mirror{grid-column:1!important;grid-row:2!important;width:58px!important;height:88px!important;max-width:none!important;margin:0!important;overflow:hidden!important;}
+#space.lr-space-city-shell .sc-closet-content[data-active-slot="face"] .sc-closet-avatar{width:52px!important;height:78px!important;overflow:hidden!important;}
+#space.lr-space-city-shell .sc-closet-content[data-active-slot="face"] .sc-closet-caption{grid-column:2!important;grid-row:2!important;align-self:center!important;display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:3px!important;}
+#space.lr-space-city-shell .sc-closet-content[data-active-slot="face"] .sc-face-range-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important;}
+#space.lr-space-city-shell .sc-closet-content[data-active-slot="face"] .sc-face-feature{min-width:0!important;padding:6px 7px!important;}
+@media(max-width:430px){
+ #space.lr-space-city-shell .sc-closet-mirror{width:116px!important;height:164px!important;max-width:72%!important;}
+ #space.lr-space-city-shell .sc-closet-avatar{width:76px!important;height:114px!important;}
+ #space.lr-space-city-shell .sc-cloth-thumb{height:82px!important;min-height:82px!important;}
+ #space.lr-space-city-shell .sc-cloth-model-preview{width:38px!important;height:57px!important;}
+ #space.lr-space-city-shell .sc-sprite{width:27px!important;height:41px!important;}
+ #space.lr-space-city-shell .sc-room-person{width:28px!important;height:43px!important;}
+ #space.lr-space-city-shell .sc-closet-content[data-active-slot="face"] .sc-closet-mirror{width:54px!important;height:82px!important;}
+ #space.lr-space-city-shell .sc-closet-content[data-active-slot="face"] .sc-closet-avatar{width:48px!important;height:72px!important;}
+}
+`;
+
+
+    st.textContent += `
+/* SPACE CITY V19 — final pixel atelier override. This supersedes old V8–V18 sizing rules. */
+#space.lr-space-city-shell .sc-character-art{display:block!important;width:100%!important;height:100%!important;aspect-ratio:420/630!important;overflow:hidden!important;transform:rotate(var(--sc-doll-tilt,0deg)) scale(var(--sc-body-scale,1),var(--sc-body-scale-y,1))!important;transform-origin:50% 96%!important;}
+#space.lr-space-city-shell .sc-avatar-layer{position:absolute!important;inset:0!important;display:block!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:contain!important;object-position:center center!important;transform:none!important;image-rendering:pixelated!important;}
+#space.lr-space-city-shell .sc-character-animated{position:relative!important;display:block!important;width:100%!important;height:100%!important;line-height:0!important;overflow:hidden!important;}
+#space.lr-space-city-shell .sc-sprite{width:30px!important;height:45px!important;overflow:hidden!important;}
+#space.lr-space-city-shell .sc-room-person{width:31px!important;height:47px!important;overflow:hidden!important;}
+#space.lr-space-city-shell .sc-resident-avatar{width:42px!important;height:63px!important;overflow:hidden!important;display:grid!important;place-items:center!important;}
+#space.lr-space-city-shell .sc-resident-avatar .sc-character-animated{width:100%!important;height:100%!important;}
+#space.lr-space-city-shell .sc-profile-preview{width:76px!important;height:114px!important;max-width:76px!important;overflow:hidden!important;display:grid!important;place-items:center!important;margin:5px auto 10px!important;background:#f5edf3!important;}
+#space.lr-space-city-shell .sc-profile-preview .sc-character-animated{width:100%!important;height:100%!important;}
+#space.lr-space-city-shell .sc-profile-preview .sc-character-art{width:100%!important;height:100%!important;}
+#space.lr-space-city-shell .sc-closet-stage{padding:9px 10px!important;min-height:0!important;overflow:hidden!important;}
+#space.lr-space-city-shell .sc-closet-mirror{width:128px!important;height:178px!important;max-width:76%!important;margin:7px auto 6px!important;overflow:hidden!important;border-radius:60px 60px 10px 10px!important;}
+#space.lr-space-city-shell .sc-closet-avatar{width:84px!important;height:126px!important;max-width:100%!important;overflow:hidden!important;}
+#space.lr-space-city-shell .sc-closet-avatar .sc-character-animated,#space.lr-space-city-shell .sc-closet-avatar .sc-character-art{width:100%!important;height:100%!important;}
+#space.lr-space-city-shell .sc-closet-content[data-active-slot="face"] .sc-closet-stage{display:grid!important;grid-template-columns:68px minmax(0,1fr)!important;grid-template-rows:auto 1fr!important;align-items:center!important;gap:7px!important;position:sticky!important;top:0!important;z-index:55!important;padding:6px 8px!important;}
+#space.lr-space-city-shell .sc-closet-content[data-active-slot="face"] .sc-closet-stage-top{grid-column:1/-1!important;}
+#space.lr-space-city-shell .sc-closet-content[data-active-slot="face"] .sc-closet-mirror{grid-column:1!important;grid-row:2!important;width:64px!important;height:96px!important;max-width:none!important;margin:0!important;overflow:hidden!important;}
+#space.lr-space-city-shell .sc-closet-content[data-active-slot="face"] .sc-closet-avatar{width:56px!important;height:84px!important;overflow:hidden!important;}
+#space.lr-space-city-shell .sc-closet-content[data-active-slot="face"] .sc-closet-caption{grid-column:2!important;grid-row:2!important;align-self:center!important;display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:3px!important;}
+#space.lr-space-city-shell .sc-closet-content[data-active-slot="face"] .sc-face-range-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important;}
+#space.lr-space-city-shell .sc-closet-content[data-active-slot="face"] .sc-face-feature{min-width:0!important;padding:6px 7px!important;}
+#space.lr-space-city-shell .sc-clothes-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;}
+#space.lr-space-city-shell .sc-clothes-item{display:flex!important;flex-direction:column!important;align-items:stretch!important;min-height:0!important;padding:7px!important;gap:4px!important;overflow:hidden!important;}
+#space.lr-space-city-shell .sc-cloth-thumb{width:100%!important;height:88px!important;min-height:88px!important;overflow:hidden!important;display:grid!important;place-items:center!important;}
+#space.lr-space-city-shell .sc-cloth-model-preview{width:42px!important;height:63px!important;max-width:100%!important;overflow:hidden!important;margin:0 auto!important;}
+#space.lr-space-city-shell .sc-cloth-model-preview .sc-character-animated,#space.lr-space-city-shell .sc-cloth-model-preview .sc-character-art{width:100%!important;height:100%!important;}
+#space.lr-space-city-shell .sc-cloth-name{min-height:26px!important;font-size:10px!important;line-height:1.35!important;}
+/* The city, weather, paths, rooms, buildings and furniture are one cohesive SVG path illustration. */
+#space.lr-space-city-shell .sc-town-map{background-repeat:no-repeat!important;background-position:center!important;background-size:100% 100%!important;background-color:#d9e2c5!important;image-rendering:pixelated!important;}
+#space.lr-space-city-shell .sc-town-map .sc-map-river,#space.lr-space-city-shell .sc-town-map .sc-road{display:none!important;}
+#space.lr-space-city-shell .sc-map-fx{display:none!important;}
+#space.lr-space-city-shell .sc-map-decoration{image-rendering:pixelated!important;}
+#space.lr-space-city-shell .sc-building-art img,#space.lr-space-city-shell .sc-building-vector-art,#space.lr-space-city-shell .sc-furniture-art img,#space.lr-space-city-shell .sc-furniture-vector-art{image-rendering:pixelated!important;shape-rendering:crispEdges!important;}
+#space.lr-space-city-shell .sc-furniture{background:transparent!important;border:0!important;box-shadow:none!important;}
+#space.lr-space-city-shell .sc-furniture-art{background:transparent!important;border:0!important;box-shadow:none!important;}
+#space.lr-space-city-shell .sc-furniture-label{border:0!important;box-shadow:none!important;border-radius:2px!important;}
+#space.lr-space-city-shell .sc-room{background-repeat:no-repeat!important;background-position:center!important;background-size:100% 100%!important;image-rendering:pixelated!important;}
+#space.lr-space-city-shell .sc-room:before,#space.lr-space-city-shell .sc-room:after{display:none!important;content:none!important;}
+@media(max-width:430px){
+ #space.lr-space-city-shell .sc-sprite{width:28px!important;height:42px!important;}
+ #space.lr-space-city-shell .sc-room-person{width:29px!important;height:44px!important;}
+ #space.lr-space-city-shell .sc-profile-preview{width:70px!important;height:105px!important;max-width:70px!important;}
+ #space.lr-space-city-shell .sc-closet-mirror{width:120px!important;height:168px!important;}
+ #space.lr-space-city-shell .sc-closet-avatar{width:78px!important;height:117px!important;}
+ #space.lr-space-city-shell .sc-cloth-thumb{height:82px!important;min-height:82px!important;}
+ #space.lr-space-city-shell .sc-cloth-model-preview{width:38px!important;height:57px!important;}
+ #space.lr-space-city-shell .sc-closet-content[data-active-slot="face"] .sc-closet-mirror{width:60px!important;height:90px!important;}
+ #space.lr-space-city-shell .sc-closet-content[data-active-slot="face"] .sc-closet-avatar{width:52px!important;height:78px!important;}
+}
+@media(prefers-reduced-motion:reduce){#space.lr-space-city-shell .sc-character-animated{animation:none!important;}}
+`;
+
     document.head.appendChild(st);
   }
   function normalizeLivingData(){
