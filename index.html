@@ -1117,6 +1117,26 @@ body.music-listening-modal-open{overflow:hidden!important}
 @media(min-width:700px){.worldbook-editor-modal.show{align-items:center;padding:24px}.worldbook-editor-sheet{height:auto;max-height:90vh;border-radius:24px;padding:26px}}
 </style>
 
+<style id="lr-worldbook-layout-hotfix-v1">
+/* The site's global input rule gives every input width:100% and large padding.
+   Worldbook choice controls must stay compact inside their own option rows. */
+#worldEditModal .lr-worldbook-scope{display:block!important;width:100%;min-width:0;box-sizing:border-box;}
+#worldEditModal .lr-worldbook-scope-option{display:grid!important;grid-template-columns:18px minmax(0,1fr)!important;align-items:start!important;column-gap:10px!important;row-gap:0!important;width:100%!important;min-width:0!important;min-height:0!important;height:auto!important;box-sizing:border-box!important;margin:9px 0!important;padding:11px 12px!important;overflow:hidden!important;writing-mode:horizontal-tb!important;text-align:left!important;letter-spacing:0!important;}
+#worldEditModal .lr-worldbook-scope-option input[type="radio"]{display:block!important;appearance:auto!important;-webkit-appearance:radio!important;grid-column:1!important;grid-row:1!important;align-self:start!important;width:18px!important;min-width:18px!important;max-width:18px!important;height:18px!important;min-height:18px!important;max-height:18px!important;box-sizing:border-box!important;margin:2px 0 0!important;padding:0!important;border:0!important;border-radius:50%!important;background:transparent!important;box-shadow:none!important;accent-color:#9a7cac!important;flex:none!important;}
+#worldEditModal .lr-worldbook-scope-option>span{display:block!important;grid-column:2!important;grid-row:1!important;min-width:0!important;width:auto!important;max-width:100%!important;margin:0!important;padding:0!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important;writing-mode:horizontal-tb!important;text-orientation:mixed!important;text-align:left!important;letter-spacing:0!important;line-height:1.5!important;}
+#worldEditModal .lr-worldbook-scope-option b,#worldEditModal .lr-worldbook-scope-option small{display:block!important;width:auto!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important;writing-mode:horizontal-tb!important;letter-spacing:0!important;}
+#worldEditModal .lr-worldbook-scope-option b{font-size:13px!important;line-height:1.5!important;}
+#worldEditModal .lr-worldbook-scope-option small{margin-top:3px!important;font-size:11px!important;line-height:1.55!important;}
+#worldEditModal .lr-worldbook-contact-picker{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:start!important;gap:8px!important;width:100%!important;min-width:0!important;box-sizing:border-box!important;}
+#worldEditModal .lr-worldbook-contact-picker[hidden]{display:none!important;}
+#worldEditModal .lr-worldbook-contact-option{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:8px!important;min-width:0!important;max-width:100%!important;min-height:40px!important;height:auto!important;margin:0!important;padding:9px 10px!important;box-sizing:border-box!important;overflow:hidden!important;white-space:normal!important;writing-mode:horizontal-tb!important;letter-spacing:0!important;}
+#worldEditModal .lr-worldbook-contact-option input[type="checkbox"]{display:block!important;appearance:auto!important;-webkit-appearance:checkbox!important;flex:0 0 16px!important;width:16px!important;min-width:16px!important;max-width:16px!important;height:16px!important;min-height:16px!important;max-height:16px!important;margin:0!important;padding:0!important;border:0!important;border-radius:3px!important;background:transparent!important;box-shadow:none!important;accent-color:#9a7cac!important;}
+#worldEditModal .lr-worldbook-contact-option span{display:block!important;flex:1 1 auto!important;min-width:0!important;width:auto!important;max-width:100%!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;writing-mode:horizontal-tb!important;letter-spacing:0!important;}
+#worldEditModal .lr-worldbook-import{width:100%;box-sizing:border-box;}
+#worldEditModal .lr-worldbook-import button{flex:0 0 auto;white-space:nowrap;}
+@media(max-width:390px){#worldEditModal .lr-worldbook-contact-picker{grid-template-columns:minmax(0,1fr)!important;}}
+</style>
+
 <style id="lr-space-fullscreen-fix">
 /* SPACE: use the full phone viewport instead of leaving dark side gutters */
 .app:has(#space.active){max-width:none!important;width:100%!important;margin:0!important;padding-left:0!important;padding-right:0!important;box-sizing:border-box!important}
@@ -3892,7 +3912,7 @@ if(loveIntro){
   <script src="./chat-ux-v13.js?v=100"></script>
   
   <script src="./chat-css-unify.js?v=20"></script>
-  <script src="./music.js?v=107"></script>
+  <script src="./music.js?v=108"></script>
 
 <script>
 (()=>{

@@ -13,7 +13,7 @@ async function all(){tracks=await req(db.transaction(STORE).objectStore(STORE).g
 async function put(t){await req(db.transaction(STORE,'readwrite').objectStore(STORE).put(t))}
 async function del(id){await req(db.transaction(STORE,'readwrite').objectStore(STORE).delete(id));if(current?.id===id){audio.pause();audio.removeAttribute('src');current=null;updateLabels(null);saveState()}await all()}
 async function saveState(){try{await req(db.transaction(META,'readwrite').objectStore(META).put({key:'player',current:current?serialTrack(current):null,queue:queue.map(serialTrack)}))}catch{}}
-function serialTrack(t){return {id:t.id,remoteId:t.remoteId||'',remoteUrlId:t.remoteUrlId||t.url_id||'',title:t.title||'',artist:t.artist||'',source:t.source||'',kind:t.kind||'local',album:t.album||'',url:t.url||''}}
+function serialTrack(t){return {id:t.id,remoteId:t.remoteId||'',remoteUrlId:t.remoteUrlId||t.url_id||'',title:t.title||'',artist:t.artist||'',source:t.source||'',kind:t.kind||'local',album:t.album||'',url:t.url||'',urlResolvedAt:Number(t.urlResolvedAt||0)}}
 async function loadState(){const s=await req(db.transaction(META).objectStore(META).get('player'));if(s){queue=Array.isArray(s.queue)?s.queue:[];return s.current||null}return null}
 function fmt(n){if(!Number.isFinite(n))return '0:00';return Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0')}
 function toast(s){const el=$('musicToast');if(!el)return;el.textContent=s;el.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove('show'),2600)}
@@ -185,8 +185,20 @@ async function searchOnline(){
 }
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function renderOnline(){const list=$('musicOnlineList');list.innerHTML='';$('musicOnlineCount').textContent=onlineResults.length+' SONGS';if(!onlineResults.length)return;onlineResults.forEach((t,i)=>{const row=document.createElement('div');row.className='music-result-row';const cb=document.createElement('input');cb.type='checkbox';cb.className='music-result-check';cb.dataset.index=i;const meta=document.createElement('div');meta.className='music-result-meta';const title=document.createElement('strong');title.textContent=t.title;const sub=document.createElement('span');sub.textContent=[t.artist,t.album,t.source].filter(Boolean).join(' · ');meta.append(title,sub);const play=document.createElement('button');play.className='music-result-play';play.type='button';play.textContent='▶';play.title='试听';play.onclick=()=>playTrack(t);row.append(cb,meta,play);list.append(row)})}
+async function rememberResolvedOnlineUrl(track, playableUrl){
+ const resolvedAt=Date.now();
+ if(current){current.url=playableUrl;current.urlResolvedAt=resolvedAt}
+ const source=String(track?.source||current?.source||'netease');
+ const remoteId=String(track?.remoteId||track?.id||current?.remoteId||current?.id||'');
+ const saved=tracks.find(x=>x&&x.kind==='online'&&String(x.source||'')===source&&String(x.remoteId||x.id||'')===remoteId);
+ if(saved){saved.url=playableUrl;saved.urlResolvedAt=resolvedAt;try{await put(saved)}catch(e){console.warn('[LOVE RECORD MUSIC] playable URL cache save skipped:',e)}}
+}
+
 async function resolveOnline(t){
- if(t.url&&/^https?:\/\//i.test(t.url))return t.url;
+ // A saved stream URL is reusable only when we recorded its resolution time.
+ // Older versions persisted URLs without an expiry timestamp; refresh those.
+ const resolvedAt=Number(t.urlResolvedAt||0);
+ if(t.url&&/^https?:\/\//i.test(t.url)&&resolvedAt>0&&Date.now()-resolvedAt<=90000)return t.url;
  // Current GD Studio docs identify `id` as track_id and mark `url_id` deprecated.
  const trackId=t.remoteId||t.id;
  if(!trackId)throw new Error('缺少歌曲编号，请重新搜索后再试');
@@ -216,6 +228,8 @@ async function playTrack(t){
    toast('正在获取播放地址……');
    const playableUrl=await resolveOnline(t);
    if(requestId!==playRequestId)return;
+   await rememberResolvedOnlineUrl(t,playableUrl);
+   if(requestId!==playRequestId)return;
    // Do not set crossOrigin here: direct audio playback does not require CORS,
    // and forcing anonymous CORS can make otherwise playable streams fail.
    audio.removeAttribute('crossorigin');
@@ -230,11 +244,27 @@ async function playTrack(t){
   if(requestId!==playRequestId)return;
   showPlayerView();audio.pause();
   const message=error?.message||String(error);
-  toast('暂时无法播放：'+message);
+  if(error?.name==='NotAllowedError'||/user didn't interact|not allowed to start/i.test(message)){
+   toast('播放地址已获取。浏览器需要再一次点击，请再按一下播放键。');
+  }else{
+   toast('暂时无法播放：'+message);
+  }
   setButtons();await loadLyricsForCurrent();
  }
 }
-function toggle(){if(!current){if(tracks[0])playTrack(tracks[0].kind==='online'?tracks[0]:{...tracks[0],kind:'local'});else if(queue.length)next();else toast('请先添加或搜索歌曲');return}if(audio.paused){if(!audio.src||current.kind==='online'&&!audio.src)playTrack(current);else audio.play().then(setButtons).catch(()=>toast('浏览器阻止播放，请再点一次'))}else audio.pause()}
+function toggle(){
+ if(!current){if(tracks[0])playTrack(tracks[0].kind==='online'?tracks[0]:{...tracks[0],kind:'local'});else if(queue.length)next();else toast('请先添加或搜索歌曲');return}
+ if(audio.paused){
+  const expiredOnline=current.kind==='online'&&(!audio.src||!current.url||Date.now()-Number(current.urlResolvedAt||0)>90000);
+  if(expiredOnline){playTrack(current);return}
+  audio.play().then(setButtons).catch(error=>{
+   if(current?.kind==='online'&&(audio.error?.code===4||error?.name==='NotSupportedError')){
+    current.url='';current.urlResolvedAt=0;audio.removeAttribute('src');playTrack(current);
+   }else if(error?.name==='NotAllowedError')toast('浏览器需要确认播放，请再点一次播放键');
+   else toast('播放失败：'+(error?.message||'请稍后重试'));
+  });
+ }else audio.pause();
+}
 function addFiles(files){return (async()=>{let count=0;for(const f of [...files]){if(!f.type.startsWith('audio/'))continue;const id='track-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);await put({id,title:f.name.replace(/\.[^.]+$/,''),artist:'',blob:f,mime:f.type,size:f.size,added:Date.now(),duration:0});count++}await all();toast('已添加 '+count+' 首本地歌曲 ♡')})()}
 async function addSelected(){const ids=[...document.querySelectorAll('.music-result-check:checked')].map(x=>Number(x.dataset.index));if(!ids.length){toast('请先勾选歌曲');return}const chosen=ids.map(i=>onlineResults[i]).filter(Boolean);let added=0;for(const t of chosen){const key='online-'+t.source+'-'+t.id;const saved={id:key,remoteId:t.remoteId||t.id,remoteUrlId:t.remoteUrlId||t.url_id||t.id,title:t.title,artist:t.artist||'',album:t.album||'',source:t.source,url:t.url||'',kind:'online',added:Date.now()};const exists=tracks.some(x=>x.id===key);if(!exists){await put(saved);added++}if(!queue.some(x=>x.kind==='online'&&x.source===t.source&&String(x.id)===String(t.id)))queue.push({...t,kind:'online'})}await all();await saveState();$('musicSelectAll').checked=false;document.querySelectorAll('.music-result-check').forEach(x=>x.checked=false);toast('已加入我的歌单 '+added+' 首，并加入播放队列 ♡');if(!current&&queue.length)next();}
 function next(){if(queue.length){let t=queue.shift();if(t.kind==='local'){const found=tracks.find(x=>x.id===t.id);if(found)t={...found,kind:'local'}}history.push(current);saveState();if(t?.blob||t?.kind==='online')playTrack(t);else next();return}if(current?.kind==='local'&&tracks.length){const i=tracks.findIndex(t=>t.id===current.id);playTrack({...tracks[(i+1)%tracks.length],kind:'local'});return}audio.pause();toast('播放队列已结束')}
@@ -435,7 +465,11 @@ function init(){
  audio.addEventListener('error',()=>{
   if(!current)return;
   const code=audio.error?.code;
-  const reason=code===2?'音源连接中断，请换一个来源或稍后重试':code===3?'音频解码失败，可能是音源文件异常':code===4?'这个音源格式不受支持或地址已经失效':'音频加载失败，请换一个来源重试';
+  const reason=code===2?'音源连接中断，请换一个来源或稍后重试':code===3?'音频解码失败，可能是音源文件异常':code===4?'播放地址已失效，请再点播放键刷新音源':'音频加载失败，请换一个来源重试';
+  if(current?.kind==='online'){
+   current.url='';current.urlResolvedAt=0;
+   audio.removeAttribute('src');
+  }
   toast(reason);setButtons();
  });
  audio.addEventListener('ended',next);
@@ -468,7 +502,7 @@ function init(){
  };
  openDB().then(async()=>{
   await loadVinylCover();const saved=await loadState();await all();await loadTogether();
-  if(saved){if(saved.kind==='local'){const t=tracks.find(x=>x.id===saved.id);if(t){current={...t,kind:'local'};objectUrl=URL.createObjectURL(t.blob);audio.src=objectUrl;updateLabels(current)}}else{current=saved;updateLabels(current);if(saved.url)audio.src=saved.url}}
+  if(saved){if(saved.kind==='local'){const t=tracks.find(x=>x.id===saved.id);if(t){current={...t,kind:'local'};objectUrl=URL.createObjectURL(t.blob);audio.src=objectUrl;updateLabels(current)}}else{current={...saved,kind:'online'};const fresh=!!saved.url&&Date.now()-Number(saved.urlResolvedAt||0)<=90000;if(fresh)audio.src=saved.url;else{current.url='';current.urlResolvedAt=0}updateLabels(current)}}
  }).catch(()=>toast('音乐库初始化失败'));
 }
 
