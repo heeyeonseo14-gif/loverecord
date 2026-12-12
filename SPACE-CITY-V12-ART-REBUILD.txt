@@ -1,0 +1,21 @@
+LOVE RECORD SPACE CITY V12 · VECTOR ILLUSTRATION REBUILD
+
+Reference: user supplied top-down cozy pixel-room screenshot.
+
+Changed:
+- Replaced environmental PNG assets with path-drawn SVG illustrations.
+- Removed Canvas-to-PNG raster generation.
+- Replaced room gradient/rect-strip backdrops with custom illustrated SVG room scenes.
+- Replaced building/furniture/decor artwork with vector path illustrations.
+- Updated city-map backdrop to an illustrated landscape SVG.
+- Retained the city simulation, residents, wardrobes, relationships, families, events, room interactions and IndexedDB world saves.
+- Removed assets/space-city PNG folders and their Service Worker precache entries.
+- Updated SPACE CITY script cache version to v27.
+
+No environmental PNG artwork is used by SPACE CITY V12. User-uploaded personal photos remain an optional photo-album feature.
+
+Final refinement: avatar SVG accents (eye highlights, buttons, jewelry, petals) are also path-drawn; no rect/circle/ellipse/polygon primitives remain in SPACE City environmental or avatar SVG output.
+
+- Final city pass: richer path-drawn building facades, horizontal bed/sofa illustrations and room furniture placement aligned with the supplied room reference.
+- Renamed the live character motion wrapper to remove obsolete raster/pixel sprite naming; the rendered character layers remain inline SVG paths.
+- Service Worker cache namespace: v259; SPACE CITY script query versions: city v27, avatar art v11.

@@ -75,5 +75,24 @@
     "svg_xml": "passed: embedded SVG documents parse successfully",
     "character_png_assets_added": 0,
     "android_ios_device_acceptance": "not yet performed; must verify after deployment"
+  },
+  "v11_visual_pipeline": {
+    "renderer": "SVG path illustration",
+    "raster_assets_removed": true,
+    "removed_asset_directories": [
+      "assets/space-city/buildings/",
+      "assets/space-city/furniture/",
+      "assets/space-city/rooms/"
+    ],
+    "notes": "Legacy historical files may mention PNG assets; active SPACE CITY V11 code no longer loads them."
+  },
+  "v12_visual_pipeline": {
+    "map": "custom path-drawn SVG landscape; no raster assets or CSS tile-map artwork",
+    "buildings": "custom path-drawn SVG facades",
+    "interiors": "reference-inspired path-drawn SVG rooms",
+    "furniture": "path-drawn SVG illustrations with saved scene coordinates",
+    "characters": "SVG path art; primitive circle/ellipse details replaced with organic paths",
+    "legacy_space_png_assets_removed": true,
+    "city_save_schema_changed": false
   }
 }
