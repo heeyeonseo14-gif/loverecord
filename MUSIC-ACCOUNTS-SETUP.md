@@ -1,42 +1,32 @@
-# LOVE RECORD Music Accounts V3
+# LOVE RECORD Music Accounts
 
 ## Spotify
 
-The Spotify connection uses Authorization Code with PKCE. It reads the user's playlists and saved tracks, then imports their metadata into the existing LOVE RECORD Library. Playlist and saved-track entries retain Spotify URLs; clicking them opens Spotify's official service. LOVE RECORD does not download or re-host Spotify audio.
+LOVE RECORD uses Spotify Authorization Code with PKCE. Create an app in the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard), add the exact Redirect URI shown in MUSIC → 右上角音乐符号 → Spotify → 设置, then save the Client ID only. Never paste a Client Secret into the browser app.
 
-1. Create a Spotify app in the Spotify Developer Dashboard.
-2. Add the exact Redirect URI shown in LOVE RECORD → MUSIC → top-right music-note button → Spotify → Settings.
-3. Enter the Client ID only. Do not paste a Client Secret.
-4. Connect, authorize and choose Sync my music.
-5. Saved tracks are imported into the same IndexedDB Library as local and online tracks. Tracks are identified as Spotify platform entries and open on Spotify when played.
+After authorization, choose **同步到 My Library**. Saved tracks are stored as metadata in the device-local LOVE RECORD music IndexedDB and appear under the collapsed **Spotify · 收藏歌曲** group. Tapping a track opens Spotify's official track page; LOVE RECORD does not download or stream-rip Spotify audio. Spotify playback/availability is subject to the user's account, app access tier, and Spotify's playback rules.
 
-Spotify access tier and playback requirements vary by account and developer access. Official playback through Spotify requires an eligible Premium account and supported playback environment.
+## NetEase Cloud Music QR login
 
-## NetEase Cloud Music QR account connection
+The QR connector uses the community-maintained, unofficial [NeteaseCloudMusicApiEnhanced](https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced) endpoints (`/login/qr/key`, `/login/qr/create`, `/login/qr/check`, `/login/status`, `/likelist`, and `/song/detail`). It is **not an official NetEase OAuth integration**. Do not use an unknown public API host. Deploy your own API instance and use its HTTPS base URL in MUSIC → 右上角音乐符号 → 网易云音乐 → 设置 API.
 
-The NetEase connector in this build uses the community-maintained `NeteaseCloudMusicApi`-compatible QR-login endpoints. **This is not an official NetEase OAuth integration.** It can be affected by NetEase risk controls, network region, API changes, and the community API deployment.
+Recommended setup:
 
-For safety, do not enter your NetEase password or paste a cookie into LOVE RECORD. The interface uses QR login and stores the resulting session locally in this browser's IndexedDB. The session is sent only to the API base URL that you configure. Because the community API accepts the cookie as a request parameter, use a private API deployment you control; requests may be present in your own server logs. Never use a random public API endpoint.
+1. Fork or deploy the community API project to your own Vercel project using its published Vercel deployment instructions.
+2. Set `CORS_ALLOW_ORIGIN` to your LOVE RECORD site's exact origin (for example `https://your-love-record.vercel.app`) where the API project supports the setting.
+3. Deploy the API and copy its base URL (do not append `/login/qr/key`).
+4. In LOVE RECORD, open the music-account drawer, choose 网易云音乐 → 设置 API, paste the base URL and save.
+5. Choose **扫码登录**, scan the QR code with the official NetEase Music app, and confirm the login on the phone.
+6. Choose **同步到 My Library**. The connector imports your liked-song metadata (up to 600 songs per sync) into the collapsed **网易云音乐 · 我喜欢的歌曲** group. Tracks open on the official NetEase web/app page.
 
-### Required: deploy your own API
+The NetEase session cookie is stored only in this browser's IndexedDB and sent to the API host you configured when requesting account data. This is still a sensitive login credential: protect your self-hosted API, keep it private, and disconnect on shared devices. Disconnecting removes the local session but leaves already-imported Library metadata intact.
 
-1. Open the community API project: https://github.com/KaiExec/Netease-API
-2. Fork it to your own GitHub account.
-3. In Vercel, create a new project by importing your fork. Keep the project private if your GitHub plan supports private repositories; do not add personal cookies or credentials to source files.
-4. Deploy with the repository's Vercel configuration. Its README documents the required environment and deployment notes.
-5. Copy the resulting `https://...vercel.app` domain.
-6. In LOVE RECORD → MUSIC → top-right music-note button → NetEase → Settings, paste that domain as the API base URL and save.
-7. Choose QR Login, scan using the official NetEase Music app, and confirm on the phone.
-8. Choose Sync my music. The app imports liked tracks and playlist metadata. Each playlist also has an Import to LR action.
+The QR login endpoints and response codes are documented by the community API: 801 means waiting for scan, 802 means scanned and awaiting confirmation, 803 means successful login, and 800 means the QR code expired. API behavior and NetEase anti-bot/risk controls can change; successful login and library sync must be verified against your own deployed API.
 
-The NetEase API community project is separate from the GD Studio music proxy. It is not operated by LOVE RECORD or NetEase. Use only a deployment you control; do not configure an unknown public API because the QR login session is a private account credential.
+## My Library
 
-Imported NetEase tracks are metadata entries in LR Library (title, artist, album, cover, official song link). Clicking them opens the official NetEase song page/app. Audio is not downloaded or copied by LOVE RECORD. Availability still depends on the user's NetEase account and NetEase's own service.
-
-## Library storage
-
-Platform imports are stored in the existing `love-record-music-v1` IndexedDB `tracks` store with IDs scoped by provider. Re-sync updates metadata for existing entries instead of duplicating the same track. Removing an item from LR Library does not remove it from the provider's account.
+Local uploads and GD Studio online tracks remain in the normal Library list. Account-synced tracks are stored as metadata records in the same music IndexedDB and grouped into separate collapsed Spotify and NetEase sections. They are not copied into audio files. Provider tracks open through their official platform URLs.
 
 ## Homepage wallpaper
 
-The Music page continues to read the shared homepage wallpaper asset and display it with the monochrome treatment. Account management is now opened from the top-right MUSIC app-bar action and no longer occupies the main Music page.
+The Music page keeps reading the shared homepage wallpaper from the `love-record-appearance-assets-v2` / `assets` IndexedDB store. This update does not replace or hard-code the Music background.
