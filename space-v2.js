@@ -432,9 +432,9 @@
   }
   function person(id){return people().find(p=>p.id===id)}
   function toast(msg){if(typeof window.toast==='function')window.toast(msg);else alert(msg)}
-  function apiConfig(){let s={};try{s=JSON.parse(localStorage.getItem('yanyan-love-settings-v5')||'{}')||{}}catch(e){}let st={};try{if(typeof state!=='undefined')st=state||{}}catch(e){}return {base:String(st.apiBase||s.apiBase||$('apiBase')?.value||'').trim().replace(/\/+$/,''),key:String(st.apiKey||s.apiKey||$('apiKey')?.value||'').trim(),model:String(st.apiModel||s.apiModel||$('apiModel')?.value||'').trim()}}
+  function apiConfig(){let s={};try{s=JSON.parse(localStorage.getItem('yanyan-love-settings-v5')||'{}')||{}}catch(e){}let st={};try{if(typeof state!=='undefined')st=state||{}}catch(e){}return {base:String(st.apiBase||s.apiBase||$('apiBase')?.value||'').trim().replace(/\/+$/,''),key:String(st.apiKey||s.apiKey||$('apiKey')?.value||'').trim(),model:String(st.apiModel||s.apiModel||$('apiModel')?.value||'').trim(),temperature:Math.max(0,Math.min(2,Number(st.temperature??s.temperature??window.LRGetModelTemperature?.()??0.8)||0))}}
   async function callAPI(system,user,loadingText='正在生成…',inline=false,timeoutMs=30000,options={}){
-    const {base,key,model}=apiConfig();
+    const {base,key,model,temperature}=apiConfig();
     if(!base||!key||!model){toast('请先在 LOVE RECORD 的 API 设置里连接模型。');return null}
     const stream=options?.stream===true;
     busy=true;
@@ -442,7 +442,7 @@
     else setBusy(true,loadingText);
     const safeTimeout=Math.max(10000,Math.min(180000,Number(timeoutMs)||30000));const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),safeTimeout);
     try{
-      const r=await fetch(base+'/chat/completions',{method:'POST',signal:controller.signal,headers:{'Content-Type':'application/json','Authorization':'Bearer '+key,'Accept':stream?'text/event-stream, application/json':'application/json'},body:JSON.stringify({model,messages:[{role:'system',content:system},{role:'user',content:user}],temperature:.9,stream})});
+      const r=await fetch(base+'/chat/completions',{method:'POST',signal:controller.signal,headers:{'Content-Type':'application/json','Authorization':'Bearer '+key,'Accept':stream?'text/event-stream, application/json':'application/json'},body:JSON.stringify({model,messages:[{role:'system',content:system},{role:'user',content:user}],temperature,stream})});
       if(!r.ok){const raw=await r.text();let d=raw;try{const j=JSON.parse(raw);d=j.error?.message||j.message||raw}catch{}throw new Error('HTTP '+r.status+' · '+String(d).slice(0,220))}
       const contentType=String(r.headers.get('content-type')||'').toLowerCase();
       if(stream&&r.body?.getReader&&contentType.includes('text/event-stream')){
@@ -904,7 +904,11 @@ body.lr-space-standalone > .nav,body.lr-space-standalone nav.nav{display:none!im
     try{if(typeof state!=='undefined'&&Array.isArray(state.worlds))return state.worlds}catch(e){}
     try{const raw=localStorage.getItem('yanyan-love-settings-v5');const s=raw?JSON.parse(raw):{};return Array.isArray(s.worlds)?s.worlds:[]}catch(e){return []}
   }
-  function worldBookContext(){return worldBooks().filter(w=>data.worldBookIds.includes(w.id)).slice(0,4).map(w=>({name:promptText(w.name,100),description:promptText(w.description,700),locations:promptText(Array.isArray(w.locations)?w.locations.join('、'):w.locations,500),rules:promptText(w.rules,900),entries:Array.isArray(w.entries)?w.entries.slice(0,8).map(e=>({note:promptText(e.note,120),content:promptText(e.content,500)})):[]}))}
+  // A shared SPACE can only use contact-scoped books assigned to every participant.
+  // This prevents one participant's private worldbook from leaking into another character's context.
+  function worldBookAllowedForSpace(book){if(!book||book.scope!=='contacts')return true;const assigned=new Set((Array.isArray(book.contactIds)?book.contactIds:[]).map(String));const participants=(Array.isArray(data.selectedPeople)?data.selectedPeople:[]).map(String);return participants.length>0&&participants.every(id=>assigned.has(id))}
+  function eligibleWorldBooks(){return worldBooks().filter(worldBookAllowedForSpace)}
+  function worldBookContext(){return eligibleWorldBooks().filter(w=>data.worldBookIds.includes(w.id)).slice(0,4).map(w=>({name:promptText(w.name,100),description:promptText(w.description,700),locations:promptText(Array.isArray(w.locations)?w.locations.join('、'):w.locations,500),rules:promptText(w.rules,900),entries:Array.isArray(w.entries)?w.entries.slice(0,8).map(e=>({note:promptText(e.note,120),content:promptText(e.content,500)})):[]}))}
   function timeContext(){
     if(!data.timeSense?.enabled)return '时间感知关闭：不要假设现实日期或时间。';
     const zone=data.timeSense.zone||'Asia/Kuala_Lumpur',instant=new Date();
@@ -922,7 +926,7 @@ body.lr-space-standalone > .nav,body.lr-space-standalone nav.nav{display:none!im
   function personaContext(){const p=selectedPersona();return p?{name:promptText(p.name,80),role:promptText(p.role,250),personality:promptText(p.personality,700),appearance:promptText(p.appearance,500),speech:promptText(p.speech,400),background:promptText(p.background,600)}:{name:'默认的我'}}
   function renderWorldBookPickerTrigger(){
     const box=$('lrSpaceBookList');if(!box)return;
-    const books=worldBooks();
+    const books=eligibleWorldBooks();
     const selected=books.filter(w=>data.worldBookIds.includes(w.id));
     const summary=selected.length?selected.map(w=>w.name||'未命名世界').join('、'):'暂未选择世界书';
     box.innerHTML=books.length?`<button type="button" id="lrSpaceBookPickerOpen" class="lr-space-book-picker-trigger"><span><b>选择世界书</b><small>${esc(selected.length?`已选择 ${selected.length} 本 · ${summary}`:'点击选择这个空间要读取的世界书')}</small></span><span class="lr-book-chevron">⌄</span></button>`:'<div class="lr-space-setting-empty">还没有世界书。你可以先在 LOVE RECORD 的「世界书」里创建。</div>';
@@ -940,8 +944,8 @@ body.lr-space-standalone > .nav,body.lr-space-standalone nav.nav{display:none!im
     return modal;
   }
   function openWorldBookPicker(){
-    const modal=ensureWorldBookPicker(),list=$('lrSpaceBookPickerList'),books=worldBooks();
-    worldBookDraft=[...data.worldBookIds];
+    const modal=ensureWorldBookPicker(),list=$('lrSpaceBookPickerList'),books=eligibleWorldBooks();
+    worldBookDraft=data.worldBookIds.filter(id=>books.some(w=>String(w.id)===String(id)));
     list.innerHTML=books.length?books.map(w=>`<label class="lr-space-book-option"><input type="checkbox" value="${esc(w.id)}" ${worldBookDraft.includes(w.id)?'checked':''}><span><b>${esc(w.name||'未命名世界')}</b>${w.description?`<small>${esc(w.description)}</small>`:''}</span></label>`).join(''):'<div class="lr-space-book-picker-empty">还没有世界书。请先在 LOVE RECORD 的「世界书」中创建。</div>';
     list.querySelectorAll('input[type="checkbox"]').forEach(input=>input.addEventListener('change',()=>{const id=input.value;worldBookDraft=input.checked?[...new Set([...worldBookDraft,id])]:worldBookDraft.filter(x=>x!==id)}));
     modal.classList.add('show');modal.setAttribute('aria-hidden','false');

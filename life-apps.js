@@ -212,8 +212,8 @@
  }
 
  function getMarketApiConfig(){
-  try{const live=window.__LOVE_RECORD_GET_API_CONFIG?.();if(live&&live.apiBase&&live.apiKey&&live.apiModel)return {apiBase:String(live.apiBase).trim().replace(/\/+$/,''),apiKey:String(live.apiKey).trim(),apiModel:String(live.apiModel).trim()}}catch(e){console.warn('[LOVE RECORD] live API config bridge unavailable',e)}
-  try{const saved=JSON.parse(localStorage.getItem('love-record-api-settings-v1')||'{}');if(saved.apiBase&&saved.apiKey&&saved.apiModel)return {apiBase:String(saved.apiBase).trim().replace(/\/+$/,''),apiKey:String(saved.apiKey).trim(),apiModel:String(saved.apiModel).trim()}}catch(e){}
+  try{const live=window.__LOVE_RECORD_GET_API_CONFIG?.();if(live&&live.apiBase&&live.apiKey&&live.apiModel)return {apiBase:String(live.apiBase).trim().replace(/\/+$/,''),apiKey:String(live.apiKey).trim(),apiModel:String(live.apiModel).trim(),temperature:Number(live.temperature??0.8)}}catch(e){console.warn('[LOVE RECORD] live API config bridge unavailable',e)}
+  try{const saved=JSON.parse(localStorage.getItem('love-record-api-settings-v1')||'{}');if(saved.apiBase&&saved.apiKey&&saved.apiModel)return {apiBase:String(saved.apiBase).trim().replace(/\/+$/,''),apiKey:String(saved.apiKey).trim(),apiModel:String(saved.apiModel).trim(),temperature:Number(saved.temperature??0.8)}}catch(e){}
   return null;
  }
  function extractMarketAIText(payload){
@@ -272,7 +272,7 @@
    const timeout=window.setTimeout(()=>controller.abort(),35000);
    let response;
    try{
-    response=await fetch(config.apiBase+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+config.apiKey,'Accept':'application/json'},body:JSON.stringify({model:config.apiModel,messages:[{role:'system',content:'你是 LOVE RECORD 生活集市的商品目录生成器。只输出准确、完整、可解析的 JSON 数组，不要编造商家和真实购买服务。'},{role:'user',content:prompt}],temperature:0.9,max_tokens:1800,stream:false}),signal:controller.signal});
+    response=await fetch(config.apiBase+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+config.apiKey,'Accept':'application/json'},body:JSON.stringify({model:config.apiModel,messages:[{role:'system',content:'你是 LOVE RECORD 生活集市的商品目录生成器。只输出准确、完整、可解析的 JSON 数组，不要编造商家和真实购买服务。'},{role:'user',content:prompt}],temperature:config.temperature,max_tokens:1800,stream:false}),signal:controller.signal});
    }finally{window.clearTimeout(timeout)}
    if(!response.ok)throw new Error('API 请求失败（HTTP '+response.status+'）');
    let payload;try{payload=await response.json()}catch(e){throw new Error('API 返回内容不是有效 JSON')}

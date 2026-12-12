@@ -432,12 +432,12 @@
         }
       }
       const persona = (state.selfPersonas || []).find(x => x.id === meta.personaId) || null;
-      const world = (state.worlds || []).find(x => x.id === meta.worldId) || null;
+      const worldPrompt = window.LRGroupChatHost?.getWorldBookPromptForContact?.(id) || '';
       const personaText = persona
         ? `用户当前人设：${persona.name || ''}；身份：${persona.role || ''}；性格：${persona.personality || ''}；外貌：${persona.appearance || ''}；说话方式：${persona.speech || ''}；背景：${persona.background || ''}。请尊重该人设，但不要替用户决定行动、台词或情绪。`
         : '用户以本人身份参与聊天，不要替用户决定行动、台词或情绪。';
-      const worldText = world
-        ? `当前启用世界书「${world.name || ''}」：${world.description || ''}；地点：${world.locations || ''}；规则：${world.rules || ''}。请将这些设定作为背景资料，保持一致。`
+      const worldText = worldPrompt.trim()
+        ? `以下是当前联系人适用的世界书内容（全局共享 + 分配给该联系人的世界书）。请严格遵守；如有多本设定，以用户最新保存的内容为准：\n${worldPrompt}\n`
         : '';
       const longMemoryText = safe(meta.longTermMemory).trim()
         ? `以下是你需要参考的长期聊天记忆。记忆中标注的年月日属于已经发生的历史时间，必须原样尊重；不要把旧记忆里的“昨天/今天”按当前日期重新解释。角色只把自己确实亲历、被告知或明确知道的内容当作自己的记忆：\n${safe(meta.longTermMemory)}\n`
@@ -466,7 +466,7 @@
         {
           method:'POST',
           headers:{'Content-Type':'application/json','Authorization':'Bearer '+state.apiKey,'Accept':'application/json'},
-          body:JSON.stringify({model:state.apiModel,messages:[{role:'system',content:system},...recent],stream:false,temperature:0.85})
+          body:JSON.stringify({model:state.apiModel,messages:[{role:'system',content:system},...recent],stream:false,temperature:(typeof window.LRGetModelTemperature==='function'?window.LRGetModelTemperature():Number(state.temperature??0.8))})
         },
         90000
       );

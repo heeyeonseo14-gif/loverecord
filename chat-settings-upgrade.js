@@ -360,15 +360,17 @@
       const recent = items.slice(-memoryCount).map(m => ({role:m.role === 'assistant' ? 'assistant' : 'user', content:`【消息时间：${localChatTime(m.at, timeZone)}】\n${m.text}`}));
       const persona = (state.selfPersonas || []).find(x => x.id === meta.personaId) || null;
       const world = (state.worlds || []).find(x => x.id === meta.worldId) || null;
+      const hasContactWorldBookReader = typeof window.LRGroupChatHost?.getWorldBookPromptForContact === 'function';
+      const contactWorldBookPrompt = hasContactWorldBookReader ? (window.LRGroupChatHost.getWorldBookPromptForContact(id) || '') : '';
       const userNickname = String(persona?.nickname || persona?.name || state.name || '用户').trim() || '用户';
       const personaText = persona ? `用户当前自设：${persona.name || ''}；用户昵称（需要称呼或 @ 用户时使用）：${userNickname}；身份：${persona.role || ''}；人设：${persona.persona || [persona.personality,persona.appearance,persona.speech].filter(Boolean).join('；') || ''}；背景故事：${persona.background || ''}。如需直接称呼或 @ 用户，只能使用这个用户昵称；不得猜测或使用固定姓名。请尊重该人设，但不要替用户决定行动、台词或情绪。` : `用户当前账号昵称：${userNickname}。如需称呼或 @ 用户，只能使用这个账号昵称，不要臆造姓名。不要替用户决定行动、台词或情绪。`;
-      const worldText = world ? `当前启用世界书「${world.name || ''}」：${world.description || ''}；地点：${world.locations || ''}；规则：${world.rules || ''}。请将这些设定作为背景资料，保持一致。` : '';
+      const worldText = hasContactWorldBookReader ? (contactWorldBookPrompt ? `当前联系人适用的世界书（全局共享 + 分配给该联系人的专属书）：\n${contactWorldBookPrompt}\n请严格遵守这些设定。` : '') : (world ? `当前启用世界书「${world.name || ''}」：${world.description || ''}；地点：${world.locations || ''}；规则：${world.rules || ''}。请将这些设定作为背景资料，保持一致。` : '');
       const narrationRule = narrationOn ? '旁白模式【开启】：可以比普通模式更充分地写动作、神态、语气、环境变化和细微反应。每轮在确实适合时通常写 1 段有画面感的旁白，约 25–90 个汉字；重要场景可有 2 段，但不要为了凑数强加。每段旁白必须单独用 [[NARRATION]]...[[/NARRATION]] 包裹，旁白会在聊天界面以独立无气泡的文字行显示；角色直接说出口的话放在标记外。旁白不得替用户决定动作、台词或感受。' : '旁白模式【关闭，最高优先级】：只输出角色直接说出口的台词；禁止动作、神态、心理、环境、舞台指示、括号内容、第三人称叙述，禁止输出任何 [[NARRATION]] 标记；不要模仿历史消息中的旁白。';
       const replyLimit = clampReplyCount(meta.replyCount || 4);
       const system = `你正在 LOVE RECORD 中扮演联系人「${p.name}」。身份：${p.role || ''}。性格：${p.personality || ''}。外貌：${p.appearance || ''}。说话方式：${p.speech || ''}。背景：${p.background || ''}。角色规则：${p.instructions || '保持人物一致，自然聊天，不要替用户决定行动或情绪。'}。${localChatClock(meta)}历史消息里的【消息时间】只用于理解上下文，不是回复内容；绝对不要输出、复述或伪造任何“消息时间”标签。${narrationRule}${personaText}${worldText}像熟悉的人一样自然聊天，优先回应重点，不复述、不客服式总结、不强迫反问；允许短句、停顿、玩笑和自然转移话题。不要输出 JSON。回复最多 ${replyLimit} 条独立消息；如需分段，用 ||| 分隔，绝不可超过上限，也不要为了凑数拆句。`;
       const response = await fetchTimeout(state.apiBase.replace(/\/+$/,'') + '/chat/completions', {
         method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+state.apiKey,'Accept':'application/json'},
-        body:JSON.stringify({model:state.apiModel,messages:[{role:'system',content:system},...recent],stream:false})
+        body:JSON.stringify({model:state.apiModel,messages:[{role:'system',content:system},...recent],stream:false,temperature:(typeof window.LRGetModelTemperature==='function'?window.LRGetModelTemperature():Number(state.temperature??0.8))})
       }, 90000);
       const raw = await response.text();
       if (!response.ok) throw new Error('HTTP ' + response.status + ' · ' + raw.slice(0,180));

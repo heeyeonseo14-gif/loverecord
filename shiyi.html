@@ -124,6 +124,7 @@ async function init(){
 }
 
 async function getApiConfig(){
+ const temperature=(()=>{try{const live=window.parent&&window.parent!==window?window.parent.__LOVE_RECORD_GET_API_CONFIG?.():null;const raw=live?.temperature??JSON.parse(localStorage.getItem('love-record-api-settings-v1')||'{}').temperature??0.8;const n=Number(raw);return Number.isFinite(n)?Math.max(0,Math.min(2,n)):0.8}catch(e){return 0.8}})();
  const dbName='love-record-kv-v1',storeName='settings';let pointer=null,idbList=[],localList=[];
  const readIDB=async key=>{const db=await new Promise((resolve,reject)=>{const req=indexedDB.open(dbName);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||new Error('无法打开 API 预设数据库'))});try{return await new Promise((resolve,reject)=>{if(!db.objectStoreNames.contains(storeName)){resolve(undefined);return}const req=db.transaction(storeName,'readonly').objectStore(storeName).get(key);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||new Error('无法读取 API 预设'))})}finally{db.close()}};
  try{pointer=await readIDB('api-active-preset-v1')}catch(e){console.warn('[拾忆] active pointer IDB read failed',e)}
@@ -140,13 +141,13 @@ async function getApiConfig(){
   const activePointer={id:String(chosen.id),name:String(chosen.name||''),updatedAt:Number(chosen.updatedAt)||Date.now()};
   try{await new Promise((resolve,reject)=>{const req=indexedDB.open(dbName);req.onsuccess=()=>{const db=req.result;try{const tx=db.transaction(storeName,'readwrite');tx.objectStore(storeName).put(activePointer,'api-active-preset-v1');tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>{db.close();reject(tx.error||new Error('无法保存活动预设'))}}catch(e){db.close();reject(e)}};req.onerror=()=>reject(req.error||new Error('无法打开预设数据库'))})}catch(e){console.warn('[拾忆] active pointer persist failed',e)}
   try{localStorage.setItem('love-record-api-active-preset-v1',JSON.stringify(activePointer))}catch(e){}
-  return {apiBase,apiKey,apiModel,presetName:chosen.name||'当前预设'};
+  return {apiBase,apiKey,apiModel,temperature,presetName:chosen.name||'当前预设'};
  }
  // Only use main settings when there are no presets at all; if a preset exists but cannot be resolved, do not silently use an old token.
  if(pointer?.id)throw new Error('活动预设 ID 无法匹配任何已保存预设，已阻止使用旧令牌。请返回主页重新点击目标预设的「切换」。');
  let primary={};try{primary=JSON.parse(localStorage.getItem('yanyan-love-settings-v5')||'{}')||{}}catch(e){}
  const apiBase=String(primary.apiBase||'').trim().replace(/\/+$/,'');const apiKey=String(primary.apiKey||'').trim();const apiModel=String(primary.apiModel||'').trim();
- if(!apiBase||!apiKey||!apiModel)return null;return {apiBase,apiKey,apiModel,presetName:'主页当前设置'};
+ if(!apiBase||!apiKey||!apiModel)return null;return {apiBase,apiKey,apiModel,temperature,presetName:'主页当前设置'};
 }
 function parseJsonArray(raw){
  let t=String(raw||'').trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'');
@@ -168,7 +169,7 @@ async function generateMemories(){
  try{
   const response=await fetch(String(cfg.apiBase).replace(/\/+$/,'')+'/chat/completions',{
    method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+cfg.apiKey},
-   body:JSON.stringify({model:cfg.apiModel,stream:false,temperature:0.2,messages:[{role:'system',content:system},{role:'user',content:'请整理以下记忆：\\n\\n'+raw}]})
+   body:JSON.stringify({model:cfg.apiModel,stream:false,temperature:Number(cfg.temperature??0.8),messages:[{role:'system',content:system},{role:'user',content:'请整理以下记忆：\\n\\n'+raw}]})
   });
   const body=await response.text();
   if(!response.ok)throw new Error('API 请求失败 HTTP '+response.status+'：'+body.slice(0,240));
@@ -209,7 +210,7 @@ async function consolidateAllMemories(){
  const oldArchive=String(currentMeta.consolidatedMemory||'').trim();if(oldArchive)blocks.push('上一版完整档案（用于补充校对，不得丢弃仍有效的计划和历史）：\n'+oldArchive);
  if(!entries.length&&!thread.length&&!String(currentMeta.longTermMemory||'').trim()&&!oldArchive){status.textContent='这位联系人还没有可汇总的长期记忆、拾忆条目或聊天记录。';return}
  const chunks=[];let chunk='';for(const block of blocks){const piece=String(block||'').trim();if(!piece)continue;if(piece.length>14000){if(chunk){chunks.push(chunk);chunk=''}for(let i=0;i<piece.length;i+=14000)chunks.push(piece.slice(i,i+14000));continue}if(chunk.length+piece.length+2>14000){chunks.push(chunk);chunk=piece}else chunk+=(chunk?'\n\n':'')+piece}if(chunk)chunks.push(chunk);
- const fetchText=async(messages,timeout=120000)=>{const controller=new AbortController();let timedOut=false;const timer=setTimeout(()=>{timedOut=true;controller.abort()},timeout);try{const response=await fetch(String(cfg.apiBase).replace(/\/+$/,'')+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+cfg.apiKey,'Accept':'application/json'},body:JSON.stringify({model:cfg.apiModel,messages,temperature:.2,stream:false}),signal:controller.signal});const raw=await response.text();if(!response.ok)throw new Error('HTTP '+response.status+' · '+raw.slice(0,220));let data;try{data=JSON.parse(raw)}catch(e){throw new Error('API 返回内容不是有效 JSON：'+raw.slice(0,160))}let content=data.choices?.[0]?.message?.content;if(Array.isArray(content))content=content.map(x=>x.text||'').join('');content=String(content||data.output_text||'').trim();if(!content)throw new Error('API 没有返回整理内容');return content}catch(e){if(timedOut)throw new Error('API 等待超过 120 秒仍未返回，请检查中转站响应速度后重试');throw e}finally{clearTimeout(timer)}};
+ const fetchText=async(messages,timeout=120000)=>{const controller=new AbortController();let timedOut=false;const timer=setTimeout(()=>{timedOut=true;controller.abort()},timeout);try{const response=await fetch(String(cfg.apiBase).replace(/\/+$/,'')+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+cfg.apiKey,'Accept':'application/json'},body:JSON.stringify({model:cfg.apiModel,messages,temperature:Number(cfg.temperature??0.8),stream:false}),signal:controller.signal});const raw=await response.text();if(!response.ok)throw new Error('HTTP '+response.status+' · '+raw.slice(0,220));let data;try{data=JSON.parse(raw)}catch(e){throw new Error('API 返回内容不是有效 JSON：'+raw.slice(0,160))}let content=data.choices?.[0]?.message?.content;if(Array.isArray(content))content=content.map(x=>x.text||'').join('');content=String(content||data.output_text||'').trim();if(!content)throw new Error('API 没有返回整理内容');return content}catch(e){if(timedOut)throw new Error('API 等待超过 120 秒仍未返回，请检查中转站响应速度后重试');throw e}finally{clearTimeout(timer)}};
  btn.disabled=true;const oldLabel=btn.textContent;btn.textContent='正在整理所有记忆…';
  try{
   const zone=(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||'设备本地时区'}catch(_){return '设备本地时区'}})();const nowText=archiveLocalTime(Date.now())+'（'+zone+'）';const personName=person.name||displayName(person)||'这位角色';

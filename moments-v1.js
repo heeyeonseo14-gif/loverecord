@@ -93,7 +93,7 @@ async function generateAI(options={}){
    const prompt=`${momentsCurrentClock()}请为 LOVE RECORD 的私人朋友圈生成一条自然真实的 AI 角色动态。时间规则：上面的日期、时间和时区是唯一的当前时间依据，不得擅自改成其他小时（例如不得把晚上 22 点说成 21 点半）。最近动态里的 publishedAt 是该条动态真实发布时间；动态正文中“今天/昨天/明天”等相对日期必须以该条动态的发布时间为基准理解，不能把旧动态事件说成今天刚发生。不得把动态发布时间等同于正文事件发生时间；若正文未明确事件日期，不要猜。当前发帖角色必须是以下角色，作者昵称必须严格使用该角色的准确昵称：${JSON.stringify({id:String(target.id),name:target.name||'未命名角色',personality:target.personality||'',background:target.background||'',speech:target.speech||'',role:target.role||'',instructions:target.instructions||''})}。该角色与用户在聊天中共同维护的长期记忆（来自聊天与拾忆的同一份资料，必须遵守，不要覆盖或编造其中事实）：${sharedMemory||'暂无已保存的长期记忆'}。其他 AI 联系人资料供理解社交关系：${JSON.stringify(roster)}。重要规则：无论是否有共同好友关系，本角色都可以独立发布自己的动态；但只有当双方的 commonFriends 互相包含对方时，才可以暗示与该联系人见面、对话、评论或发生互动。没有互相设置关系的联系人必须各自生活、各发各的，不要编造他们之间的互动。不要提及自己是 AI，不要像系统说明，不要编造用户的行为或替用户发言。像真实朋友圈一样简洁，有具体生活细节，避免过度抒情、广告语、互动式结尾。最近的动态（请避免重复）：${JSON.stringify(recent)}。可以只发文字；如果确实适合配图，imagePrompt 可以填写简短生图提示词，否则留空。只返回 JSON：{"author":"${String(target.name||'未命名角色').replace(/"/g,'\\"')}","text":"动态正文","imagePrompt":"可选配图提示词，无需配图时留空"}`;
    try{
     const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),60000);let r,raw;
-    try{r=await fetch(base+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key,'Accept':'application/json'},body:JSON.stringify({model,messages:[{role:'system',content:'你是自然的朋友圈内容生成器，只输出合法 JSON。允许只生成文字动态，不要强制配图。'},{role:'user',content:prompt}],temperature:.9,stream:false}),signal:controller.signal});raw=await r.text()}finally{clearTimeout(timer)}
+    try{r=await fetch(base+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key,'Accept':'application/json'},body:JSON.stringify({model,messages:[{role:'system',content:'你是自然的朋友圈内容生成器，只输出合法 JSON。允许只生成文字动态，不要强制配图。'},{role:'user',content:prompt}],temperature:Number(app.temperature??0.8),stream:false}),signal:controller.signal});raw=await r.text()}finally{clearTimeout(timer)}
     if(!r.ok)throw Error('主页文字 API 返回 HTTP '+r.status+'：'+raw.slice(0,200));
     let j;try{j=JSON.parse(raw)}catch{throw Error('API 返回的不是有效 JSON：'+raw.slice(0,160))}
     let txt=j.choices?.[0]?.message?.content;if(Array.isArray(txt))txt=txt.map(x=>x.text||'').join('\n');txt=String(txt||j.output_text||'').trim();if(!txt)throw Error('API 请求成功，但没有返回模型文本。');
@@ -148,7 +148,7 @@ async function publishCharacterMomentNow({contactId,context=''}={}){
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),60000);
   let response,raw;
   try{
-   response=await fetch(base+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key,'Accept':'application/json'},body:JSON.stringify({model,messages:[{role:'system',content:'你是一个真实的人物，用户明确要求你马上发朋友圈。请写一条真实自然的公开动态，只输出合法 JSON。'}, {role:'user',content:prompt}],temperature:.9,stream:false}),signal:controller.signal});
+   response=await fetch(base+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key,'Accept':'application/json'},body:JSON.stringify({model,messages:[{role:'system',content:'你是一个真实的人物，用户明确要求你马上发朋友圈。请写一条真实自然的公开动态，只输出合法 JSON。'}, {role:'user',content:prompt}],temperature:Number(app.temperature??0.8),stream:false}),signal:controller.signal});
    raw=await response.text();
   }finally{clearTimeout(timer)}
   if(!response.ok)throw Error('主页文字 API 返回 HTTP '+response.status+'：'+raw.slice(0,200));
@@ -257,7 +257,7 @@ async function generateComment(postId,button){
    response=await fetch(base+'/chat/completions',{
     method:'POST',
     headers:{'Content-Type':'application/json','Authorization':'Bearer '+key,'Accept':'application/json'},
-    body:JSON.stringify({model,messages:[{role:'system',content:'你是朋友圈评论区生成器。按给定人物顺序一次生成 3–4 条自然评论，只输出合法 JSON，不得添加其他人物。'},{role:'user',content:prompt}],temperature:.88,stream:false}),
+    body:JSON.stringify({model,messages:[{role:'system',content:'你是朋友圈评论区生成器。按给定人物顺序一次生成 3–4 条自然评论，只输出合法 JSON，不得添加其他人物。'},{role:'user',content:prompt}],temperature:Number(app.temperature??0.8),stream:false}),
     signal:controller.signal
    });
    raw=await response.text();

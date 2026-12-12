@@ -215,7 +215,7 @@
       const response = await fetch(base + '/chat/completions', {
         method:'POST', signal:controller.signal,
         headers:{'Content-Type':'application/json','Authorization':'Bearer '+key,'Accept':'application/json'},
-        body:JSON.stringify({ model, messages:[{role:'system',content:prompt.system},{role:'user',content:prompt.user}], stream:false })
+        body:JSON.stringify({ model, messages:[{role:'system',content:prompt.system},{role:'user',content:prompt.user}], temperature:Number(api?.temperature??0.8), stream:false })
       });
       if (!response.ok) throw new Error('AI 服务返回 HTTP ' + response.status);
       const payload = await response.json(); let content = payload?.choices?.[0]?.message?.content;
