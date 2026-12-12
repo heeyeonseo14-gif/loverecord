@@ -10,6 +10,22 @@ const $=id=>document.getElementById(id);
 function req(r){return new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
 function openDB(){return new Promise((res,rej)=>{const r=indexedDB.open(DB);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains(STORE))d.createObjectStore(STORE,{keyPath:'id'});if(!d.objectStoreNames.contains(META))d.createObjectStore(META,{keyPath:'key'})};r.onsuccess=()=>{db=r.result;res()};r.onerror=()=>rej(r.error)})}
 async function all(){tracks=await req(db.transaction(STORE).objectStore(STORE).getAll());tracks.sort((a,b)=>b.added-a.added);renderLocal()}
+ // Import platform catalog metadata into the same IndexedDB-backed LR Library.
+ // Platform tracks keep official links; no protected audio is copied or re-hosted.
+ window.LRMusicImportTracks=async function(items,provider='netease'){
+  if(!db)await openDB();
+  const list=Array.isArray(items)?items:[];let added=0,updated=0;
+  for(const item of list){
+   const rid=String(item.id??item.remoteId??'').trim();if(!rid)continue;
+   const providerKey=String(provider||item.provider||'netease').toLowerCase();
+   const id='account-'+providerKey+'-'+rid;
+   const old=await req(db.transaction(STORE).objectStore(STORE).get(id));
+   const record={...(old||{}),id,remoteId:rid,title:String(item.title||item.name||'未知歌曲'),artist:String(item.artist||''),album:String(item.album||''),cover:String(item.cover||item.image||''),source:providerKey,provider:providerKey,kind:'platform',platformUrl:String(item.url||item.platformUrl||''),added:old?.added||Date.now(),updatedAt:Date.now(),accountImported:true};
+   await put(record);if(old)updated++;else added++;
+  }
+  await all();
+  return {added,updated,total:list.length};
+ };
 async function put(t){await req(db.transaction(STORE,'readwrite').objectStore(STORE).put(t))}
 async function del(id){await req(db.transaction(STORE,'readwrite').objectStore(STORE).delete(id));if(current?.id===id){audio.pause();audio.removeAttribute('src');current=null;updateLabels(null);saveState()}await all()}
 async function saveState(){try{await req(db.transaction(META,'readwrite').objectStore(META).put({key:'player',current:current?serialTrack(current):null,queue:queue.map(serialTrack)}))}catch{}}
@@ -105,7 +121,16 @@ function renderLocal(){
  arr.forEach(t=>{
   const row=document.createElement('div');row.className='music-track';row.tabIndex=0;row.setAttribute('role','button');row.setAttribute('aria-label','播放 '+t.title);
   const play=document.createElement('button');play.className='music-track-play';play.type='button';play.textContent=current?.id===t.id&&!audio.paused?'Ⅱ':'▶';
-  const open=()=>current?.id===t.id&&!audio.paused?showPlayerView():playTrack(t.kind==='online'?t:{...t,kind:'local'});
+  const open=()=>{
+   if(t.kind==='platform'){
+    const target=String(t.platformUrl||t.url||'');
+    if(!target){toast('没有可打开的官方歌曲链接');return}
+    const win=window.open(target,'_blank','noopener,noreferrer');
+    if(!win)location.href=target;
+    return;
+   }
+   return current?.id===t.id&&!audio.paused?showPlayerView():playTrack(t.kind==='online'?t:{...t,kind:'local'});
+  };
   play.onclick=e=>{e.stopPropagation();open()};
   const meta=document.createElement('div');meta.className='music-track-meta';const name=document.createElement('strong');name.textContent=t.title;const artist=document.createElement('span');artist.textContent=t.kind==='online'?[t.artist,t.source||'在线音乐'].filter(Boolean).join(' · '):(t.artist||'本地音乐');meta.append(name,artist);
   const remove=document.createElement('button');remove.className='music-track-delete';remove.type='button';remove.textContent='⋯';remove.title='从我的歌单移除';remove.onclick=e=>{e.stopPropagation();if(confirm('从我的歌单移除「'+t.title+'」？'))del(t.id)};

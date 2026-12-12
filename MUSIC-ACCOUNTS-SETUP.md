@@ -1,26 +1,42 @@
-# LOVE RECORD Music Accounts
+# LOVE RECORD Music Accounts V3
 
-## Spotify connection
+## Spotify
 
-The Music page includes a Spotify account connector using Spotify's Authorization Code with PKCE flow. No Client Secret is used or requested by the browser app.
+The Spotify connection uses Authorization Code with PKCE. It reads the user's playlists and saved tracks, then imports their metadata into the existing LOVE RECORD Library. Playlist and saved-track entries retain Spotify URLs; clicking them opens Spotify's official service. LOVE RECORD does not download or re-host Spotify audio.
 
-1. Create a Spotify app in the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard).
-2. In Spotify app settings, add the exact Redirect URI shown inside LOVE RECORD → MUSIC → 音乐账号 → Spotify → 设置.
-3. Copy the app's **Client ID** only. Do not paste a Client Secret into LOVE RECORD.
-4. In LOVE RECORD, choose 设置, paste the Client ID, save it, then choose 连接 Spotify.
-5. After authorization, choose 同步我的音乐 to import playlist metadata, saved tracks, names, artists, artwork references and official Spotify URLs.
-6. Click a synced track or playlist to open it on Spotify's official service. LOVE RECORD does not download Spotify audio or stream-rip tracks.
+1. Create a Spotify app in the Spotify Developer Dashboard.
+2. Add the exact Redirect URI shown in LOVE RECORD → MUSIC → top-right music-note button → Spotify → Settings.
+3. Enter the Client ID only. Do not paste a Client Secret.
+4. Connect, authorize and choose Sync my music.
+5. Saved tracks are imported into the same IndexedDB Library as local and online tracks. Tracks are identified as Spotify platform entries and open on Spotify when played.
 
-The Spotify access token and refresh token are stored in this browser's IndexedDB. They are not sent to LOVE RECORD's server. Clearing this site's browser data removes the saved connection and requires reconnecting.
+Spotify access tier and playback requirements vary by account and developer access. Official playback through Spotify requires an eligible Premium account and supported playback environment.
 
-The connector requests these scopes: `user-read-private`, `playlist-read-private`, `playlist-read-collaborative`, and `user-library-read`.
+## NetEase Cloud Music QR account connection
 
-Spotify's current Personal access tier is intended for personal, non-commercial projects. The app owner needs Spotify Premium; the owner can add up to five other Spotify users in User Management. A product offered to general users requires Business access and Spotify approval. See [Spotify access tiers](https://developer.spotify.com/documentation/web-api/concepts/access-tiers).
+The NetEase connector in this build uses the community-maintained `NeteaseCloudMusicApi`-compatible QR-login endpoints. **This is not an official NetEase OAuth integration.** It can be affected by NetEase risk controls, network region, API changes, and the community API deployment.
 
-## NetEase Cloud Music
+For safety, do not enter your NetEase password or paste a cookie into LOVE RECORD. The interface uses QR login and stores the resulting session locally in this browser's IndexedDB. The session is sent only to the API base URL that you configure. Because the community API accepts the cookie as a request parameter, use a private API deployment you control; requests may be present in your own server logs. Never use a random public API endpoint.
 
-The NetEase button opens the official NetEase Cloud Music website for account login. It does **not** send the NetEase password or cookies to LOVE RECORD and does not claim that the account is connected. Automatic account-library sync remains disabled until an official developer authorization route and approved API access are available. Do not enter a NetEase password or cookie into LOVE RECORD.
+### Required: deploy your own API
 
-## Homepage wallpaper sync
+1. Open the community API project: https://github.com/KaiExec/Netease-API
+2. Fork it to your own GitHub account.
+3. In Vercel, create a new project by importing your fork. Keep the project private if your GitHub plan supports private repositories; do not add personal cookies or credentials to source files.
+4. Deploy with the repository's Vercel configuration. Its README documents the required environment and deployment notes.
+5. Copy the resulting `https://...vercel.app` domain.
+6. In LOVE RECORD → MUSIC → top-right music-note button → NetEase → Settings, paste that domain as the API base URL and save.
+7. Choose QR Login, scan using the official NetEase Music app, and confirm on the phone.
+8. Choose Sync my music. The app imports liked tracks and playlist metadata. Each playlist also has an Import to LR action.
 
-The Music page reads the exact `homepage-background` asset from the shared `love-record-appearance-assets-v2` / `assets` IndexedDB store. Changes made in Appearance notify Music through a BroadcastChannel and a storage revision; Music also re-reads the wallpaper on app navigation, `pageshow`, focus, and foreground visibility. The Music page displays that same homepage photo with a grayscale treatment to match its monochrome design.
+The NetEase API community project is separate from the GD Studio music proxy. It is not operated by LOVE RECORD or NetEase. Use only a deployment you control; do not configure an unknown public API because the QR login session is a private account credential.
+
+Imported NetEase tracks are metadata entries in LR Library (title, artist, album, cover, official song link). Clicking them opens the official NetEase song page/app. Audio is not downloaded or copied by LOVE RECORD. Availability still depends on the user's NetEase account and NetEase's own service.
+
+## Library storage
+
+Platform imports are stored in the existing `love-record-music-v1` IndexedDB `tracks` store with IDs scoped by provider. Re-sync updates metadata for existing entries instead of duplicating the same track. Removing an item from LR Library does not remove it from the provider's account.
+
+## Homepage wallpaper
+
+The Music page continues to read the shared homepage wallpaper asset and display it with the monochrome treatment. Account management is now opened from the top-right MUSIC app-bar action and no longer occupies the main Music page.

@@ -1885,13 +1885,33 @@ body.music-open #systemAppbar #systemAppbarAction{color:#111!important}
   <article class="music-account-card" id="musicNeteaseCard">
     <div class="music-account-provider-top">
       <div class="music-account-mark netease-mark" aria-hidden="true">云</div>
-      <div class="music-account-provider-copy"><h3>网易云音乐</h3><p>NETEASE CLOUD MUSIC</p></div>
-      <span class="music-account-status is-pending" id="musicNeteaseStatus">待官方授权</span>
+      <div class="music-account-provider-copy"><h3>网易云音乐</h3><p>NETEASE CLOUD MUSIC · QR CONNECT</p></div>
+      <span class="music-account-status is-pending" id="musicNeteaseStatus">未连接</span>
     </div>
-    <p class="music-account-description">从官方页面登录你的网易云账号。LOVE RECORD 不会收集你的密码或 Cookie。</p>
-    <div class="music-account-actions"><button class="music-account-primary" id="musicNeteaseConnect" type="button">登录网易云账号 ↗</button></div>
-    <div class="music-account-fineprint">注意：打开官方登录页面不等于授权 LOVE RECORD。歌单自动同步需要网易云官方提供并批准第三方开发者权限，目前不会伪造登录或抓取账号凭据。</div>
-    <div class="music-account-attribution"><a href="https://music.163.com/" target="_blank" rel="noopener noreferrer">NETEASE CLOUD MUSIC ↗</a><span>官方账号登录</span></div>
+    <p class="music-account-description">扫码连接网易云账号，同步我喜欢的歌曲与歌单到 LOVE RECORD Library。无需在 LR 输入账号密码。</p>
+    <div class="music-account-actions">
+      <button class="music-account-primary" id="musicNeteaseConnect" type="button">扫码登录</button>
+      <button class="music-account-secondary" id="musicNeteaseConfigure" type="button">设置 API</button>
+      <button class="music-account-secondary" id="musicNeteaseSync" type="button" hidden>同步我的音乐</button>
+      <button class="music-account-text-action" id="musicNeteaseDisconnect" type="button" hidden>解除连接</button>
+    </div>
+    <div class="music-account-profile" id="musicNeteaseProfile" hidden></div>
+    <div class="music-account-setup" id="musicNeteaseSetup" hidden>
+      <div class="music-account-setup-title">NETEASE COMMUNITY API</div>
+      <label for="musicNeteaseApiBase">你自己部署的网易云 API 地址</label>
+      <input id="musicNeteaseApiBase" type="url" inputmode="url" autocomplete="url" placeholder="https://your-ncm-api.vercel.app">
+      <button class="music-account-primary music-account-save-client" id="musicNeteaseSaveApi" type="button">保存 API 地址</button>
+      <p class="music-account-fineprint">此登录采用社区维护的非官方网易云 API 扫码协议，不是网易云官方 OAuth。请只填写你自己部署并控制的 API 地址；不要使用陌生人的公共 API。登录凭据仅保存在本浏览器，并只发送给你配置的 API 服务。网易云可能调整接口或触发风控。</p>
+      <a href="https://github.com/Binaryify/NeteaseCloudMusicApi" target="_blank" rel="noopener noreferrer">查看社区 API 项目 ↗</a>
+    </div>
+    <div class="music-netease-qr" id="musicNeteaseQrBox" hidden>
+      <div class="music-netease-qr-title">使用网易云音乐 APP 扫描二维码</div>
+      <img id="musicNeteaseQrImage" alt="网易云音乐登录二维码">
+      <p id="musicNeteaseQrHint" aria-live="polite">二维码有效期约 5 分钟，请在手机上确认登录。</p>
+      <button class="music-account-secondary" id="musicNeteaseCancelQr" type="button">取消扫码</button>
+    </div>
+    <div class="music-account-cached" id="musicNeteaseCached" hidden></div>
+    <div class="music-account-attribution"><a href="https://music.163.com/" target="_blank" rel="noopener noreferrer">OPEN NETEASE ↗</a><span>歌曲点击后交由网易云官方平台播放</span></div>
   </article>
   <div class="music-accounts-footer"><span>YOUR MUSIC, IN ONE QUIET PLACE.</span><span>PRIVATE · LOCAL ACCOUNT DATA</span></div>
 </section>
@@ -3260,7 +3280,7 @@ function nav(page){
   document.body.classList.toggle('settings-open',page==='settings');
   const bar=$('systemAppbar');if(bar)bar.classList.toggle('show',page!=='launcher');
   const titles={launcher:'LOVE RECORD',home:'HOME',memories:'MEMORIES',space:'SPACE',settings:'SETTINGS',chat:'CHAT',music:'MUSIC'};
-  const title=$('systemAppTitle');if(title)title.textContent=titles[page]||'LOVE RECORD';const appAction=$('systemAppbarAction');if(appAction){if(page==='chat'){appAction.innerHTML='＋';appAction.setAttribute('role','button');appAction.setAttribute('aria-label','添加联系人');appAction.style.cursor='pointer'}else{appAction.textContent='✦';appAction.removeAttribute('role');appAction.removeAttribute('aria-label');appAction.style.cursor='default'}}
+  const title=$('systemAppTitle');if(title)title.textContent=titles[page]||'LOVE RECORD';const appAction=$('systemAppbarAction');if(appAction){if(page==='chat'){appAction.innerHTML='＋';appAction.setAttribute('role','button');appAction.setAttribute('aria-label','添加联系人');appAction.style.cursor='pointer'}else if(page==='music'){appAction.textContent='♫';appAction.setAttribute('role','button');appAction.setAttribute('aria-label','音乐账号管理');appAction.style.cursor='pointer'}else{appAction.textContent='✦';appAction.removeAttribute('role');appAction.removeAttribute('aria-label');appAction.style.cursor='default'}}
   window.scrollTo(0,0);
   if(page==='home')renderHome();
   if(page==='memories')renderMemories();
@@ -4058,8 +4078,8 @@ if(loveIntro){
   <script src="./chat-ux-v13.js?v=100"></script>
   
   <script src="./chat-css-unify.js?v=20"></script>
-  <script src="./music.js?v=110"></script>
-  <script src="./music-accounts.js?v=1"></script>
+  <script src="./music.js?v=112"></script>
+  <script src="./music-accounts.js?v=3"></script>
 
 <script>
 (()=>{
@@ -4568,5 +4588,30 @@ body.chat-conversation-open.lr-chat-wallpaper-active #systemAppbar .system-appba
 
 <script src="./lr-chat-settings-accordion-v1.js?v=2"></script>
 <script src="./lr-chat-visual-editor-v1.js?v=5"></script>
+
+<style id="lr-music-account-drawer-v3">
+/* Music account panel: opened only from the top-right MUSIC action. */
+#music .music-accounts-panel{display:none!important;margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;max-height:none!important;overflow-y:auto!important;overscroll-behavior:contain;padding:16px 16px calc(30px + env(safe-area-inset-bottom))!important;background:rgba(250,250,250,.90)!important}
+#lrMusicAccountsOverlay{position:fixed;z-index:145;inset:43px 0 0;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.30);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);padding:0 0 env(safe-area-inset-bottom)}
+#lrMusicAccountsOverlay[hidden]{display:none!important}
+.lr-music-accounts-drawer{width:min(100%,760px);height:min(91dvh,900px);display:flex;flex-direction:column;overflow:hidden;background:rgba(248,248,248,.96);border:1px solid rgba(0,0,0,.10);border-bottom:0;border-radius:24px 24px 0 0;box-shadow:0 -12px 45px rgba(0,0,0,.12);color:#171717}
+.lr-music-accounts-drawer-head{flex:none;display:flex;align-items:center;justify-content:space-between;padding:17px 19px 13px;border-bottom:1px solid rgba(0,0,0,.12);background:rgba(255,255,255,.82)}
+.lr-music-accounts-drawer-heading{display:flex;flex-direction:column;gap:4px}
+.lr-music-accounts-drawer-heading span{font-size:9px;letter-spacing:.24em;color:#888}
+.lr-music-accounts-drawer-heading strong{font:400 24px/1.15 Georgia,serif;color:#111}
+.lr-music-accounts-drawer-close{width:36px;height:36px;border:1px solid rgba(0,0,0,.16);border-radius:50%;background:#fff;color:#111;font:300 26px/1 Arial,sans-serif}
+#music #lrMusicAccountsOverlay .lr-music-accounts-drawer .music-accounts-panel{display:block!important;flex:1;min-height:0}
+.lr-music-accounts-drawer .music-accounts-heading{display:none!important}
+#musicNeteaseQrBox{margin-top:14px;padding:15px;border:1px solid rgba(0,0,0,.13);border-radius:16px;background:rgba(255,255,255,.7);text-align:center}
+#musicNeteaseQrBox[hidden],#musicNeteaseSetup[hidden],#musicSpotifySetup[hidden],#musicNeteaseCached[hidden],#musicSpotifyCached[hidden]{display:none!important}
+#musicNeteaseQrImage{display:block;width:210px;height:210px;max-width:75vw;object-fit:contain;margin:12px auto;border:8px solid #fff;border-radius:8px;background:#fff}
+#musicNeteaseQrHint{font-size:11px;line-height:1.6;color:#666}
+#musicNeteaseSetup input{width:100%;box-sizing:border-box}
+#musicNeteaseSetup .music-account-fineprint{line-height:1.65}
+#systemAppbarAction[aria-label="音乐账号管理"]{display:grid;place-items:center;width:40px;height:40px;margin-left:auto;border:1px solid rgba(0,0,0,.13)!important;border-radius:50%;background:rgba(255,255,255,.75)!important;color:#111!important;font-size:23px;line-height:1;padding:0!important}
+body.lr-music-accounts-open{overflow:hidden}
+@media(min-width:700px){#lrMusicAccountsOverlay{align-items:center;padding:20px}.lr-music-accounts-drawer{height:min(84vh,850px);border-radius:22px;border:1px solid rgba(0,0,0,.12)}}
+</style>
+
 </body>
 </html>
