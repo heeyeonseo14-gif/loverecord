@@ -1,0 +1,11 @@
+LOVE RECORD SPACE CITY V14 · PETITE CHIBI ATELIER
+
+- Rebuilt the avatar proportions to a compact 2.7-head chibi silhouette.
+- Enlarged the head and face, shortened the torso, arms and legs, and rounded the body silhouette.
+- Short male cuts now use a close-cropped back silhouette instead of shoulder-length side locks.
+- Adjusted short-skirt hem geometry to suit the compact chibi body proportions.
+- Kept all clothing, hair, shoes and accessories as independently rendered inline SVG path layers.
+- No PNG character/clothing assets and no geometric-block character assembly.
+- Reduced the wardrobe live preview and clothing-card preview footprints for mobile screens.
+- Preserved separate gender catalogues, facial settings, resident data, IndexedDB worlds and existing wardrobe saves.
+- Bumped avatar/closet cache versions to prevent old tall-body art from persisting.

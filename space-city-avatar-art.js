@@ -5,7 +5,7 @@
  */
 (()=>{
   'use strict';
-  if(window.LRSpaceCityAvatarArt?.version===12)return;
+  if(window.LRSpaceCityAvatarArt?.version===15)return;
 
   const SVG_NS='http://www.w3.org/2000/svg';
   const cache=new Map();
@@ -37,16 +37,17 @@
   function profileFor(r){
     const stage=ageStage(r?.age),male=isMale(r),o=r?.outfit||{};
     const table={
-      'young-female':{headTop:25,headBottom:192,headW:65,shoulder:164,chest:150,waist:104,hip:170,arm:20,thigh:42,calf:26,topY:230,hipY:525,crotchY:580,kneeY:790,ankleY:1003,footY:1048,headScale:1},
-      'young-male':{headTop:25,headBottom:192,headW:66,shoulder:194,chest:184,waist:150,hip:174,arm:25,thigh:43,calf:28,topY:230,hipY:525,crotchY:580,kneeY:790,ankleY:1003,footY:1048,headScale:1},
-      'adult-female':{headTop:24,headBottom:192,headW:65,shoulder:166,chest:154,waist:112,hip:174,arm:21,thigh:44,calf:27,topY:232,hipY:535,crotchY:588,kneeY:800,ankleY:1005,footY:1048,headScale:1},
-      'adult-male':{headTop:24,headBottom:192,headW:66,shoulder:198,chest:188,waist:158,hip:180,arm:26,thigh:45,calf:29,topY:232,hipY:535,crotchY:588,kneeY:800,ankleY:1005,footY:1048,headScale:1},
-      'teen-female':{headTop:42,headBottom:204,headW:69,shoulder:150,chest:138,waist:110,hip:156,arm:18,thigh:38,calf:24,topY:244,hipY:535,crotchY:580,kneeY:790,ankleY:990,footY:1035,headScale:1.04},
-      'teen-male':{headTop:42,headBottom:204,headW:70,shoulder:172,chest:164,waist:140,hip:160,arm:21,thigh:40,calf:25,topY:244,hipY:535,crotchY:580,kneeY:790,ankleY:990,footY:1035,headScale:1.04},
-      'child-female':{headTop:75,headBottom:260,headW:82,shoulder:132,chest:126,waist:122,hip:138,arm:17,thigh:39,calf:25,topY:292,hipY:585,crotchY:620,kneeY:790,ankleY:955,footY:1000,headScale:1.12},
-      'child-male':{headTop:75,headBottom:260,headW:83,shoulder:140,chest:134,waist:130,hip:142,arm:18,thigh:40,calf:25,topY:292,hipY:585,crotchY:620,kneeY:790,ankleY:955,footY:1000,headScale:1.12},
-      'elder-female':{headTop:28,headBottom:198,headW:67,shoulder:160,chest:154,waist:132,hip:174,arm:22,thigh:45,calf:28,topY:238,hipY:550,crotchY:600,kneeY:808,ankleY:995,footY:1038,headScale:1.01},
-      'elder-male':{headTop:28,headBottom:198,headW:68,shoulder:190,chest:184,waist:166,hip:178,arm:25,thigh:46,calf:29,topY:238,hipY:550,crotchY:600,kneeY:808,ankleY:995,footY:1038,headScale:1.01}
+      // Petite 2.6-head chibi proportions: oversized rounded head, compact torso, short legs.
+      'young-female':{headTop:22,headBottom:250,headW:120,shoulder:154,chest:142,waist:116,hip:154,arm:22,thigh:52,calf:35,topY:255,hipY:440,crotchY:466,kneeY:520,ankleY:592,footY:632,headScale:1},
+      'young-male':{headTop:22,headBottom:250,headW:124,shoulder:172,chest:160,waist:142,hip:160,arm:24,thigh:54,calf:36,topY:255,hipY:440,crotchY:466,kneeY:520,ankleY:592,footY:632,headScale:1},
+      'adult-female':{headTop:22,headBottom:250,headW:120,shoulder:156,chest:144,waist:118,hip:158,arm:19,thigh:40,calf:27,topY:255,hipY:440,crotchY:466,kneeY:520,ankleY:592,footY:632,headScale:1},
+      'adult-male':{headTop:22,headBottom:250,headW:124,shoulder:174,chest:162,waist:144,hip:162,arm:21,thigh:42,calf:29,topY:255,hipY:440,crotchY:466,kneeY:520,ankleY:592,footY:632,headScale:1},
+      'teen-female':{headTop:27,headBottom:256,headW:126,shoulder:149,chest:140,waist:116,hip:151,arm:21,thigh:50,calf:34,topY:262,hipY:445,crotchY:470,kneeY:523,ankleY:594,footY:634,headScale:1.04},
+      'teen-male':{headTop:27,headBottom:256,headW:130,shoulder:163,chest:153,waist:135,hip:158,arm:23,thigh:53,calf:35,topY:262,hipY:445,crotchY:470,kneeY:523,ankleY:594,footY:634,headScale:1.04},
+      'child-female':{headTop:32,headBottom:265,headW:140,shoulder:139,chest:132,waist:126,hip:145,arm:20,thigh:48,calf:33,topY:271,hipY:448,crotchY:472,kneeY:524,ankleY:590,footY:630,headScale:1.12},
+      'child-male':{headTop:32,headBottom:265,headW:142,shoulder:145,chest:138,waist:132,hip:149,arm:21,thigh:50,calf:34,topY:271,hipY:448,crotchY:472,kneeY:524,ankleY:590,footY:630,headScale:1.12},
+      'elder-female':{headTop:22,headBottom:252,headW:122,shoulder:154,chest:148,waist:130,hip:158,arm:23,thigh:53,calf:36,topY:259,hipY:444,crotchY:468,kneeY:522,ankleY:590,footY:630,headScale:1.01},
+      'elder-male':{headTop:22,headBottom:252,headW:126,shoulder:170,chest:162,waist:146,hip:164,arm:25,thigh:55,calf:37,topY:259,hipY:444,crotchY:468,kneeY:522,ankleY:590,footY:630,headScale:1.01}
     };
     const p={...(table[bodyArchetype(r)]||table['adult-female'])};
     const shape=String(o.bodyShape||'balanced');
@@ -95,7 +96,12 @@
     if(cache.has(key))return cache.get(key);
     const prefix='lr-'+key.replace(/[^a-z0-9]/gi,'').slice(0,18)+'-'+cache.size;
     const defs=svgDefs(prefix,base,skin).replaceAll('IDPREFIX',prefix);
-    const content=`<svg xmlns="http://www.w3.org/2000/svg" width="420" height="1080" viewBox="0 0 420 1080" role="img" shape-rendering="geometricPrecision">${defs}${inner}</svg>`;
+    // Petite chibi composition: keep the expressive head full-size, while gently
+    // compressing and widening the body layers below the neckline. All shapes remain
+    // bespoke Bézier paths; no bitmap sprites or geometric-block assembly is used.
+    const isBodyLayer=/^(body:|v10-cloth:|shoes-v10:|accessory-v10:)/.test(String(key));
+    const art=isBodyLayer?`<g transform="translate(210 255) scale(1.12 .53) translate(-210 -255)">${inner}</g>`:inner;
+    const content=`<svg xmlns="http://www.w3.org/2000/svg" width="420" height="520" viewBox="0 0 420 520" role="img" shape-rendering="geometricPrecision">${defs}${art}</svg>`;
     const uri='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(content);
     if(cache.size>650)cache.delete(cache.keys().next().value);
     cache.set(key,uri);return uri;
@@ -109,8 +115,8 @@
     const headTop=p.headTop,headBottom=p.headBottom,chinY=headBottom+6*p.chinLength;
     const facePath=`M ${cx} ${headTop} C ${cx-headW*.52} ${headTop-5} ${cx-headW*.95} ${headTop+headW*.14} ${cx-cheekW*.93} ${headTop+headW*.53} C ${cx-headW*.91} ${headTop+headW*.85} ${cx-jawW*.82} ${headBottom-6} ${cx-jawW*.22} ${chinY-5} Q ${cx} ${chinY+7} ${cx+jawW*.22} ${chinY-5} C ${cx+jawW*.82} ${headBottom-6} ${cx+headW*.91} ${headTop+headW*.85} ${cx+cheekW*.93} ${headTop+headW*.53} C ${cx+headW*.95} ${headTop+headW*.14} ${cx+headW*.52} ${headTop-5} ${cx} ${headTop}Z`;
     const neckTop=headBottom-3,neckBottom=top+16,neckW=p.stage==='child'?34:40;
-    const armLeft=`M ${cx-sh/2+16} ${top+8} C ${cx-sh/2-4} ${top+8} ${cx-sh/2-24} ${top+42} ${cx-sh/2-29} ${top+92} L ${cx-sh/2-40} ${top+188} C ${cx-sh/2-44} ${top+219} ${cx-sh/2-37} ${top+247} ${cx-sh/2-25} ${top+260} C ${cx-sh/2-14} ${top+267} ${cx-sh/2-6} ${top+253} ${cx-sh/2-9} ${top+235} L ${cx-sh/2+3} ${top+165} C ${cx-sh/2+11} ${top+119} ${cx-sh/2+34} ${top+69} ${cx-sh/2+48} ${top+35}Z`;
-    const handLeft=`M ${cx-sh/2-25} ${top+250} C ${cx-sh/2-37} ${top+254} ${cx-sh/2-44} ${top+267} ${cx-sh/2-40} ${top+282} L ${cx-sh/2-31} ${top+305} C ${cx-sh/2-27} ${top+313} ${cx-sh/2-20} ${top+311} ${cx-sh/2-20} ${top+302} L ${cx-sh/2-23} ${top+285} L ${cx-sh/2-14} ${top+303} C ${cx-sh/2-10} ${top+310} ${cx-sh/2-3} ${top+307} ${cx-sh/2-5} ${top+297} L ${cx-sh/2-12} ${top+276} C ${cx-sh/2-4} ${top+286} ${cx-sh/2+2} ${top+279} ${cx-sh/2-5} ${top+269} L ${cx-sh/2-17} ${top+254}Z`;
+    const armLeft=`M ${cx-sh/2+15} ${top+10} C ${cx-sh/2-3} ${top+12} ${cx-sh/2-21} ${top+37} ${cx-sh/2-24} ${top+70} L ${cx-sh/2-28} ${top+119} Q ${cx-sh/2-30} ${top+137} ${cx-sh/2-18} ${top+145} C ${cx-sh/2-8} ${top+151} ${cx-sh/2+1} ${top+141} ${cx-sh/2-3} ${top+129} L ${cx-sh/2+2} ${top+82} C ${cx-sh/2+8} ${top+52} ${cx-sh/2+27} ${top+25} ${cx-sh/2+42} ${top+16}Z`;
+    const handLeft=`M ${cx-sh/2-19} ${top+128} C ${cx-sh/2-31} ${top+131} ${cx-sh/2-34} ${top+145} ${cx-sh/2-27} ${top+156} Q ${cx-sh/2-20} ${top+166} ${cx-sh/2-14} ${top+157} L ${cx-sh/2-16} ${top+146} Q ${cx-sh/2-9} ${top+160} ${cx-sh/2-3} ${top+154} L ${cx-sh/2-8} ${top+136}Z`;
     // Two independent leg contours. The previous mirrored single-leg path placed both calves
     // on almost the same centerline, which caused the legs, trousers and shoes to overlap.
     const legGap=clamp(hip*.21,28,40);
@@ -139,9 +145,8 @@
         <path d="M ${cx-21} ${neckBottom-16} Q ${cx} ${neckBottom-7} ${cx+21} ${neckBottom-16}" fill="none" stroke="${shade(skin,-26)}" stroke-opacity=".42" stroke-width="3"/>
         <path d="M ${cx-hip/2+16} ${hipY-4} C ${cx-hip/2+25} ${hipY+17} ${cx-22} ${hipY+27} ${cx} ${hipY+25} C ${cx+22} ${hipY+27} ${cx+hip/2-25} ${hipY+17} ${cx+hip/2-16} ${hipY-4}" fill="none" stroke="${shade(skin,-20)}" stroke-opacity=".32" stroke-width="3"/>
         <path d="M ${cx-8} ${knee+3} Q ${cx-p.thigh/2+9} ${knee+12} ${cx-p.calf/2+13} ${knee+26} M ${cx+8} ${knee+3} Q ${cx+p.thigh/2-9} ${knee+12} ${cx+p.calf/2-13} ${knee+26}" fill="none" stroke="${shade(skin,-25)}" stroke-opacity=".3" stroke-width="3"/>
-        <path d="M ${cx-sh/2-25} ${top+250} C ${cx-sh/2-40} ${top+254} ${cx-sh/2-43} ${top+273} ${cx-sh/2-34} ${top+290} M ${cx+sh/2+25} ${top+250} C ${cx+sh/2+40} ${top+254} ${cx+sh/2+43} ${top+273} ${cx+sh/2+34} ${top+290}" fill="none" stroke="${shade(skin,-20)}" stroke-opacity=".3" stroke-width="2"/>
-        <path d="M ${cx-sh/2-25} ${top+250} C ${cx-sh/2-37} ${top+254} ${cx-sh/2-44} ${top+267} ${cx-sh/2-40} ${top+282} L ${cx-sh/2-31} ${top+305} C ${cx-sh/2-27} ${top+313} ${cx-sh/2-20} ${top+311} ${cx-sh/2-20} ${top+302} L ${cx-sh/2-23} ${top+285} L ${cx-sh/2-14} ${top+303} C ${cx-sh/2-10} ${top+310} ${cx-sh/2-3} ${top+307} ${cx-sh/2-5} ${top+297} L ${cx-sh/2-12} ${top+276} C ${cx-sh/2-4} ${top+286} ${cx-sh/2+2} ${top+279} ${cx-sh/2-5} ${top+269} L ${cx-sh/2-17} ${top+254}Z" fill="url(#body-skin)"/>
-        <path d="M ${cx+sh/2+25} ${top+250} C ${cx+sh/2+37} ${top+254} ${cx+sh/2+44} ${top+267} ${cx+sh/2+40} ${top+282} L ${cx+sh/2+31} ${top+305} C ${cx+sh/2+27} ${top+313} ${cx+sh/2+20} ${top+311} ${cx+sh/2+20} ${top+302} L ${cx+sh/2+23} ${top+285} L ${cx+sh/2+14} ${top+303} C ${cx+sh/2+10} ${top+310} ${cx+sh/2+3} ${top+307} ${cx+sh/2+5} ${top+297} L ${cx+sh/2+12} ${top+276} C ${cx+sh/2+4} ${top+286} ${cx+sh/2-2} ${top+279} ${cx+sh/2+5} ${top+269} L ${cx+sh/2+17} ${top+254}Z" fill="url(#body-skin)"/>
+        <path d="M ${cx-sh/2-20} ${top+137} Q ${cx-sh/2-13} ${top+145} ${cx-sh/2-11} ${top+154} M ${cx+sh/2+20} ${top+137} Q ${cx+sh/2+13} ${top+145} ${cx+sh/2+11} ${top+154}" fill="none" stroke="${shade(skin,-20)}" stroke-opacity=".42" stroke-width="2.1" stroke-linecap="round"/>
+
       </g>
       <path d="M ${cx-p.chest/2+18} ${top+79} Q ${cx} ${top+96} ${cx+p.chest/2-18} ${top+79} M ${cx-p.waist/2+8} ${top+168} Q ${cx} ${top+185} ${cx+p.waist/2-8} ${top+168}" fill="none" stroke="${light}" stroke-opacity=".55" stroke-width="5" stroke-linecap="round"/>
       ${elderly?`<path d="M ${cx-48} ${headTop+headW*.72} Q ${cx-38} ${headBottom-8} ${cx-20} ${headBottom-4} M ${cx+48} ${headTop+headW*.72} Q ${cx+38} ${headBottom-8} ${cx+20} ${headBottom-4}" fill="none" stroke="#b58c80" stroke-opacity=".45" stroke-width="3"/>`:''}
@@ -205,7 +210,9 @@
     const long=['long','wave','curl','tie','ponytail','highponytail','lowponytail','twin','halfup','braid','frenchbraid','wolf','mullet','hime','fishtail','longcurl','messy','lowbun','layered','frenchcurl','medium-messy'].includes(type);
     let back='';
     if(phase!=='front'){
-      if(long){
+      if(p.male&&['two-block','textured','comma','parted','crew','buzz','undercut','slick','fringe','permshort','short'].includes(type)){
+        back=`<path d="M 111 143 C 94 99 105 43 153 22 C 205 -1 276 20 300 72 C 309 100 296 139 283 157 Q 260 132 239 137 Q 211 150 183 137 Q 144 130 126 160Z" fill="${dark}" stroke="#493d4c" stroke-width="4.1" stroke-linejoin="round"/><path d="M 128 77 C 157 31 222 22 264 49 M 119 121 Q 112 143 123 160 M 282 118 Q 296 141 285 160" fill="none" stroke="${light}" stroke-width="4" stroke-linecap="round"/>`;
+      }else if(long){
         back=`<path d="M111 153 C82 101 95 41 158 21 C221 0 291 31 302 91 C310 135 295 171 315 226 C328 265 318 333 299 383 C289 405 269 414 259 394 C276 344 270 300 255 262 C238 218 235 177 237 145 C212 164 178 164 154 144 C148 193 151 257 132 308 C124 332 125 373 139 400 C114 413 91 398 85 369 C75 315 89 257 103 210Z" fill="${dark}" stroke="#493d4c" stroke-width="4.3" stroke-linejoin="round"/><path d="M115 164 C101 103 126 47 177 29 C142 89 148 136 158 175 C151 248 128 316 115 362 C103 335 108 256 115 164Z" fill="${h}"/><path d="M270 70 C305 127 276 203 289 262 C301 314 294 359 277 386 C277 326 256 277 252 224 C245 165 251 112 270 70Z" fill="${mid}"/><path d="M139 70 C166 37 207 25 239 42 M129 103 C141 81 153 69 168 60 M277 121 C286 162 281 190 286 215 M105 194 Q92 267 116 345 M125 187 Q111 271 132 347 M289 191 Q309 267 286 352 M272 186 Q288 265 270 343" fill="none" stroke="${light}" stroke-width="4.3" stroke-linecap="round" opacity=".82"/>`;
       }else{
         back=`<path d="M111 144 C92 91 103 38 153 19 C211 -3 281 22 300 75 C312 111 299 160 288 185 C274 163 264 150 247 143 C218 159 168 157 145 139 C133 151 126 169 118 187Z" fill="${dark}" stroke="#493d4c" stroke-width="4.3" stroke-linejoin="round"/><path d="M125 75 C148 25 218 17 260 44 C281 59 287 82 286 105 C257 80 225 73 198 78 C171 83 151 91 125 108Z" fill="${h}"/><path d="M132 57 C163 25 219 25 254 47 M123 129 Q112 169 128 197 M142 118 Q128 163 142 188 M279 119 Q298 154 286 193" fill="none" stroke="${light}" stroke-width="4.3" stroke-linecap="round"/>`;
@@ -251,7 +258,7 @@
       if(type==='twin')back+=`<path d="M 129 112 C 85 112 72 161 83 215 C 91 258 110 285 128 302 C 116 250 112 199 132 154Z M 291 112 C 335 112 348 161 337 215 C 329 258 310 285 292 302 C 304 250 308 199 288 154Z" fill="${dark}" stroke="${dark}" stroke-width="3.4"/><path d="M 100 145 Q 88 210 121 265 M 320 145 Q 332 210 299 265" fill="none" stroke="${light}" stroke-width="3.8" stroke-linecap="round"/>`;
       if(['bun','highbun','lowbun'].includes(type))back+=`<path d="M 160 28 C 150 -9 190 -28 223 -20 C 256 -11 263 22 240 47 C 218 66 177 60 160 28Z" fill="${dark}" stroke="${dark}" stroke-width="3.8"/><path d="M 172 19 C 178 -3 214 -15 236 7" fill="none" stroke="${light}" stroke-width="3.8" stroke-linecap="round"/>`;
       if(['braid','frenchbraid','fishtail'].includes(type))back+=`<path d="M 286 116 C 317 164 299 222 281 258 C 268 282 272 326 294 353 C 306 368 298 391 281 397 C 260 393 252 370 264 347 C 277 322 258 293 260 264 C 262 214 274 160 286 116Z" fill="${dark}" stroke="${dark}" stroke-width="3.4"/><path d="M 285 144 Q 304 171 282 202 Q 265 228 282 254 Q 300 281 275 309 Q 258 330 282 357 M 280 163 Q 267 184 288 205 M 278 219 Q 299 238 278 260 M 275 276 Q 296 295 275 316" fill="none" stroke="${light}" stroke-width="3.8" stroke-linecap="round"/>`;
-      if(['wolf','mullet','shortlayer','two-block'].includes(type))back+=`<path d="M 121 145 Q 90 196 112 263 Q 94 300 119 354 Q 133 319 139 286 Q 150 335 166 367 Q 175 312 163 267 M 278 144 Q 310 199 289 262 Q 310 306 286 354 Q 272 320 267 284 Q 254 335 238 366 Q 229 311 241 267" fill="${dark}" stroke="${dark}" stroke-width="2.9" stroke-linejoin="round"/>`;
+      if(['wolf','mullet','shortlayer'].includes(type))back+=`<path d="M 121 145 Q 90 196 112 263 Q 94 300 119 354 Q 133 319 139 286 Q 150 335 166 367 Q 175 312 163 267 M 278 144 Q 310 199 289 262 Q 310 306 286 354 Q 272 320 267 284 Q 254 335 238 366 Q 229 311 241 267" fill="${dark}" stroke="${dark}" stroke-width="2.9" stroke-linejoin="round"/>`;
     }
     if(phase!=='front'){
       const longFlow=['long','wave','longcurl','curl','frenchcurl','layered','middle','curtain','hime','wolf','mullet','braid','frenchbraid','fishtail'].includes(type);
@@ -309,7 +316,7 @@
     let art='';
     if(slot==='top'||slot==='outer'){
       const isOuter=slot==='outer';
-      const sleeveEnd= id==='top-crop'?top+154:id==='top-offshoulder'?top+188:id.includes('tee')||id.includes('polo')||id.includes('sailor')||id.includes('sports')?top+118 : (id==='top-blouse'||id==='top-lace')?top+164 : top+244;
+      const sleeveEnd= id==='top-crop'?top+112:id==='top-offshoulder'?top+132:id.includes('tee')||id.includes('polo')||id.includes('sailor')||id.includes('sports')?top+104 : (id==='top-blouse'||id==='top-lace')?top+128 : top+150;
       const puff=id.includes('puff')||id.includes('frill')||id.includes('lace')||id.includes('bardot')||id==='top-blouse';
       const hemY=isOuter&&(/coat|trench/.test(id))?p.kneeY-42:isOuter&&/jacket|varsity/.test(id)?p.hipY-42:isOuter&&/puffer/.test(id)?p.hipY+36:id==='top-crop'?top+190:['top-hoodie','top-sweater'].includes(id)?p.hipY+12:id==='top-sweatshirt'?p.hipY+4:p.hipY-5;
       const sleeveL=puff?`M ${cx-garmentShoulder/2+12} ${top+9} C ${cx-garmentShoulder/2-16} ${top-9} ${cx-garmentShoulder/2-46} ${top+23} ${cx-garmentShoulder/2-49} ${top+67} C ${cx-garmentShoulder/2-53} ${top+108} ${cx-garmentShoulder/2-34} ${top+130} ${cx-garmentShoulder/2-28} ${sleeveEnd-30} Q ${cx-garmentShoulder/2-8} ${sleeveEnd+10} ${cx-garmentShoulder/2+11} ${sleeveEnd-4} C ${cx-garmentShoulder/2+20} ${sleeveEnd-60} ${cx-garmentShoulder/2+20} ${top+83} ${cx-garmentShoulder/2+35} ${top+42}Z`:`M ${cx-garmentShoulder/2+13} ${top+8} C ${cx-garmentShoulder/2-4} ${top-4} ${cx-garmentShoulder/2-25} ${top+21} ${cx-garmentShoulder/2-30} ${top+58} C ${cx-garmentShoulder/2-34} ${top+88} ${cx-garmentShoulder/2-32} ${sleeveEnd-35} ${cx-garmentShoulder/2-23} ${sleeveEnd} Q ${cx-garmentShoulder/2-6} ${sleeveEnd+10} ${cx-garmentShoulder/2+10} ${sleeveEnd-3} C ${cx-garmentShoulder/2+16} ${sleeveEnd-55} ${cx-garmentShoulder/2+23} ${top+68} ${cx-garmentShoulder/2+35} ${top+40}Z`;
@@ -337,7 +344,7 @@
       if(puff)detail+=`<path d="M ${cx-shoulder/2-43} ${top+56} Q ${cx-shoulder/2-30} ${top+70} ${cx-shoulder/2-31} ${top+88} M ${cx-shoulder/2-40} ${top+101} Q ${cx-shoulder/2-28} ${top+116} ${cx-shoulder/2-29} ${top+135} M ${cx+shoulder/2+43} ${top+56} Q ${cx+shoulder/2+30} ${top+70} ${cx+shoulder/2+31} ${top+88} M ${cx+shoulder/2+40} ${top+101} Q ${cx+shoulder/2+28} ${top+116} ${cx+shoulder/2+29} ${top+135}" stroke="${light}" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M ${cx-shoulder/2-26} ${sleeveEnd-12} Q ${cx-shoulder/2-7} ${sleeveEnd+1} ${cx-shoulder/2+12} ${sleeveEnd-12} M ${cx+shoulder/2-12} ${sleeveEnd-12} Q ${cx+shoulder/2+7} ${sleeveEnd+1} ${cx+shoulder/2+26} ${sleeveEnd-12}" stroke="${white}" stroke-width="3" fill="none" stroke-dasharray="2 3"/>`;
       const buttonDots=(x,y0,count,step=20)=>Array.from({length:count},(_,i)=>{const y=y0+i*step;return `<path d="M ${x} ${y-3.4} C ${x+4.1} ${y-3.2} ${x+4.4} ${y+2.7} ${x} ${y+3.4} C ${x-4.4} ${y+2.7} ${x-4.1} ${y-3.2} ${x} ${y-3.4}Z" fill="${white}" stroke="${seam}" stroke-width="1.5"/>`}).join('');
       if(id==='top-tee')detail+=`<path d="M ${cx+chest/2-42} ${top+86} Q ${cx+chest/2-22} ${top+78} ${cx+chest/2-19} ${top+104} L ${cx+chest/2-41} ${top+109}Z" fill="none" stroke="${light}" stroke-width="3"/><path d="M ${cx-chest/2+18} ${top+124} Q ${cx-chest/2+30} ${top+143} ${cx-chest/2+35} ${top+167}" fill="none" stroke="${light}" stroke-opacity=".5" stroke-width="3"/>`;
-      if(id==='top-shirt')detail+=`<path d="M 181 ${top+7} L 197 ${top+46} L 210 ${top+34} L 223 ${top+46} L 239 ${top+7} M 198 ${top+45} L 210 ${top+33} L 222 ${top+45}" fill="${white}" stroke="${seam}" stroke-width="3"/><path d="M 210 ${top+48} L 210 ${hemY-12}" stroke="${seam}" stroke-width="3"/>${buttonDots(210,top+63,5,25)}<path d="M 163 ${top+96} L 190 ${top+96} L 190 ${top+126} L 163 ${top+126}Z M 230 ${top+96} L 257 ${top+96} L 257 ${top+126} L 230 ${top+126}Z" fill="none" stroke="${light}" stroke-width="3"/>`;
+      if(id==='top-shirt')detail+=`<path d="M 181 ${top+7} L 197 ${top+46} L 210 ${top+34} L 223 ${top+46} L 239 ${top+7} M 198 ${top+45} L 210 ${top+33} L 222 ${top+45}" fill="${white}" stroke="${seam}" stroke-width="3"/><path d="M 210 ${top+48} L 210 ${hemY-12}" stroke="${seam}" stroke-width="3"/>${buttonDots(210,top+63,5,25)}<path d="M 163 ${top+96} C 169 ${top+88} 184 ${top+88} 190 ${top+96} L 188 ${top+122} Q 176 ${top+134} 164 ${top+122}Z M 230 ${top+96} C 236 ${top+88} 251 ${top+88} 257 ${top+96} L 256 ${top+122} Q 244 ${top+134} 232 ${top+122}Z" fill="none" stroke="${light}" stroke-width="3"/>`;
       if(id==='top-knit')detail+=`<path d="M 183 ${top+63} C 195 ${top+93} 194 ${top+128} 183 ${top+167} M 237 ${top+63} C 225 ${top+93} 226 ${top+128} 237 ${top+167}" fill="none" stroke="${light}" stroke-width="3.1"/><path d="M 192 ${top+77} Q 210 ${top+90} 228 ${top+77} M 192 ${top+112} Q 210 ${top+125} 228 ${top+112}" fill="none" stroke="${light}" stroke-width="3"/>`;
       if(id==='top-hoodie')detail+=`<path d="M 168 ${top+155} Q 210 ${top+139} 252 ${top+155} L 247 ${top+207} Q 210 ${top+221} 173 ${top+207}Z" fill="${shade(base,-9)}" stroke="${seam}" stroke-width="3.1"/><path d="M 180 ${top+169} Q 210 ${top+188} 240 ${top+169} M 210 ${top+188} L 210 ${top+207}" fill="none" stroke="${light}" stroke-width="3"/><path d="M 202 ${top+54} L 197 ${top+120} M 218 ${top+54} L 223 ${top+120}" stroke="${white}" stroke-width="3" stroke-linecap="round"/>`;
       if(id==='top-cardigan')detail+=`<path d="M 210 ${top+28} C 204 ${top+95} 204 ${top+161} 210 ${hemY} M 210 ${top+28} C 216 ${top+95} 216 ${top+161} 210 ${hemY}" stroke="${seam}" stroke-width="3.1" fill="none"/><path d="M 202 ${top+60} L 218 ${top+60} L 219 ${hemY-4} L 201 ${hemY-4}Z" fill="${shade(base,26)}" stroke="${light}" stroke-width="2"/>${buttonDots(210,top+90,4,32)}<path d="M 191 ${top+42} L 210 ${top+74} L 229 ${top+42}" fill="none" stroke="${light}" stroke-width="3.1"/>`;
@@ -383,7 +390,7 @@
       const hipY=p.hipY,waistY=hipY-25,crotch=p.crotchY,knee=p.kneeY,ankle=p.ankleY;
       const short=/shorts|micro/.test(id),skirt=/skirt|pleated|micro/.test(id),longSkirt=/long-skirt/.test(id),miniSkirt=/micro|pleated/.test(id),wide=/wide|culottes/.test(id),culotteCut=id==='bottom-culottes',flareCut=/flare/.test(id),slimCut=/leggings/.test(id);
       if(skirt){
-        const hem=longSkirt?ankle-5:miniSkirt?knee-76:knee+28;
+        const hem=longSkirt?ankle-5:miniSkirt?knee-15:knee+28;
         const flare=id.includes('pleated')?p.hip*1.38:id==='bottom-micro'?p.hip*1.13:longSkirt?p.hip*1.46:id==='bottom-skirt'?p.hip*1.24:p.hip*1.18;
         art=`<g stroke-linejoin="round" stroke-linecap="round"><path d="M ${cx-p.hip/2+3} ${waistY} C ${cx-p.hip/2-5} ${waistY+70} ${cx-flare/2-15} ${hem-65} ${cx-flare/2} ${hem} Q ${cx} ${hem+22} ${cx+flare/2} ${hem} C ${cx+flare/2+15} ${hem-65} ${cx+p.hip/2+5} ${waistY+70} ${cx+p.hip/2-3} ${waistY}Z" fill="url(#cloth-main)" stroke="${seam}" stroke-width="4.1"/><path d="M ${cx-p.hip/2+8} ${waistY+7} Q 210 ${waistY+20} ${cx+p.hip/2-8} ${waistY+7}" fill="none" stroke="${light}" stroke-width="3.5"/>`;
         const pleats=id.includes('pleated')?[-.32,-.16,0,.16,.32].map(k=>`<path d="M ${210+k*flare*.45} ${waistY+22} Q ${210+k*flare*.75} ${hem-45} ${210+k*flare} ${hem-12}" fill="none" stroke="${light}" stroke-opacity=".7" stroke-width="3"/>`).join(''):'';
@@ -532,6 +539,6 @@
     copy.motion={...(copy.motion||{}),action:'idle',facing:'down'};copy.pose='idle';
     return `<span class="sc-cloth-model-preview">${render(copy,0)}</span>`;
   }
-  function diagnostics(r){const p=profileFor(r);return {format:'inline-svg-vector-paths',usesCharacterPng:false,usesCanvasPng:false,bodyArchetype:bodyArchetype(r),ageStage:p.stage,gender:p.male?'male':'female',profile:{shoulder:p.shoulder,waist:p.waist,hip:p.hip}}}
-  window.LRSpaceCityAvatarArt={version:12,render,renderFrame:(r,f=0)=>makeFrame(r,f),thumbnail,defaultColor,clearCache:()=>{cache.clear();faceCache.clear()},ageStage,bodyArchetype,diagnostics};
+  function diagnostics(r){const p=profileFor(r);return {format:'inline-svg-mini-chibi-vector-paths',usesCharacterPng:false,usesCanvasPng:false,headToBody:'chibi-2.0-head',bodyArchetype:bodyArchetype(r),ageStage:p.stage,gender:p.male?'male':'female',profile:{shoulder:p.shoulder,waist:p.waist,hip:p.hip}}}
+  window.LRSpaceCityAvatarArt={version:15,render,renderFrame:(r,f=0)=>makeFrame(r,f),thumbnail,defaultColor,clearCache:()=>{cache.clear();faceCache.clear()},ageStage,bodyArchetype,diagnostics};
 })();

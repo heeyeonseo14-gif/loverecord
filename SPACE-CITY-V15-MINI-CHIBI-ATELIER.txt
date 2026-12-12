@@ -1,0 +1,9 @@
+LOVE RECORD · SPACE CITY V15 · MINI CHIBI ATELIER
+
+- Rebuilt the character composition to a compact 2-head chibi silhouette.
+- Kept head, facial expressions and hair as independently editable SVG path layers.
+- Compressed and slightly widened torso, arms, garments, legs and footwear below the neckline.
+- Fixed short male two-block hair so it no longer receives the long nape/mullet silhouette.
+- Reduced closet live preview, outfit thumbnails and in-world resident sprites.
+- Character and wardrobe art remain inline SVG path illustrations; no character/clothing PNG assets or Canvas PNG generation.
+- IndexedDB world/resident/outfit save format is unchanged.
