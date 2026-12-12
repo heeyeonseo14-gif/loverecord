@@ -1212,6 +1212,41 @@
 }
 `;
 
+    st.textContent += `
+/* SPACE CITY V21 · shared hair order + clearer map-scale faces */
+#space.lr-space-city-shell .sc-character-art{overflow:visible!important;}
+#space.lr-space-city-shell .sc-avatar-layer{position:absolute!important;inset:0!important;display:block!important;width:100%!important;height:100%!important;object-fit:contain!important;object-position:center center!important;max-width:none!important;max-height:none!important;transform:none!important;}
+#space.lr-space-city-shell .sc-avatar-hair-back{z-index:0!important;}
+#space.lr-space-city-shell .sc-avatar-body{z-index:1!important;}
+#space.lr-space-city-shell .sc-avatar-face{z-index:2!important;}
+#space.lr-space-city-shell .sc-avatar-bottom,#space.lr-space-city-shell .sc-avatar-dress{z-index:3!important;}
+#space.lr-space-city-shell .sc-avatar-top{z-index:4!important;}
+#space.lr-space-city-shell .sc-avatar-outer{z-index:5!important;}
+#space.lr-space-city-shell .sc-avatar-shoes{z-index:6!important;}
+#space.lr-space-city-shell .sc-avatar-hair-front{z-index:7!important;}
+#space.lr-space-city-shell .sc-avatar-accessory{z-index:8!important;}
+#space.lr-space-city-shell .sc-sprite,#space.lr-space-city-shell .sc-room-person{
+  width:38px!important;height:57px!important;overflow:visible!important;
+  image-rendering:pixelated!important;
+}
+#space.lr-space-city-shell .sc-sprite .sc-character-animated,
+#space.lr-space-city-shell .sc-room-person .sc-character-animated,
+#space.lr-space-city-shell .sc-sprite .sc-character-art,
+#space.lr-space-city-shell .sc-room-person .sc-character-art{
+  display:block!important;width:100%!important;height:100%!important;overflow:visible!important;
+}
+#space.lr-space-city-shell .sc-sprite .sc-avatar-hair-front,
+#space.lr-space-city-shell .sc-room-person .sc-avatar-hair-front{z-index:7!important;}
+#space.lr-space-city-shell .sc-sprite .sc-avatar-face,
+#space.lr-space-city-shell .sc-room-person .sc-avatar-face{z-index:2!important;}
+#space.lr-space-city-shell .sc-sprite .sc-avatar-layer,
+#space.lr-space-city-shell .sc-room-person .sc-avatar-layer{image-rendering:pixelated!important;}
+@media(max-width:430px){
+  #space.lr-space-city-shell .sc-sprite{width:38px!important;height:57px!important;overflow:visible!important;}
+  #space.lr-space-city-shell .sc-room-person{width:36px!important;height:54px!important;overflow:visible!important;}
+}
+`;
+
     document.head.appendChild(st);
   }
   function normalizeLivingData(){

@@ -5,7 +5,7 @@
  */
 (()=>{
   'use strict';
-  const VERSION=20;
+  const VERSION=21;
   if(window.LRSpaceCityAvatarArt?.version===VERSION)return;
   const cache=new Map();
   const clamp=(n,a,b)=>Math.max(a,Math.min(b,Number(n)||0));
@@ -39,7 +39,7 @@
   };
   function hairBack(r){
     const o=r?.outfit||{},id=String(o.hair||'hair-short').replace('hair-',''),h=hairFor(o),dark=tint(h,-38),light=tint(h,35);let s='';
-    const long=/long|wave|curl|braid|fishtail|ponytail|twin|hime|wolf|mullet|french|low-tie/.test(id);
+    const long=/long|wave|curl|braid|fishtail|ponytail|twin|hime|wolf|mullet|french|low-tie|layered|middle|curtain|halfup/.test(id);
     if(long)s+=path('M19 15 L22 8 L28 5 L38 6 L44 12 L46 23 L45 39 L48 53 L43 57 L39 51 L39 34 L24 34 L24 51 L19 57 L15 52 L18 37 L17 24Z',dark,'#453b4a',1.5);
     else s+=path('M19 18 L19 12 L24 7 L30 5 L39 7 L44 12 L45 21 L42 26 L39 19 L24 19 L22 27 L18 24Z',dark,'#453b4a',1.5);
     if(id==='ponytail'||id==='highponytail')s+=path('M40 11 L47 9 L51 14 L50 29 L47 40 L43 38 L46 25 L43 18Z',h,'#453b4a',1.2)+path('M45 17 L48 19 L47 29',light);
@@ -60,8 +60,11 @@
     else if(['hime'].includes(id))s+=path('M19 16 L20 11 L25 7 L31 6 L39 8 L44 13 L45 22 L42 18 L39 16 L36 23 L32 18 L28 23 L24 17 L21 22Z',h,'#453b4a',1.3);
     else if(['wave','longcurl','frenchcurl','curl'].includes(id))s+=path('M19 17 L20 11 L25 7 L31 5 L39 7 L44 12 L45 19 L41 20 L40 16 L36 18 L34 14 L30 18 L27 14 L23 19Z',h,'#453b4a',1.3)+path('M21 14 L25 9 L29 9 M34 9 L39 11',light);
     else s+=path('M19 17 L20 11 L25 7 L31 5 L39 7 L44 12 L45 19 L41 18 L38 15 L35 18 L32 14 L28 19 L25 15 L22 20Z',h,'#453b4a',1.3);
-    if(['two-block','comma','parted','sidepart','curtain','middle','airy','air','koreanc','textured','fringe','messy','medium-messy','shortlayer','layered','wolf','mullet'].includes(id)){
+    if(['two-block','comma','parted','sidepart','curtain','middle','airy','air','koreanc','textured','fringe','messy','medium-messy','shortlayer','layered','wolf','mullet','permshort','undercut','slick'].includes(id)){
       if(id==='comma')s+=path('M31 10 L36 11 L39 15 L38 20 L34 23 L32 19 L35 16 L34 13Z',h);
+      else if(id==='airy'||id==='air')s+=path('M25 10 L27 8 L29 12 L28 19 L25 21Z M33 9 L35 8 L38 13 L39 20 L36 21Z',h)+line('M27 12 L27 17 M36 12 L37 17',light,.7);
+      else if(id==='textured'||id==='permshort')s+=path('M21 13 L24 7 L27 10 L30 6 L33 10 L37 7 L43 14 L40 17 L36 14 L32 17 L28 13 L24 18Z',h)+path('M24 10 L27 8 L29 10 M34 10 L38 9',light);
+      else if(id==='undercut')s+=path('M21 14 L25 8 L32 6 L40 9 L44 14 L40 16 L36 13 L31 16 L26 13 L23 18Z',h)+path('M19 18 H22 V23 H19Z M42 18 H45 V23 H42Z',dark);
       else if(['curtain','middle','airy','air'].includes(id))s+=path('M30 9 L27 12 L25 18 L28 21 L31 16 L32 12 L34 16 L37 21 L40 18 L37 12 L34 9Z',h);
       else if(id==='two-block')s+=path('M20 16 L21 10 L26 7 L32 6 L39 8 L44 13 L43 18 L39 14 L34 13 L30 17 L26 13 L23 19Z',h);
       else if(id==='parted'||id==='sidepart')s+=path('M21 15 L25 9 L32 7 L39 9 L43 14 L39 15 L35 12 L31 16 L27 14 L23 19Z',h);
@@ -90,33 +93,75 @@
     return dataUri(svg(`<g transform="translate(32 0) scale(${stageScale*bodyW},1) translate(-32 0)">${body}</g>`));
   }
   function faceLayer(r){
-    const o=r?.outfit||{},skin=skinFor(o),dark=tint(skin,-29),light=tint(skin,28),eye=safe(o.eyeColor,'#51404d'),shape=String(o.faceShape||'oval'),male=isMale(r);
-    const fw=clamp(Number(o.faceWidth)||1,.82,1.2),jaw=clamp(Number(o.jawWidth)||1,.82,1.2),cheek=clamp(Number(o.cheekFullness)||1,.75,1.3),chin=clamp(Number(o.chinLength)||1,.8,1.25),eyeSize=clamp(Number(o.eyeSize)||1.05,.72,1.42),eyeRound=clamp(Number(o.eyeRoundness)||1,.68,1.42),gap=clamp(Number(o.eyeSpacing)||1,.72,1.32),ey=clamp(Number(o.eyeHeight)||0,-8,8),tilt=clamp(Number(o.eyeTilt)||0,-8,8),noseW=clamp(Number(o.noseWidth)||1,.65,1.5),mouthW=clamp(Number(o.mouthWidth)||1,.75,1.3);
-    const left=30-Math.round(5*gap),right=34+Math.round(5*gap),y=19+Math.round(ey/3),eyeH=clamp(Math.round(2*eyeSize*eyeRound),1,4),eyeR=String(o.eyeShape||'almond'),browY=Math.round(clamp(Number(o.browHeight)||0,-16,16)/5),browAngle=clamp(Number(o.browAngle)||0,-10,10),browTilt=Math.round(browAngle/4),browWidth=clamp(Number(o.browThickness)||1,.55,1.65),noseLength=clamp(Number(o.noseLength)||1,.68,1.42),noseBridge=clamp(Number(o.noseBridge)||1,.7,1.3),lip=clamp(Number(o.lipFullness)||1,.65,1.55);
-    const outline='#795e59';let head='M24 8 H39 L43 12 V22 L41 27 L36 32 L33 33 L28 32 L23 28 L20 22 V13Z';
-    if(shape==='round')head='M24 8 H39 L44 13 V22 L42 28 L37 32 L32 33 L27 32 L22 28 L19 22 V13Z';
+    const o=r?.outfit||{},skin=skinFor(o),shade=tint(skin,-19),light=tint(skin,22),eye=safe(o.eyeColor,'#51404d'),hair=hairFor(o),male=isMale(r);
+    const shape=String(o.faceShape||'oval'),stage=ageStage(r?.age);
+    const fw=clamp(Number(o.faceWidth)||1,.82,1.2),jaw=clamp(Number(o.jawWidth)||1,.82,1.2),cheek=clamp(Number(o.cheekFullness)||1,.75,1.3),chin=clamp(Number(o.chinLength)||1,.8,1.25);
+    const eyeSize=clamp(Number(o.eyeSize)||1.05,.72,1.42),eyeRound=clamp(Number(o.eyeRoundness)||1,.68,1.42),gap=clamp(Number(o.eyeSpacing)||1,.72,1.32),eyeHeight=clamp(Number(o.eyeHeight)||0,-8,8),eyeTilt=clamp(Number(o.eyeTilt)||0,-8,8);
+    const browY=Math.round(clamp(Number(o.browHeight)||0,-16,16)/5),browAngle=clamp(Number(o.browAngle)||0,-10,10),browWidth=clamp(Number(o.browThickness)||1,.55,1.65),noseW=clamp(Number(o.noseWidth)||1,.65,1.5),noseLength=clamp(Number(o.noseLength)||1,.68,1.42),noseBridge=clamp(Number(o.noseBridge)||1,.7,1.3),mouthW=clamp(Number(o.mouthWidth)||1,.75,1.3),lip=clamp(Number(o.lipFullness)||1,.65,1.55);
+    const left=28-Math.round(3*(gap-1)),right=36+Math.round(3*(gap-1)),y=20+Math.round(eyeHeight/3),outline='#795e59',browColor=tint(hair,-8),irisDark=tint(eye,-32),noseScale=o.noseStyle==='tiny'?.78:o.noseStyle==='straight'?1.08:1;
+    const spread=Math.round((fw-1)*5+(cheek-1)*2),jawShift=Math.round((jaw-1)*3+(male?.5:0)),chinDrop=Math.round((chin-1)*3);
+    let head='M24 8 H39 L43 12 V22 L41 27 L36 32 L32 34 L28 32 L23 28 L20 22 V13Z';
+    if(shape==='round')head='M24 8 H39 L44 13 V22 L42 28 L37 33 L32 34 L27 33 L22 28 L19 22 V13Z';
     if(shape==='soft-square')head='M24 8 H39 L43 12 V23 L40 29 L36 32 H28 L24 29 L20 23 V12Z';
-    if(fw!==1||jaw!==1||cheek!==1||chin!==1){const spread=Math.round((fw-1)*5+(cheek-1)*3),j=Math.round((jaw-1)*3+(male?.6:0)),drop=Math.round((chin-1)*3);head=`M${24-spread} 8 H${39+spread} L${43+spread} 12 V22 L${41+j} 27 L${36+j} ${32+drop} L32 ${33+drop} L${28-j} ${32+drop} L${23-j} 28 L${20-spread} 22 V13Z`;}
-    const eyeD=(x)=>eyeR==='round'?`M${x-1} ${y} H${x+1} V${y+eyeH} H${x-1}Z`:eyeR==='narrow'?`M${x-2} ${y+1} H${x+2} V${y+2} H${x-2}Z`:eyeR==='down'?`M${x-2} ${y} L${x} ${y+1} L${x+2} ${y+3} L${x+1} ${y+eyeH+1} H${x-1}Z`:`M${x-2} ${y+1} L${x} ${y} L${x+2} ${y+1} L${x+1} ${y+eyeH} H${x-1}Z`;
-    const leftBrow=`M${left-2} ${y-3+browY+browTilt} L${left+2} ${y-3+browY-browTilt} V${y-2+browY-browTilt} L${left-2} ${y-2+browY+browTilt}Z`;
-    const rightBrow=`M${right-2} ${y-3+browY-browTilt} L${right+2} ${y-3+browY+browTilt} V${y-2+browY+browTilt} L${right-2} ${y-2+browY-browTilt}Z`;
-    const noseScale=o.noseStyle==='tiny'?.82:o.noseStyle==='straight'?1.08:1;
-    let s=path(head,skin,outline,1.2)+path('M19 16 H22 V22 H19Z M42 16 H45 V22 H42Z',skin,outline,1)+path('M22 25 H24 V28 H27 V30 H37 V28 H40 V25 H42 V23 L40 29 L35 32 H28 L23 28Z',dark)+
-      path(eyeD(left),eye,'')+path(eyeD(right),eye,'')+
-      path(`M${left} ${y+1} H${left+1} V${y+2} H${left}Z M${right} ${y+1} H${right+1} V${y+2} H${right}Z`,'#fff7e9')+
-      path(leftBrow+' '+rightBrow,hairFor(o))+
-      path(`M32 22 H${32+Math.round(noseW*noseBridge*noseScale)} V${22+Math.round(3*noseLength*noseScale)} H32Z`,dark)+
-      path(`M${30-Math.round(mouthW)} 27 H${34+Math.round(mouthW)} V${28+Math.round(lip*.45)} H${32+Math.round(mouthW/2)} V${29+Math.round(lip*.45)} H${32-Math.round(mouthW/2)} V${28+Math.round(lip*.45)} H${30-Math.round(mouthW)}Z`,o.mouthStyle==='full'?'#a85f6c':'#986b6a')+
-      path('M25 24 H27 V25 H25Z M37 24 H39 V25 H37Z','#d88e8a');
-    if(male&&ageStage(r.age)==='adult')s+=path('M27 30 H29 V31 H35 V30 H37 V32 H27Z',tint(skin,-18));
-    if(ageStage(r?.age)==='elder')s+=line('M24 17 H26 M38 17 H40',tint(skin,-17),.8);
-    if(String(o.browShape||'')==='arched')s+=line(`M${left-2} ${y-4+browY} L${left} ${y-5+browY} L${left+2} ${y-3+browY} M${right-2} ${y-3+browY} L${right} ${y-5+browY} L${right+2} ${y-4+browY}`,hairFor(o),.9);
-    if(String(o.browShape||'')==='straight')s+=line(`M${left-2} ${y-3+browY} H${left+2} M${right-2} ${y-3+browY} H${right+2}`,hairFor(o),.9);
+    if(shape==='heart')head='M24 8 H39 L43 12 V20 L40 26 L36 31 L32 34 L28 31 L24 26 L20 20 V12Z';
+    if(shape==='long')head='M24 7 H39 L43 12 V23 L41 29 L36 34 L32 36 L28 34 L23 29 L20 23 V12Z';
+    if(spread||jawShift||chinDrop){
+      const top=24-spread,rightTop=39+spread,leftJaw=28-jawShift,rightJaw=36+jawShift;
+      head=`M${top} 8 H${rightTop} L${43+spread} 12 V22 L${41+jawShift} 28 L${rightJaw} ${32+chinDrop} L32 ${34+chinDrop} L${leftJaw} ${32+chinDrop} L${23-jawShift} 28 L${20-spread} 22 V13Z`;
+    }
+    const eyeYLeft=y+Math.round(eyeTilt/8),eyeYRight=y-Math.round(eyeTilt/8);
+    const eyeParts=(x,yy)=>{
+      const round=String(o.eyeShape||'almond')==='round',narrow=String(o.eyeShape||'')==='narrow',down=String(o.eyeShape||'')==='down';
+      const h=round?4:narrow?2:3,w=Math.max(2,Math.round(2*eyeSize));
+      const shapePath=down
+        ?`M${x-w} ${yy} L${x-1} ${yy+1} H${x+1} L${x+w} ${yy+2} V${yy+h} H${x-w+1}Z`
+        :`M${x-w} ${yy+1} L${x-1} ${yy} H${x+1} L${x+w} ${yy+1} V${yy+h} H${x-w+1}Z`;
+      return path(shapePath,'#fff0df',outline,.65)+
+        path(`M${x-1} ${yy+1} H${x+1} V${yy+h} H${x-1}Z`,eye)+
+        path(`M${x} ${yy+1} H${x+1} V${yy+h-1} H${x}Z`,irisDark)+
+        path(`M${x-1} ${yy+1} H${x} V${yy+2} H${x-1}Z`,'#fffaf2')+
+        path(`M${x-w} ${yy+h} H${x+w-1} V${yy+h+1} H${x-w}Z`,tint(skin,-5));
+    };
+    const brow=(x,yy,flip)=>{
+      const lift=Math.round(browAngle/6)*(flip?-1:1),thick=Math.max(1,Math.round(browWidth*.65));
+      return path(`M${x-2} ${yy-3+browY+lift} H${x+1} L${x+2} ${yy-2+browY+lift} H${x-2}Z`,browColor)+
+        (thick>1?path(`M${x-1} ${yy-2+browY+lift} H${x+2} V${yy-1+browY+lift} H${x-1}Z`,browColor):'');
+    };
+    const noseX=32+Math.round((noseW-1)*2),noseDrop=Math.max(1,Math.round(2*noseLength*noseScale)),bridge=clamp(noseBridge,.7,1.3),mouthHalf=Math.max(2,Math.round(2.2*mouthW)),lipHeight=Math.max(1,Math.round(lip*.45));
+    let s='';
+    // Small ears, a clean face silhouette, and soft contour shading.
+    s+=path('M20 17 H22 V22 H20 L19 20 V19Z M42 17 H44 V20 L43 22 H42Z',tint(skin,-3),outline,.75);
+    s+=path(head,skin,outline,1.05);
+    s+=path('M21 15 H22 V20 H21Z M42 15 H43 V20 H42Z',tint(skin,8));
+    s+=path('M22 27 H24 V29 H26 V31 H29 V32 H35 V31 H38 V29 H40 V27 H41 V29 L36 33 H28 L23 29Z',shade);
+    s+=path('M25 11 H28 V12 H26 V14 H24 V13Z M37 12 H40 V14 H38 V15 H37Z',light);
+    // Natural, low-opacity cheek tint: no heavy rectangular blush marks.
+    s+=`<path d="M23 24 H26 V25 H23Z M38 24 H41 V25 H38Z" fill="#d98789" opacity=".20"/>`;
+    s+=path('M24 25 H25 V26 H24Z M39 25 H40 V26 H39Z','#df9694');
+    // Fine brows and compact layered eyes, with a single catchlight in each iris.
+    s+=brow(left,eyeYLeft,0)+brow(right,eyeYRight,1);
+    s+=eyeParts(left,eyeYLeft)+eyeParts(right,eyeYRight);
+    if(!male){
+      s+=line(`M${left-2} ${eyeYLeft+1} L${left-3} ${eyeYLeft} M${right+2} ${eyeYRight+1} L${right+3} ${eyeYRight}`,outline,.65);
+      s+=path(`M${left-1} ${eyeYLeft+4} H${left+1} V${eyeYLeft+5} H${left-1}Z M${right-1} ${eyeYRight+4} H${right+1} V${eyeYRight+5} H${right-1}Z`,tint(skin,15));
+    }
+    // A tiny nose tip and light bridge, avoiding a blocky rectangular nose.
+    s+=path(`M${noseX} 23 H${noseX+1} V${23+noseDrop} H${noseX}Z`,tint(skin,-8))+
+      path(`M${noseX+1} ${24+noseDrop} H${noseX+2} V${25+noseDrop} H${noseX+1}Z`,tint(skin,-18))+
+      path(`M${noseX-1} 23 H${noseX} V${24+Math.round(bridge/2)} H${noseX-1}Z`,tint(skin,24));
+    // Small cupid's bow and a softly highlighted lower lip.
+    s+=path(`M${32-mouthHalf} 29 H31 V28 H32 V29 H33 V28 H${32+mouthHalf} V29 H${33+mouthHalf} V30 H${32-mouthHalf}Z`,o.mouthStyle==='full'?'#a96775':'#986b72')+
+      path(`M31 30 H33 V${30+lipHeight} H31Z`,tint('#bd8183',4))+
+      path('M31 30 H32 V31 H31Z','#f4c5ba');
+    if(stage==='elder')s+=line('M24 17 H25 M39 17 H40 M27 30 H28 M36 30 H37',tint(skin,-13),.6);
+    if(stage==='child')s+=path('M28 32 H29 V33 H28Z M35 32 H36 V33 H35Z','#e4a3a0');
+    if(o.freckles===true)s+=path('M24 25 H25 V26 H24Z M27 26 H28 V27 H27Z M37 26 H38 V27 H37Z M40 25 H41 V26 H40Z',tint(skin,-20));
     const expression=String(r?.expression||'neutral');
-    if(expression==='happy')s+=path('M28 27 H30 V28 H34 V27 H36 V29 H28Z','#a7606d');
-    if(expression==='sad'||expression==='sleepy')s+=path(`M${left-2} ${y+1} H${left+2} M${right-2} ${y+1} H${right+2}`,eye,1.2);
-    if(expression==='surprised')s+=path('M30 26 H34 V29 H30Z','#a7606d');
-    return dataUri(svg(`<g transform="translate(0 ${Math.round(tilt/5)})">${s}</g>`));
+    if(expression==='happy')s+=path('M30 29 H31 V30 H33 V29 H34 V30 H33 V31 H31 V30 H30Z','#a55d70')+path('M27 24 H28 V25 H27Z M36 24 H37 V25 H36Z','#e58e8d');
+    if(expression==='sad'||expression==='sleepy')s+=line(`M${left-2} ${eyeYLeft+1} H${left+2} M${right-2} ${eyeYRight+1} H${right+2}`,outline,.8);
+    if(expression==='surprised')s+=path('M31 28 H33 V31 H31Z','#a55d70');
+    if(male&&stage==='adult'&&o.facialHair==='light-stubble')s+=path('M28 32 H36 V33 H28Z',tint(skin,-17));
+    return dataUri(svg(s));
   }
   function topLayer(r,id){
     const o=r?.outfit||{},c=colorFor(o,'top',id),hi=tint(c,30),mid=tint(c,9),lo=tint(c,-34),edge='#5b5364';let s='';
