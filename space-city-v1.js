@@ -1267,7 +1267,7 @@
 #space.lr-space-city-shell .sc-sprite .sc-character-art,#space.lr-space-city-shell .sc-room-person .sc-character-art{width:100%!important;height:100%!important;}
 #space.lr-space-city-shell .sc-closet-avatar{width:176px!important;height:264px!important;overflow:visible!important;}
 #space.lr-space-city-shell .sc-closet-avatar .sc-character-art{width:100%!important;height:100%!important;}
-#space.lr-space-city-shell .sc-profile-preview{width:150px!important;height:225px!important;}
+#space.lr-space-city-shell .sc-profile-preview{width:150px!important;height:205px!important;}
 #space.lr-space-city-shell .sc-cloth-thumb{height:142px!important;min-height:142px!important;display:grid!important;place-items:center!important;overflow:hidden!important;}
 #space.lr-space-city-shell .sc-cloth-model-preview{width:84px!important;height:126px!important;max-width:100%!important;overflow:visible!important;margin:0 auto!important;}
 #space.lr-space-city-shell .sc-cloth-model-preview .sc-character-animated,
@@ -1275,17 +1275,17 @@
 #space.lr-space-city-shell .sc-cloth-model-preview .sc-avatar-layer{image-rendering:auto!important;}
 #space.lr-space-city-shell .sc-closet-mirror{width:210px!important;height:292px!important;}
 @media(max-width:430px){
- #space.lr-space-city-shell .sc-sprite{width:48px!important;height:72px!important;}
- #space.lr-space-city-shell .sc-room-person{width:46px!important;height:69px!important;}
+ #space.lr-space-city-shell .sc-sprite{width:48px!important;height:65px!important;}
+ #space.lr-space-city-shell .sc-room-person{width:46px!important;height:63px!important;}
  #space.lr-space-city-shell .sc-closet-mirror{width:172px!important;height:258px!important;}
- #space.lr-space-city-shell .sc-closet-avatar{width:150px!important;height:225px!important;}
+ #space.lr-space-city-shell .sc-closet-avatar{width:150px!important;height:205px!important;}
  #space.lr-space-city-shell .sc-cloth-thumb{height:126px!important;min-height:126px!important;}
- #space.lr-space-city-shell .sc-cloth-model-preview{width:78px!important;height:117px!important;}
+ #space.lr-space-city-shell .sc-cloth-model-preview{width:78px!important;height:106px!important;}
 }
 `;
 
     st.textContent += `
-/* CHIBI FASHION ATELIER V31 · final smoothing and pastel wardrobe polish */
+/* CHIBI FASHION ATELIER V40 · responsive layered vector wardrobe */
 #space.lr-space-city-shell .sc-character-art,
 #space.lr-space-city-shell .sc-sprite .sc-character-art,
 #space.lr-space-city-shell .sc-room-person .sc-character-art,
@@ -1352,7 +1352,7 @@
   min-height:138px!important;height:138px!important;border:1px solid #f0e8f2!important;border-radius:14px!important;
   background:radial-gradient(ellipse at 50% 38%,#fff 0%,#f7f0f8 75%)!important;
 }
-#space.lr-space-city-shell .sc-character-atelier .sc-cloth-model-preview{width:88px!important;height:132px!important;}
+#space.lr-space-city-shell .sc-character-atelier .sc-cloth-model-preview{width:88px!important;height:120px!important;}
 #space.lr-space-city-shell .sc-character-atelier .sc-cloth-name{font:700 11px/1.45 Inter,'Noto Sans SC',sans-serif!important;color:#55485f!important;}
 #space.lr-space-city-shell .sc-character-atelier .sc-cloth-check{font:500 9px Inter,'Noto Sans SC',sans-serif!important;color:#a096a8!important;}
 #space.lr-space-city-shell .sc-character-atelier .sc-face-feature{border:1px solid #eadfed!important;border-radius:14px!important;background:#fff!important;}
@@ -2499,7 +2499,7 @@
     const colorKey={hair:'hairColor',top:'topColor',bottom:'bottomColor',dress:'topColor',outer:'outerColor',shoes:'shoeColor',accessory:'accessoryColor',sleep:'topColor'}[closetSlot];
     const colorOutfit=closetSlot==='sleep'?(r.wardrobe.sleepOutfit||r.outfit):r.outfit;const selectedColorItem=closetSlot==='accessory'?[...selectedAccessories][0]||'acc-earrings':(closetSlot==='sleep'?(colorOutfit.sleepwear||'sleep-set'):selectedItem);const currentColor=closetSlot==='face'?(r.outfit.skin||SKIN_TONES[1]):closetSlot==='hair'?(r.outfit.hairColor||'#493d4c'):(colorOutfit.customColors?.[closetSlot]||window.LRSpaceCityAvatarArt?.defaultColor?.(closetSlot,selectedColorItem)||colorOutfit[colorKey]||COLORS[0]);
     const wardrobeItems=wardrobeCatalog(closetSlot,r);
-    const thumbnailColor=closetSlot==='hair'?currentColor:(colorOutfit.customColors?.[closetSlot]||'');
+    const thumbnailColor=closetSlot==='hair'?currentColor:'';
     const choices=wardrobeItems.map(([item,label])=>{const active=itemIsSelected(item);return `<button class="sc-clothes-item ${active?'active':''}" data-sc-cloth="${item}" data-slot="${closetSlot}"><span class="sc-cloth-thumb">${clothingArt(closetSlot,item,thumbnailColor,r)}</span><span class="sc-cloth-name">${esc(label)}</span><span class="sc-cloth-check">${closetSlot==='accessory'?(active?'✓ 已佩戴':'＋ 叠戴'):(active?'✓':'试穿')}</span></button>`}).join('');
     const previewSprite=closetSlot==='sleep'?sprite({...r,outfit:{...(r.wardrobe.sleepOutfit||r.outfit),isSleeping:true}}):sprite(r);
     const faceGroups=[['faceShape','脸型',[['oval','鹅蛋脸'],['round','圆脸'],['soft-square','柔和方脸']]],['eyeShape','眼型',[['almond','杏眼'],['round','圆眼'],['narrow','细长眼'],['down','下垂眼']]],['browShape','眉形',[['soft','自然眉'],['straight','平眉'],['arched','弯眉']]],['noseStyle','鼻型',[['soft','柔和鼻'],['tiny','小巧鼻'],['straight','直鼻']]],['mouthStyle','唇形',[['natural','自然唇'],['soft','柔和唇'],['full','饱满唇']]],['bodyShape','体型预设',[['balanced','自然匀称'],['slim','纤细'],['feminine','柔和曲线'],['masculine','结实轮廓'],['full','丰盈']]]];
