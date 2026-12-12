@@ -4,7 +4,7 @@
  */
 (()=>{
   'use strict';
-  const VERSION=42;
+  const VERSION=50;
   if(window.LRSpaceCityAvatarArt?.version===VERSION)return;
   const clamp=(n,a,b)=>Math.max(a,Math.min(b,Number(n)||0));
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -13,7 +13,7 @@
   const rgb=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
   const tint=(h,n)=>'#'+rgb(safe(h,'#c6a9d7')).map(v=>clamp(v+n,0,255).toString(16).padStart(2,'0')).join('');
   const uri=s=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s);
-  const INK='#3c3042',INK_SOFT='#66536c';
+  const INK='#403340',INK_SOFT='#765f6d';
   const PALETTE={
     'top-tee':'#f0dce9','top-shirt':'#f3e8df','top-knit':'#d7c0e4','top-hoodie':'#bfa5db','top-cardigan':'#dfc6d7','top-sweater':'#c9b8d7','top-blouse':'#f0cbd2','top-turtleneck':'#a99abb','top-offshoulder':'#e7b9ce','top-sailor':'#e8edf2','top-polo':'#abc9ba','top-vest':'#e5d2ae','top-camisole':'#e9bdce','top-lace':'#f0e0ec','top-crop':'#cbb0df','top-sports':'#a5cbd3','top-sweatshirt':'#b8adc9','top-denim':'#91a9c7','top-wrap':'#d8a9bb','top-tweed':'#c2a98e','top-puff':'#edc7c7','top-varsity':'#8299b8','top-overshirt':'#a6b49d','top-halfzip':'#c3b395',
     'bottom-pants':'#73809a','bottom-jeans':'#829fc0','bottom-wide':'#9b879f','bottom-cargo':'#8b9b80','bottom-pleated':'#d7b7d0','bottom-shorts':'#d8c1a8','bottom-skirt':'#d9b2c9','bottom-leggings':'#5f5a6c','bottom-culottes':'#d8cbbb','bottom-flare':'#7890b0','bottom-tailored':'#6d7189','bottom-long-skirt':'#b9a0cd','bottom-micro':'#e3bacb','bottom-jogger':'#92a9bf','bottom-tiered-skirt':'#d1a5b7','bottom-pleated-trousers':'#818ba0','bottom-ribbon-shorts':'#e8c0c4',
@@ -122,9 +122,9 @@
     // Ears sit partially under the hair silhouette.
     s+=path('M56 86 C42 78 39 93 45 106 C49 114 56 113 62 105Z M164 86 C178 78 181 93 175 106 C171 114 164 113 158 105Z','url(#skin)',INK,2.7);
     s+=line('M51 94 Q55 91 57 100 M169 94 Q165 91 163 100',tint(sk,-24),1.3);
-    const cy=clamp(96-eyeHeight/3,88,105),gap=(spacing-1)*7,scale=eyeSize*(isM?.84:1);
+    const cy=clamp(96-eyeHeight/3,88,105),gap=(spacing-1)*7,scale=eyeSize*(isM?.91:1.045);
     const makeEye=(cx,shift=0)=>{
-      const y=cy+shift,dx=17.6*scale,dy=19.5*scale;
+      const y=cy+shift,dx=18.6*scale,dy=21.2*scale;
       const shapeY=(eyeShape==='narrow'?.73:eyeShape==='almond'?.86:eyeShape==='down'?.96:1.08)*eyeRound*(isM?.96:1);
       const rotate=clamp(tilt*(cx<110?-1:1)*.32,-4,4);
       let e=`<g transform="translate(${cx} ${y}) rotate(${rotate}) scale(1 ${shapeY}) translate(${-cx} ${-y})">`;
@@ -136,7 +136,7 @@
       e+=path(`M${cx+7} ${y+6} C${cx+10} ${y+2} ${cx+13} ${y+6} ${cx+11} ${y+10} C${cx+8} ${y+13} ${cx+5} ${y+10} ${cx+7} ${y+6}Z`,'#fffdfd','none',0);
       // tiny four-point sparkle, kept restrained to retain a gentle expression.
       e+=path(`M${cx+1} ${y+1} L${cx+3} ${y+5} L${cx+7} ${y+7} L${cx+3} ${y+9} L${cx+1} ${y+13} L${cx-1} ${y+9} L${cx-5} ${y+7} L${cx-1} ${y+5}Z`,'#fff0bc','none',0,'opacity=".92"');
-      e+=line(`M${cx-dx-1} ${y+1} C${cx-12} ${y-17} ${cx+9} ${y-22} ${cx+dx+2} ${y-3}`,INK,isM?2.55:3.15);
+      e+=line(`M${cx-dx-1} ${y+1} C${cx-12} ${y-17} ${cx+9} ${y-22} ${cx+dx+2} ${y-3}`,INK,isM?2.25:2.65);
       e+=line(`M${cx+dx-1} ${y-4} L${cx+dx+5} ${y-8}`,INK,isM?1.45:2.1);
       e+=line(`M${cx-8} ${y+dy+2} Q${cx} ${y+dy+4} ${cx+8} ${y+dy+1}`,tint(sk,-24),1.1);
       return e+'</g>';
@@ -152,7 +152,7 @@
     s+=path(`M${110-noseW} ${noseY} Q110 ${noseY+1.5+noseDrop} ${110+noseW} ${noseY}`,'none',tint(sk,-38),noseStyle==='straight'?1.25:1.05);
     const mw=clamp(Number(o.mouthWidth)||1,.7,1.3)*4.2*lipFullness;
     if(mouthStyle==='full')s+=path(`M${110-mw} 140 Q110 146 ${110+mw} 140 Q110 148 ${110-mw} 140Z`,'#bd7183','none',0);
-    else s+=line(`M${110-mw} 140 Q110 ${isM?143:144} ${110+mw} 140`,isM?'#985f69':'#985b69',isM?1.8:2.0);
+    else if(mouthStyle==='smile')s+=line(`M${110-mw} 139 Q110 149 ${110+mw} 139`,isM?'#985f69':'#985b69',isM?1.9:2.1);else s+=line(`M${110-mw} 140 Q110 ${isM?143:144} ${110+mw} 140`,isM?'#985f69':'#985b69',isM?1.8:2.0);
     if(o.freckles===true)s+=path('M73 125 Q76 122 78 126 Q77 129 74 129Z M83 127 Q86 124 88 128 Q87 131 84 131Z M132 127 Q135 124 137 128 Q136 131 133 131Z M142 125 Q145 122 147 126 Q146 129 143 129Z','#ad7c76','none',0);
     if(r?.expression==='happy')s+=path('M101 137 Q110 132 119 137 Q114 152 110 151 Q105 151 101 137Z','#a85f70','none',0);
     if(r?.expression==='sad')s+=line('M69 69 Q78 64 85 69 M135 69 Q142 64 151 69',INK,2.1);
@@ -196,7 +196,8 @@
       s+=line('M67 39 Q87 21 108 20 M120 24 Q146 32 158 53',bright,2.4);
     }
     // Fine separated strands and soft reflected highlights give hair volume, not a helmet cap.
-    s+=line('M58 64 Q66 42 82 31 M89 30 Q101 23 112 24 M134 30 Q151 40 158 58',tint(h,58),2.1,'opacity=".78"');
+    s+=line('M58 64 Q66 42 82 31 M89 30 Q101 23 112 24 M134 30 Q151 40 158 58',tint(h,58),2.1,'opacity=".84"');
+    s+=line('M75 45 Q87 31 99 29 M118 32 Q134 35 145 48 M91 61 Q97 48 105 44 M126 63 Q137 49 145 44',tint(h,36),1.35,'opacity=".72"');
     s+=line('M68 76 Q77 61 84 55 M119 73 Q132 60 138 52',tint(h,-22),1.25,'opacity=".62"');
     if(/twin|ponytail|bun|halfup/.test(id))s+=path('M146 31 Q154 19 163 26 Q164 36 154 41Z','#e8c77e',INK,1.6);
     return s;
