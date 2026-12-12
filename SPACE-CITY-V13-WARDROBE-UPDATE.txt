@@ -1,0 +1,20 @@
+LOVE RECORD · SPACE CITY V13 WARDROBE UPDATE
+
+Changes
+- Split women's and men's clothing catalogues for hair, tops, bottoms, outerwear, shoes, accessories and sleepwear. Dresses are shown only in the women's catalogue.
+- Added explicit gender-series label in the fitting studio.
+- Switching a resident's gender normalizes only incompatible outfit slots; existing saved wardrobe/lookbook data and resident identities are preserved.
+- Removed incompatible accessories when changing gender, while keeping compatible pieces.
+- Reduced the live fitting model and garment-card model previews so the person no longer dominates the closet screen.
+- All character, garment and accessory art remains inline SVG path artwork; no PNG or geometric sprite assets were added.
+- Bumped character renderer to V11 and Service Worker cache references to V13.
+
+Files
+- space-city-v1.js
+- space-city-avatar-art.js
+- sw.js
+
+Validation
+- JavaScript syntax check
+- Wardrobe catalogue gender separation and item-ID tests
+- SVG render checks for male and female outfits, accessories and preview thumbnails

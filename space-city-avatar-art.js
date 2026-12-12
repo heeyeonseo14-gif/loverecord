@@ -1,11 +1,11 @@
-/* LOVE RECORD · SPACE CITY CHARACTER CREATOR V10 ATELIER
+/* LOVE RECORD · SPACE CITY CHARACTER CREATOR V12 ATELIER
  * Parametric 2D character creator. All character art is inline vector SVG paths:
  * inline vector fashion illustration with distinct garment cuts, fabric details and gender-specific hair silhouettes.
  * Garments are bespoke organic Bézier-path illustrations fitted to each body profile.
  */
 (()=>{
   'use strict';
-  if(window.LRSpaceCityAvatarArt?.version===10)return;
+  if(window.LRSpaceCityAvatarArt?.version===12)return;
 
   const SVG_NS='http://www.w3.org/2000/svg';
   const cache=new Map();
@@ -288,6 +288,11 @@
       if(type==='textured'&&p.male)front+=`<path d="M 111 96 C 102 49 139 13 181 13 C 232 4 287 31 302 76 L 290 101 L 273 82 L 255 107 L 239 80 L 222 107 L 204 79 L 184 108 L 164 81 L 146 107 L 130 86Z" fill="${h}" stroke="#493d4c" stroke-width="3.7" stroke-linejoin="round"/><path d="M 132 75 Q 163 39 194 43 M 214 41 Q 255 41 278 75 M 149 85 L 163 62 M 190 81 L 199 56 M 235 83 L 246 58 M 267 88 L 278 69" fill="none" stroke="${light}" stroke-width="3.2" stroke-linecap="round"/>`;
       if(type==='fringe'&&p.male)front+=`<path d="M 111 94 C 105 50 140 16 181 14 C 234 4 286 33 301 78 L 291 98 Q 276 82 261 97 L 246 79 L 231 103 L 215 81 L 197 104 L 181 82 L 164 104 L 146 82 L 130 100Z" fill="${h}" stroke="#493d4c" stroke-width="3.8" stroke-linejoin="round"/><path d="M 136 72 Q 166 42 196 43 M 216 40 Q 257 43 278 75" fill="none" stroke="${light}" stroke-width="3.2" stroke-linecap="round"/>`;
       if(type==='permshort'&&p.male)front+=`<g fill="none" stroke="${shade(h,60)}" stroke-width="4" stroke-linecap="round"><path d="M 129 73 Q 135 55 145 69 M 153 57 Q 165 45 174 62 M 184 55 Q 196 40 208 57 M 220 55 Q 234 41 245 61 M 254 63 Q 270 52 280 73"/></g>`;
+      if(type==='crew'&&p.male)front=`<path d="M 116 96 C 111 55 145 22 181 20 C 224 13 272 32 294 75 L 286 100 Q 260 77 237 87 Q 210 66 184 87 Q 147 76 116 96Z" fill="${h}" stroke="#493d4c" stroke-width="3.8" stroke-linejoin="round"/><path d="M 135 76 Q 164 43 197 48 M 217 45 Q 254 46 278 76" fill="none" stroke="${light}" stroke-width="3.2" stroke-linecap="round"/>`;
+      if(type==='buzz'&&p.male)front=`<path d="M 119 103 C 113 62 149 31 185 28 Q 211 20 238 29 C 273 38 293 67 291 101 Q 262 82 240 91 Q 210 77 181 92 Q 147 84 119 103Z" fill="${dark}" stroke="#493d4c" stroke-width="3.4"/><g fill="none" stroke="${light}" stroke-width="2.2" stroke-linecap="round"><path d="M 143 70 l 5 -8 M 160 56 l 5 -8 M 180 49 l 4 -8 M 202 46 l 3 -8 M 225 47 l 4 -8 M 247 54 l 5 -8 M 267 68 l 5 -8"/></g>`;
+      if(type==='undercut'&&p.male)front=`<path d="M 113 96 C 108 53 143 18 184 16 C 233 7 282 33 300 78 L 289 99 Q 265 75 247 81 Q 218 55 195 74 Q 161 69 139 97Z" fill="${h}" stroke="#493d4c" stroke-width="3.8"/><path d="M 121 112 Q 114 146 128 174 M 298 111 Q 307 145 293 174" fill="none" stroke="${dark}" stroke-width="10" stroke-linecap="round"/><path d="M 135 74 Q 168 39 198 43 M 216 39 Q 255 41 280 74" fill="none" stroke="${light}" stroke-width="3.2" stroke-linecap="round"/>`;
+      if(type==='slick'&&p.male)front+=`<path d="M 119 94 C 108 57 143 20 186 16 C 235 9 278 34 298 76 Q 266 67 245 80 Q 207 56 170 83 Q 143 88 119 94Z" fill="${h}" stroke="#493d4c" stroke-width="3.6"/><path d="M 137 62 Q 183 26 229 40 M 150 72 Q 203 35 259 54 M 230 69 Q 261 61 283 78" fill="none" stroke="${light}" stroke-width="3.3" stroke-linecap="round"/>`;
+      if(type==='parted'&&p.male)front+=`<path d="M 116 97 C 109 53 147 17 189 15 C 238 8 282 33 300 78 Q 275 81 258 96 Q 230 74 213 81 Q 182 57 151 96Z" fill="${h}" stroke="#493d4c" stroke-width="3.7"/><path d="M 207 28 Q 218 49 219 81 M 139 74 Q 171 39 200 42 M 228 40 Q 260 42 281 73" fill="none" stroke="${light}" stroke-width="3.2" stroke-linecap="round"/>`;
     }
     const inner=`<g transform="${transform}">${back}${front}</g>`;
     return svgUri('hair-v10:'+phase+':'+id+':'+h+':'+bodyArchetype(r)+':'+sc+':'+p.headTop+':'+p.headBottom+':'+p.headW,inner,h,false);
@@ -349,6 +354,12 @@
       if(id==='top-sports')detail+=`<path d="M 177 ${top+52} L 177 ${hemY-16} M 243 ${top+52} L 243 ${hemY-16}" stroke="${white}" stroke-width="7"/><path d="M 210 ${top+35} L 210 ${hemY-13}" stroke="${white}" stroke-width="3"/><path d="M 190 ${top+58} Q 210 ${top+72} 230 ${top+58}" fill="none" stroke="${light}" stroke-width="3.1"/>`;
       if(id==='top-sweatshirt')detail+=`<path d="M 155 ${top+32} L 193 ${top+71} M 265 ${top+32} L 227 ${top+71}" stroke="${light}" stroke-width="3.5"/><path d="M 178 ${hemY-12} Q 210 ${hemY+1} 242 ${hemY-12}" stroke="${seam}" stroke-width="7" fill="none"/>`;
       if(id==='top-denim')detail+=`<path d="M 166 ${top+47} Q 210 ${top+70} 254 ${top+47} M 210 ${top+46} L 210 ${hemY-10}" fill="none" stroke="${seam}" stroke-width="3.5"/>${buttonDots(210,top+68,6,25)}<path d="M 163 ${top+103} L 191 ${top+103} L 191 ${top+136} L 163 ${top+136}Z M 229 ${top+103} L 257 ${top+103} L 257 ${top+136} L 229 ${top+136}Z" fill="none" stroke="${light}" stroke-width="3"/>`;
+      if(id==='top-polo')detail+=`<path d="M 181 ${top+8} L 198 ${top+42} L 210 ${top+30} L 222 ${top+42} L 239 ${top+8} M 210 ${top+33} L 210 ${top+82}" fill="${white}" stroke="${seam}" stroke-width="3"/><path d="M 202 ${top+47} L 218 ${top+47} M 202 ${top+58} L 218 ${top+58}" stroke="${seam}" stroke-width="2.4"/>`;
+      if(id==='top-vest')detail+=`<path d="M 184 ${top+8} L 201 ${top+58} L 210 ${top+44} L 219 ${top+58} L 236 ${top+8} M 190 ${top+78} L 230 ${top+78}" fill="none" stroke="${light}" stroke-width="3.4"/><path d="M 210 ${top+48} L 210 ${hemY-12}" stroke="${seam}" stroke-width="2.8"/>${buttonDots(210,top+80,4,25)}`;
+      if(id==='top-blouse')detail+=`<path d="M 164 ${top+73} Q 182 ${top+91} 198 ${top+75} Q 210 ${top+101} 222 ${top+75} Q 238 ${top+91} 256 ${top+73}" fill="none" stroke="${white}" stroke-width="5"/><path d="M 173 ${top+111} Q 210 ${top+129} 247 ${top+111}" fill="none" stroke="${light}" stroke-width="3"/>`;
+      if(id==='top-sailor')detail+=`<path d="M 179 ${top+8} L 155 ${top+60} Q 177 ${top+87} 210 ${top+76} Q 243 ${top+87} 265 ${top+60} L 241 ${top+8} M 163 ${top+61} Q 210 ${top+94} 257 ${top+61}" fill="${white}" stroke="${seam}" stroke-width="3.2"/><path d="M 191 ${top+78} L 210 ${top+108} L 229 ${top+78}" fill="none" stroke="${light}" stroke-width="3"/>`;
+      if(id==='top-camisole')detail+=`<path d="M 178 ${top+9} Q 173 ${top-18} 190 ${top-13} Q 205 ${top-8} 210 ${top+22} Q 215 ${top-8} 230 ${top-13} Q 247 ${top-18} 242 ${top+9}" fill="none" stroke="${light}" stroke-width="6"/><path d="M 174 ${top+59} Q 210 ${top+78} 246 ${top+59} M 183 ${top+108} Q 210 ${top+125} 237 ${top+108}" fill="none" stroke="${light}" stroke-width="3"/>`;
+      if(id==='top-lace')detail+=`<path d="M 169 ${top+44} Q 181 ${top+30} 193 ${top+44} Q 205 ${top+58} 217 ${top+44} Q 229 ${top+30} 241 ${top+44} M 169 ${top+135} Q 181 ${top+121} 193 ${top+135} Q 205 ${top+149} 217 ${top+135} Q 229 ${top+121} 241 ${top+135}" fill="none" stroke="${white}" stroke-width="4.4" stroke-linecap="round"/><path d="M 184 ${top+74} Q 210 ${top+91} 236 ${top+74}" fill="none" stroke="${light}" stroke-width="2.8"/>`;
       if(isOuter){
         if(id==='outer-blazer')detail+=`<path d="M 174 ${top+13} L 210 ${top+76} L 196 ${top+145} M 246 ${top+13} L 210 ${top+76} L 224 ${top+145}" fill="none" stroke="${white}" stroke-width="4.1"/><path d="M 172 ${hemY-66} L 199 ${hemY-66} L 199 ${hemY-43} L 172 ${hemY-43}Z M 221 ${hemY-66} L 248 ${hemY-66} L 248 ${hemY-43} L 221 ${hemY-43}Z" fill="none" stroke="${light}" stroke-width="3"/>${buttonDots(216,top+129,2,28)}`;
         if(id==='outer-coat')detail+=`<path d="M 175 ${top+22} L 210 ${top+86} L 196 ${top+174} M 245 ${top+22} L 210 ${top+86} L 224 ${top+174}" fill="none" stroke="${white}" stroke-width="7"/><path d="M 158 ${top+199} Q 210 ${top+226} 262 ${top+199}" fill="none" stroke="${seam}" stroke-width="4.1"/><path d="M 164 ${top+202} L 256 ${top+202}" stroke="${light}" stroke-width="3"/>${buttonDots(210,top+122,5,34)}`;
@@ -522,5 +533,5 @@
     return `<span class="sc-cloth-model-preview">${render(copy,0)}</span>`;
   }
   function diagnostics(r){const p=profileFor(r);return {format:'inline-svg-vector-paths',usesCharacterPng:false,usesCanvasPng:false,bodyArchetype:bodyArchetype(r),ageStage:p.stage,gender:p.male?'male':'female',profile:{shoulder:p.shoulder,waist:p.waist,hip:p.hip}}}
-  window.LRSpaceCityAvatarArt={version:10,render,renderFrame:(r,f=0)=>makeFrame(r,f),thumbnail,defaultColor,clearCache:()=>{cache.clear();faceCache.clear()},ageStage,bodyArchetype,diagnostics};
+  window.LRSpaceCityAvatarArt={version:12,render,renderFrame:(r,f=0)=>makeFrame(r,f),thumbnail,defaultColor,clearCache:()=>{cache.clear();faceCache.clear()},ageStage,bodyArchetype,diagnostics};
 })();

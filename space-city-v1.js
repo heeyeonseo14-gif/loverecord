@@ -123,13 +123,83 @@
     ['hair-slick','复古背头'],['hair-fringe','微分碎盖'],['hair-permshort','自然短卷'],['hair-short','经典短发'],
     ['hair-medium-messy','凌乱中短发'],['hair-mullet','韩系短狼尾'],['hair-wolf','层次狼尾'],['hair-curtain','中分逗号刘海']
   ];
-  function residentHairCatalog(resident){
+  function residentGenderKey(resident){
     const g=String(resident?.gender||'').trim();
-    const male=/男/.test(g)||/^(male|man|boy|masculine|m)$/i.test(g)||(!g&&resident?.outfit?.bodyShape==='masculine');
-    const female=/女/.test(g)||/^(female|woman|girl|f)$/i.test(g)||(!g&&resident?.outfit?.bodyShape==='feminine');
-    return male?HAIR_STYLES_MALE:female?HAIR_STYLES_FEMALE:[...HAIR_STYLES_FEMALE,...HAIR_STYLES_MALE.filter(x=>!HAIR_STYLES_FEMALE.some(y=>y[0]===x[0]))];
+    if(/男/.test(g)||/^(male|man|boy|masculine|m)$/i.test(g)||(!g&&resident?.outfit?.bodyShape==='masculine'))return 'male';
+    if(/女/.test(g)||/^(female|woman|girl|f)$/i.test(g)||(!g&&resident?.outfit?.bodyShape==='feminine'))return 'female';
+    return 'all';
   }
-  function wardrobeCatalog(slot,resident){return slot==='hair'?residentHairCatalog(resident):(CLOTHES[slot]||[])}
+  const FEMALE_WARDROBE={
+    hair:HAIR_STYLES_FEMALE,
+    top:[['top-tee','修身基础 T 恤'],['top-shirt','法式日常衬衫'],['top-knit','柔软针织衫'],['top-cardigan','短款针织开衫'],['top-sweater','宽松毛衣'],['top-blouse','荷叶边衬衫'],['top-turtleneck','高领针织'],['top-offshoulder','一字肩上衣'],['top-sailor','水手领上衣'],['top-vest','针织背心'],['top-camisole','细肩带背心'],['top-lace','蕾丝上衣'],['top-crop','短款上衣'],['top-sports','运动上衣'],['top-sweatshirt','圆领卫衣'],['top-denim','牛仔衬衫']],
+    bottom:[['bottom-jeans','高腰牛仔裤'],['bottom-wide','垂坠阔腿裤'],['bottom-skirt','A 字半身裙'],['bottom-shorts','休闲短裤'],['bottom-pleated','学院百褶裙'],['bottom-long-skirt','飘逸长裙'],['bottom-leggings','贴身长裤'],['bottom-culottes','西装阔腿短裤'],['bottom-flare','微喇牛仔裤'],['bottom-micro','短款迷你裙'],['bottom-tailored','西装长裤']],
+    dress:CLOTHES.dress,
+    outer:[['outer-none','不穿外套'],['outer-cardigan','轻柔针织外搭'],['outer-jacket','短款夹克'],['outer-coat','长款大衣'],['outer-trench','经典风衣'],['outer-denim','牛仔外套'],['outer-puffer','轻羽绒服'],['outer-blazer','修身西装外套'],['outer-hooded','连帽外套'],['outer-varsity','学院棒球夹克'],['outer-fleece','绒感外套']],
+    shoes:[['shoes-sneaker','复古运动鞋'],['shoes-canvas','帆布鞋'],['shoes-boots','短靴'],['shoes-sandal','细带凉鞋'],['shoes-loafer','乐福鞋'],['shoes-maryjane','玛丽珍鞋'],['shoes-platform','厚底鞋'],['shoes-heels','低跟鞋'],['shoes-leather','皮鞋']],
+    accessory:[['acc-none','不佩戴配饰'],['acc-ribbon','发带蝴蝶结'],['acc-flower','花朵发饰'],['acc-earrings','精致耳饰'],['acc-necklace','细链项链'],['acc-purse','小手提包'],['acc-bag','斜挎包'],['acc-backpack','双肩包'],['acc-beret','贝雷帽'],['acc-hat','休闲帽'],['acc-glasses','眼镜'],['acc-scarf','围巾'],['acc-watch','手表']],
+    sleep:CLOTHES.sleep
+  };
+  const MALE_WARDROBE={
+    hair:HAIR_STYLES_MALE,
+    top:[['top-tee','基础短袖 T 恤'],['top-shirt','休闲衬衫'],['top-knit','质感针织衫'],['top-hoodie','连帽卫衣'],['top-sweater','宽松毛衣'],['top-turtleneck','半高领针织'],['top-polo','POLO 衫'],['top-vest','针织背心'],['top-denim','牛仔衬衫'],['top-sweatshirt','圆领卫衣']],
+    bottom:[['bottom-pants','直筒长裤'],['bottom-jeans','经典牛仔裤'],['bottom-cargo','多口袋工装裤'],['bottom-shorts','休闲短裤'],['bottom-wide','宽松阔腿裤'],['bottom-jogger','束脚运动裤'],['bottom-tailored','西装长裤'],['bottom-flare','微喇长裤'],['bottom-leggings','修身长裤']],
+    outer:[['outer-none','不穿外套'],['outer-jacket','短款夹克'],['outer-coat','长款大衣'],['outer-trench','经典风衣'],['outer-denim','牛仔外套'],['outer-puffer','轻羽绒服'],['outer-blazer','西装外套'],['outer-hooded','连帽外套'],['outer-varsity','棒球夹克'],['outer-fleece','绒感外套']],
+    shoes:[['shoes-sneaker','运动鞋'],['shoes-canvas','帆布鞋'],['shoes-boots','工装短靴'],['shoes-loafer','乐福鞋'],['shoes-leather','牛津皮鞋'],['shoes-sandal','凉拖鞋'],['shoes-platform','厚底鞋']],
+    accessory:[['acc-none','不佩戴配饰'],['acc-glasses','眼镜'],['acc-hat','棒球帽'],['acc-beret','贝雷帽'],['acc-necklace','项链'],['acc-scarf','围巾'],['acc-watch','腕表'],['acc-bag','斜挎包'],['acc-backpack','双肩包'],['acc-bowtie','领结']],
+    sleep:CLOTHES.sleep
+  };
+  function residentHairCatalog(resident){
+    const g=residentGenderKey(resident);
+    return g==='male'?HAIR_STYLES_MALE:g==='female'?HAIR_STYLES_FEMALE:[...HAIR_STYLES_FEMALE,...HAIR_STYLES_MALE.filter(x=>!HAIR_STYLES_FEMALE.some(y=>y[0]===x[0]))];
+  }
+  function wardrobeCatalog(slot,resident){
+    const gender=residentGenderKey(resident);
+    const catalog=gender==='male'?MALE_WARDROBE:gender==='female'?FEMALE_WARDROBE:null;
+    if(slot==='hair')return residentHairCatalog(resident);
+    if(catalog)return catalog[slot]||[];
+    if(slot==='dress')return CLOTHES.dress;
+    if(slot==='accessory')return [...new Map([...(FEMALE_WARDROBE.accessory||[]),...(MALE_WARDROBE.accessory||[])].map(x=>[x[0],x])).values()];
+    return CLOTHES[slot]||[];
+  }
+  function wardrobeLabel(item){
+    for(const group of [FEMALE_WARDROBE,MALE_WARDROBE])for(const list of Object.values(group))for(const pair of (list||[]))if(pair[0]===item)return pair[1];
+    for(const list of Object.values(CLOTHES))for(const pair of (list||[]))if(pair[0]===item)return pair[1];
+    return '';
+  }
+  function normalizeOutfitForGender(resident){
+    if(!resident?.outfit)return;
+    const gender=residentGenderKey(resident);if(gender==='all')return;
+    const normalizeLook=(look)=>{
+      if(!look||typeof look!=='object')return look;
+      const allowed=slot=>new Set(wardrobeCatalog(slot,resident).map(x=>x[0]));
+      if(!allowed('hair').has(look.hair))look.hair=wardrobeCatalog('hair',resident)[0]?.[0]||'hair-short';
+      if(gender==='male'&&look.dress){
+        look.dress='';look.lowerWearMode='bottom';
+        if(!look.top)look.top='top-shirt';
+        if(!look.bottom)look.bottom='bottom-pants';
+      } else if(gender==='female'&&look.dress){
+        if(look.lowerWearMode!=='dress'&&look.lowerWearMode!=='bottom')look.lowerWearMode=(!look.bottom||look.bottom==='bottom-pants')?'dress':'bottom';
+        if(look.lowerWearMode==='dress')look.top='';
+      }
+      ['top','bottom','outer','shoes'].forEach(slot=>{
+        const items=allowed(slot);if(!items.size||!look[slot]||items.has(look[slot]))return;
+        const preferred={top:'top-tee',bottom:'bottom-pants',outer:'outer-none',shoes:'shoes-sneaker'}[slot];
+        look[slot]=items.has(preferred)?preferred:items.values().next().value;
+      });
+      const accessorySet=allowed('accessory');
+      look.accessoryLayers=(Array.isArray(look.accessoryLayers)?look.accessoryLayers:[]).filter(x=>accessorySet.has(x));
+      if(look.accessory&&!accessorySet.has(look.accessory))look.accessory='acc-none';
+      if(look.lowerWearMode==='dress'&&!look.dress)look.lowerWearMode='bottom';
+      if(look.lowerWearMode==='dress')look.top='';
+      else if(look.dress){look.dress='';look.lowerWearMode='bottom';}
+      return look;
+    };
+    resident.outfit=normalizeLook(resident.outfit);
+    if(resident.wardrobe){
+      ['dayOutfit','sleepOutfit'].forEach(key=>{if(resident.wardrobe[key])resident.wardrobe[key]=normalizeLook(resident.wardrobe[key]);});
+      if(Array.isArray(resident.wardrobe.presets))resident.wardrobe.presets.forEach(p=>{if(p?.outfit)p.outfit=normalizeLook(p.outfit);});
+    }
+  }
 
   const REL_LABELS={friend:'朋友',lover:'恋人',spouse:'夫妻',family:'家人',parent:'父母 → 子女',child:'子女 → 父母',sibling:'兄弟姐妹',grandparent:'祖父母 / 外祖父母 → 孙辈',grandchild:'孙辈 → 祖父母 / 外祖父母',relative:'其他亲属'};
   const COLORS=['#d9b6c9','#a9c1d8','#b5c6a7','#e5c58d','#b9a4ce','#e6a9a9','#8b8797','#f1e4d0','#596a86','#a46e64','#f5f0e8','#33313a'];
@@ -845,6 +915,34 @@
  #space.lr-space-city-shell .sc-room{aspect-ratio:800/560!important;}
 }
 `;
+    st.textContent += `
+/* SPACE CITY V13.1 · GENDER-SPECIFIC ATELIER / COMPACT FULL-BODY FITTING */
+#space.lr-space-city-shell .sc-closet-stage{padding:9px 10px 8px!important;margin:2px 0 10px!important;}
+#space.lr-space-city-shell .sc-closet-mirror{width:132px!important;height:210px!important;max-width:72%!important;margin:8px auto 6px!important;border-radius:72px 72px 12px 12px!important;}
+#space.lr-space-city-shell .sc-closet-avatar{width:76px!important;height:192px!important;max-width:100%!important;}
+#space.lr-space-city-shell .sc-closet-avatar .sc-character-animated,
+#space.lr-space-city-shell .sc-closet-avatar .sc-character-art{width:100%!important;height:100%!important;}
+#space.lr-space-city-shell .sc-closet-live{font-size:7px!important;letter-spacing:.65px!important;white-space:nowrap!important;}
+#space.lr-space-city-shell .sc-clothes-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;}
+#space.lr-space-city-shell .sc-clothes-item{min-height:148px!important;padding:7px!important;gap:4px!important;}
+#space.lr-space-city-shell .sc-cloth-thumb{height:108px!important;min-height:108px!important;width:100%!important;}
+#space.lr-space-city-shell .sc-cloth-model-preview{width:46px!important;height:106px!important;max-width:100%!important;}
+#space.lr-space-city-shell .sc-cloth-model-preview .sc-character-animated,
+#space.lr-space-city-shell .sc-cloth-model-preview .sc-character-art{width:100%!important;height:100%!important;}
+#space.lr-space-city-shell .sc-cloth-name{font-size:10px!important;min-height:24px!important;}
+#space.lr-space-city-shell .sc-cloth-check{font-size:8px!important;}
+#space.lr-space-city-shell .sc-closet-stage-top{gap:5px!important;}
+#space.lr-space-city-shell .sc-closet-content:not([data-active-slot="face"]) .sc-closet-mirror{box-shadow:inset 0 0 0 2px #a78fab,0 3px 0 #b49bb6,0 7px 12px rgba(79,58,84,.10)!important;}
+#space.lr-space-city-shell .sc-closet-content:not([data-active-slot="face"]) .sc-closet-plinth{height:5px!important;bottom:2px!important;}
+@media(max-width:430px){
+ #space.lr-space-city-shell .sc-closet-mirror{width:122px!important;height:196px!important;max-width:72%!important;}
+ #space.lr-space-city-shell .sc-closet-avatar{width:70px!important;height:178px!important;}
+ #space.lr-space-city-shell .sc-clothes-item{min-height:140px!important;}
+ #space.lr-space-city-shell .sc-cloth-thumb{height:98px!important;min-height:98px!important;}
+ #space.lr-space-city-shell .sc-cloth-model-preview{width:42px!important;height:96px!important;}
+}
+
+`;
     document.head.appendChild(st);
   }
   function normalizeLivingData(){
@@ -889,18 +987,21 @@
     (world.residents||[]).forEach(r=>{
       r.outfit={...clone(DEFAULT_OUTFIT),...(r.outfit||{})};
       r.outfit.customColors={...(r.outfit.customColors||{})};
+      r.gender=String(r.gender||r.personaSnapshot?.gender||r.sourceSnapshot?.gender||'');
+      // Gender-aware wardrobe catalogs: keep saved looks, replacing only items unavailable to this style set.
+      normalizeOutfitForGender(r);
       [['top','topColor'],['bottom','bottomColor'],['dress','topColor'],['outer','outerColor'],['shoes','shoeColor'],['accessory','accessoryColor']].forEach(([slot,key])=>{if(r.outfit[key]&&r.outfit[key]!==DEFAULT_OUTFIT[key]&&!r.outfit.customColors[slot])r.outfit.customColors[slot]=r.outfit[key]});
       if(!Array.isArray(r.outfit.accessoryLayers))r.outfit.accessoryLayers=(r.outfit.accessory&&r.outfit.accessory!=='acc-none')?[r.outfit.accessory]:[];
       else r.outfit.accessoryLayers=[...new Set(r.outfit.accessoryLayers.filter(v=>typeof v==='string'&&v&&v!=='acc-none'))];
       if(r.outfit.accessory&&r.outfit.accessory!=='acc-none'&&!r.outfit.accessoryLayers.includes(r.outfit.accessory))r.outfit.accessoryLayers.push(r.outfit.accessory);
       r.outfit.accessory='acc-none';
-      r.gender=String(r.gender||r.personaSnapshot?.gender||r.sourceSnapshot?.gender||'');
       if(!Number.isFinite(Number(r.age)))r.age=24;
       if(!r._spaceCityStyleMigratedV10){
         const savedDay=r.wardrobe?.dayOutfit||{};const savedSleep=r.wardrobe?.sleepOutfit||{};const legacyDayColor=['topColor','bottomColor','outerColor','shoeColor','accessoryColor'].some(k=>savedDay[k]&&savedDay[k]!==DEFAULT_OUTFIT[k]);const legacySleepColor=!!savedSleep.topColor&&savedSleep.topColor!==DEFAULT_OUTFIT.topColor;const hasCustomColor=Object.keys(r.outfit.customColors||{}).length>0||Object.keys(savedDay.customColors||{}).length>0||Object.keys(savedSleep.customColors||{}).length>0||legacyDayColor||legacySleepColor;const dayDefault=!savedDay.top||(savedDay.top==='top-knit'&&savedDay.bottom==='bottom-pants'&&!savedDay.dress&&(!savedDay.outer||savedDay.outer==='outer-none')&&!(savedDay.accessoryLayers||[]).length);const sleepDefault=!savedSleep.top||(savedSleep.top==='top-tee'&&savedSleep.bottom==='bottom-shorts'&&!Object.keys(savedSleep.customColors||{}).length&&!legacySleepColor);const untouched=(r.outfit.top==='top-knit'&&r.outfit.bottom==='bottom-pants'&&(!r.outfit.dress)&&(!r.outfit.outer||r.outfit.outer==='outer-none')&&(!r.outfit.accessoryLayers||!r.outfit.accessoryLayers.length)&&!hasCustomColor&&dayDefault&&sleepDefault&&!(r.wardrobe?.presets||[]).length);
         if(untouched){const seedStyle=[...(String(r.name||'')+'|'+String(r.id||''))].reduce((n,ch)=>(n*31+ch.charCodeAt(0))>>>0,29);const female=/女|female|woman/i.test(String(r.gender||''));const ts=female?['top-blouse','top-cardigan','top-lace','top-knit','top-shirt','top-hoodie','top-offshoulder','top-sweater','top-denim','top-turtleneck']:['top-shirt','top-tee','top-knit','top-hoodie','top-sweater','top-turtleneck','top-polo','top-vest','top-denim','top-sweatshirt'];const bs=female?['bottom-pleated','bottom-jeans','bottom-wide','bottom-skirt','bottom-shorts','bottom-flare','bottom-tailored','bottom-long-skirt']:['bottom-pants','bottom-jeans','bottom-wide','bottom-cargo','bottom-shorts','bottom-tailored','bottom-jogger','bottom-flare'];const ds=['dress-simple','dress-knit','dress-shirt','dress-floral','dress-summer','dress-pinafore','dress-party','dress-long','dress-satin','dress-collar'];const os=['outer-none','outer-cardigan','outer-denim','outer-jacket','outer-coat','outer-trench','outer-blazer','outer-puffer','outer-fleece'];const ss=['shoes-sneaker','shoes-canvas','shoes-boots','shoes-sandal','shoes-loafer','shoes-maryjane','shoes-heels','shoes-leather','shoes-platform'];r.outfit.top=ts[seedStyle%ts.length];r.outfit.bottom=bs[(seedStyle+3)%bs.length];r.outfit.dress='';r.outfit.lowerWearMode='bottom';if(female&&seedStyle%5===0){r.outfit.dress=ds[(seedStyle+5)%ds.length];r.outfit.top='';r.outfit.lowerWearMode='dress'}r.outfit.outer=os[(seedStyle+7)%os.length];r.outfit.shoes=ss[(seedStyle+11)%ss.length];r.outfit.customColors={...(r.outfit.customColors||{})};r.wardrobe.dayOutfit=clone(r.outfit);if(r.wardrobe.sleepOutfit){r.wardrobe.sleepOutfit.top='top-tee';r.wardrobe.sleepOutfit.bottom='bottom-shorts';r.wardrobe.sleepOutfit.dress='';r.wardrobe.sleepOutfit.lowerWearMode='bottom';}}
         r._spaceCityStyleMigratedV10=true;
       }
+      normalizeOutfitForGender(r);
       r._pixelLookVersion=8;
       if(r._pixelLookMigratedV8)return;
       // Hair choices must be derived from this resident after gender/outfit are normalized.
@@ -1960,7 +2061,9 @@
     const sheetBefore=$('scModal')?.querySelector('.sc-sheet');const previousScroll=sheetBefore?.scrollTop||0;
     const preserveScroll=previousSlot===slot&&previousResident===r.id;
     selectedResidentId=r.id;closetSlot=slot;
-    const cats=[['hair','发型','✦'],['top','上衣','▱'],['bottom','下装','▤'],['dress','连衣裙','♧'],['outer','外套','◇'],['shoes','鞋子','⌑'],['accessory','配饰','✧'],['sleep','睡衣','☾'],['face','捏人','☻']];
+    const genderKey=residentGenderKey(r);
+    const cats=[['hair','发型','✦'],['top','上衣','▱'],['bottom','下装','▤'],...(genderKey==='male'?[]:[['dress','连衣裙','♧']]),['outer','外套','◇'],['shoes','鞋履','⌑'],['accessory','配饰','✧'],['sleep','睡衣','☾'],['face','捏脸','☻']];
+    if(genderKey==='male'&&closetSlot==='dress')closetSlot='top';
     const activeCat=cats.find(c=>c[0]===closetSlot)||cats[0];
     const selectedItem=closetSlot==='sleep'?(r.wardrobe.sleepOutfit?.sleepwear||'sleep-set'):(r.outfit[closetSlot]||'');
     const selectedAccessories=new Set([...(r.outfit.accessoryLayers||[]),...(r.outfit.accessory&&r.outfit.accessory!=='acc-none'?[r.outfit.accessory]:[])]);
@@ -1982,12 +2085,12 @@
     const ageStages=[['child','儿童',9],['teen','青少年',16],['young','青年',25],['adult','成年',42],['elder','老年',68]];
     const ageEditor=`<div class="sc-face-feature"><b>年龄阶段</b><div>${ageStages.map(([v,n,a])=>`<button class="${ageBand===n?'active':''}" data-sc-age-stage="${v}">${n}</button>`).join('')}</div></div>`;
     const itemChoices=closetSlot==='face'?`<div class="sc-face-editor"><div class="sc-face-feature sc-face-body-summary"><b>人物基底自动适配</b><p>${genderLabel} · ${ageBand} · ${Number(r.age)||24} 岁</p><small>按性别与年龄阶段切换独立人物轮廓；脸部、肩胸腰胯、四肢围度与身高参数会实时调整身体轮廓和服装版型；每个角色的表情会继续使用自己的五官。</small></div>${genderEditor}${ageEditor}${faceEditor}${faceRanges}${eyePalette}<p class="sc-note">表情会沿用这张脸的眼型、眉形、瞳色和脸型，只改变五官状态；不会用 Emoji 替换人物脸部。</p></div>`:choices;
-    const outfitLabel=closetSlot==='accessory'?[...selectedAccessories].map(id=>Object.values(CLOTHES).flat().find(([key])=>key===id)?.[1]).filter(Boolean).join(' + ')||'自定义搭配':(wardrobeItems.find(([key])=>key===selectedItem)?.[1]||Object.values(CLOTHES).flat().find(([key])=>key===selectedItem)?.[1]||'自定义搭配');
+    const outfitLabel=closetSlot==='accessory'?[...selectedAccessories].map(id=>wardrobeLabel(id)).filter(Boolean).join(' + ')||'自定义搭配':(wardrobeItems.find(([key])=>key===selectedItem)?.[1]||wardrobeLabel(selectedItem)||'自定义搭配');
     $('scModalTitle').textContent=r.name+' · 专属衣帽间';$('scModalKicker').textContent='THE LITTLE WARDROBE · STYLE STUDIO';$('scModal').hidden=false;openModal='衣柜';
     $('scModalBody').dataset.closetResident=r.id;
     $('scModalBody').innerHTML=`<div class="sc-modal-content sc-closet-content" data-active-slot="${esc(closetSlot)}">
-      <section class="sc-closet-stage"><div class="sc-closet-stage-top"><span>CHARACTER ATELIER · LIVE FITTING</span><span class="sc-closet-live">● LIVE PREVIEW</span></div><div class="sc-closet-mirror"><div class="sc-closet-mirror-glow"></div><div class="sc-closet-avatar">${previewSprite}</div><div class="sc-closet-plinth"></div></div><div class="sc-closet-caption"><div><small>正在试穿</small><b>${esc(outfitLabel)}</b></div><span class="sc-closet-star">✦</span></div></section>
-      <section class="sc-closet-section"><div class="sc-closet-section-head"><div><small>COLLECTION</small><h3>挑选单品</h3></div><span>${closetSlot==='face'?'4 项面容设置':wardrobeItems.length+' 件可选'}</span></div><div class="sc-closet-categories">${cats.map(([k,n,ico])=>`<button class="${closetSlot===k?'active':''}" data-sc-slot="${k}"><i>${ico}</i><span>${n}</span></button>`).join('')}</div><div class="sc-closet-picked"><b>${activeCat[1]}</b><span>${closetSlot==='accessory'?'点选可叠戴多件配饰 · 再次点击可取下':'选择单品 · 大图即时试穿'}</span></div><div class="sc-clothes-grid ${closetSlot==='face'?'sc-face-grid':''}">${itemChoices}</div></section>
+      <section class="sc-closet-stage"><div class="sc-closet-stage-top"><span>CHARACTER ATELIER · LIVE FITTING</span><span class="sc-closet-live">${genderKey==='male'?'♂ MEN STUDIO':genderKey==='female'?'♀ WOMEN STUDIO':'✦ MIXED STUDIO'} · LIVE PREVIEW</span></div><div class="sc-closet-mirror"><div class="sc-closet-mirror-glow"></div><div class="sc-closet-avatar">${previewSprite}</div><div class="sc-closet-plinth"></div></div><div class="sc-closet-caption"><div><small>正在试穿</small><b>${esc(outfitLabel)}</b></div><span class="sc-closet-star">✦</span></div></section>
+      <section class="sc-closet-section"><div class="sc-closet-section-head"><div><small>COLLECTION</small><h3>挑选单品</h3></div><span>${closetSlot==='face'?'4 项面容设置':wardrobeItems.length+' 件可选'}</span></div><div class="sc-closet-categories">${cats.map(([k,n,ico])=>`<button class="${closetSlot===k?'active':''}" data-sc-slot="${k}"><i>${ico}</i><span>${n}</span></button>`).join('')}</div><div class="sc-closet-picked"><b>${activeCat[1]} · ${genderKey==='male'?'男装系列':genderKey==='female'?'女装系列':'通用系列'}</b><span>${closetSlot==='accessory'?'点选可叠戴多件配饰 · 再次点击可取下':'选择单品 · 即时试穿'}</span></div><div class="sc-clothes-grid ${closetSlot==='face'?'sc-face-grid':''}">${itemChoices}</div></section>
       <section class="sc-closet-section sc-color-section"><div class="sc-closet-section-head"><div><small>COLOR PALETTE</small><h3>${closetSlot==='face'?'肤色选择':'专属配色'}</h3></div><span>${closetSlot==='face'?SKIN_TONES.length+' 种肤色':COLORS.length+' 种颜色'}</span></div><div class="sc-color-row">${(closetSlot==='face'?SKIN_TONES:COLORS).map(c=>`<button class="sc-color-swatch ${currentColor===c?'active':''}" style="--swatch:${c};background:${c}" data-sc-color="${c}" data-slot="${closetSlot}" aria-label="选择颜色 ${c}"></button>`).join('')}${['top','bottom','dress','outer','shoes','accessory','sleep'].includes(closetSlot)?`<button type="button" class="sc-color-reset" data-sc-color-reset="${closetSlot}">原色</button>`:''}</div></section>
       <section class="sc-closet-section"><div class="sc-closet-section-head"><div><small>MY LOOKBOOK</small><h3>我的穿搭收藏</h3></div><span>${(r.wardrobe.presets||[]).length} 套</span></div><div class="sc-closet-presets">${(r.wardrobe.presets||[]).map((p,i)=>`<button class="sc-lookbook-card" data-sc-outfit-preset="${i}"><span>${sprite({...r,outfit:p.outfit})}</span><b>${esc(p.name)}</b><small>点击套用</small></button>`).join('')||'<div class="sc-closet-empty">还没有收藏穿搭。完成搭配后，可以保存到这里。</div>'}</div></section>
       <div class="sc-closet-actions"><button class="sc-btn sc-soft" data-sc-action="save-outfit">＋ 保存搭配</button><button class="sc-btn sc-soft" data-sc-action="share-outfit">分享穿搭</button><button class="sc-btn ${r.wardrobe.auto===false?'sc-soft':'sc-primary'}" data-sc-action="toggle-auto-outfit">${r.wardrobe.auto===false?'开启自动换装':'自动换装：开启'}</button></div><button class="sc-btn sc-primary sc-full sc-closet-done" data-sc-action="close-modal">完成搭配</button></div>`;
@@ -1998,7 +2101,7 @@
   function drawClosetRefresh(){const id=$('scModalBody').dataset.closetResident;closetModal(id,closetSlot)}
   function saveOutfit(){const r=currentResident($('scModalBody').dataset.closetResident);if(!r)return;const n=prompt('给这套穿搭取个名字：','我的搭配');if(!n)return;r.wardrobe.presets=r.wardrobe.presets||[];r.wardrobe.presets.push({name:n.slice(0,30),outfit:clone(r.outfit),createdAt:now()});persist();closetModal(r.id,closetSlot);notify('穿搭已保存。')}
   function shareOutfit(){const source=currentResident($('scModalBody').dataset.closetResident);if(!source)return;const others=world.residents.filter(r=>r.id!==source.id);if(!others.length){notify('城市里暂时没有其他居民。');return}modal('分享穿搭',`<p class="sc-note">把 ${esc(source.name)} 当前的像素穿搭复制给另一位居民。</p><select id="scOutfitTarget" class="sc-input">${others.map(r=>`<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')}</select><button class="sc-btn sc-primary sc-full" data-sc-action="apply-shared-outfit">应用这套穿搭</button>`)}
-  function applySharedOutfit(){const source=selectedResidentId,target=currentResident($('scOutfitTarget')?.value);const from=currentResident(source);if(!from||!target)return;target.outfit=clone(from.outfit);target.wardrobe.dayOutfit=clone(from.wardrobe?.dayOutfit||from.outfit);target.wardrobe.sleepOutfit=clone(from.wardrobe?.sleepOutfit||from.outfit);target.wardrobe.auto=from.wardrobe?.auto!==false;target.wardrobe.presets=target.wardrobe.presets||[];target.wardrobe.presets.push({name:'来自 '+from.name+' 的穿搭',outfit:clone(from.outfit),createdAt:now()});log('分享穿搭',from.name+' 把一套穿搭分享给 '+target.name+'。','wardrobe',target.id);persist();closetModal(from.id,closetSlot);notify('穿搭已分享给 '+target.name+'。')}
+  function applySharedOutfit(){const source=selectedResidentId,target=currentResident($('scOutfitTarget')?.value);const from=currentResident(source);if(!from||!target)return;target.outfit=clone(from.outfit);normalizeOutfitForGender(target);target.wardrobe.dayOutfit=clone(from.wardrobe?.dayOutfit||from.outfit);normalizeOutfitForGender(target);target.wardrobe.sleepOutfit=clone(from.wardrobe?.sleepOutfit||from.outfit);target.wardrobe.auto=from.wardrobe?.auto!==false;target.wardrobe.presets=target.wardrobe.presets||[];target.wardrobe.presets.push({name:'来自 '+from.name+' 的穿搭',outfit:clone(from.outfit),createdAt:now()});log('分享穿搭',from.name+' 把一套穿搭分享给 '+target.name+'。','wardrobe',target.id);persist();closetModal(from.id,closetSlot);notify('穿搭已分享给 '+target.name+'。')}
   function renderProfile(id){
     const r=currentResident(id);if(!r)return;
     const expressions=[['neutral','自然','😐'],['happy','开心','😊'],['laugh','大笑','😆'],['shy','害羞','☺️'],['wink','眨眼','😉'],['sad','难过','🥺'],['cry','哭泣','😭'],['angry','生气','😠'],['surprised','惊讶','😲'],['sleepy','困倦','😴']];
@@ -2072,14 +2175,14 @@
       const resident=e.target.closest?.('[data-sc-resident]');if(resident){renderProfile(resident.dataset.scResident);return}
       const furniture=e.target.closest?.('[data-sc-furniture]');if(furniture){const name=furniture.dataset.scFurniture;if(['服装架','试衣镜'].includes(name)){closetModal(controlResidentId||world.residents[0]?.id);notify('打开衣柜，可以为当前角色试穿搭配。')}else useFurniture(name,furniture);return}
       const cloth=e.target.closest?.('[data-sc-cloth]');if(cloth){const r=currentResident($('scModalBody').dataset.closetResident);if(r){const slot=cloth.dataset.slot,item=cloth.dataset.scCloth;if(slot==='sleep'){r.wardrobe.sleepOutfit=r.wardrobe.sleepOutfit||clone(r.outfit);r.wardrobe.sleepOutfit.sleepwear=item;if(r.outfit.isSleeping)r.outfit.sleepwear=item}else if(slot==='accessory'){r.outfit.accessoryLayers=Array.isArray(r.outfit.accessoryLayers)?r.outfit.accessoryLayers:[];if(item==='acc-none')r.outfit.accessoryLayers=[];else r.outfit.accessoryLayers=r.outfit.accessoryLayers.includes(item)?r.outfit.accessoryLayers.filter(x=>x!==item):[...r.outfit.accessoryLayers,item];r.outfit.accessory='acc-none';}else{r.outfit[slot]=item;if(slot==='dress'&&item){r.outfit.top='';r.outfit.lowerWearMode='dress';}if(slot==='bottom'&&item){r.outfit.dress='';r.outfit.lowerWearMode='bottom';}if(slot==='top'&&item){r.outfit.dress='';r.outfit.lowerWearMode='bottom';}if(slot==='hair'){r.wardrobe.sleepOutfit=r.wardrobe.sleepOutfit||clone(r.outfit);r.wardrobe.sleepOutfit.hair=item;}if(slot==='outer'&&item==='outer-none')r.outfit.outer='outer-none';}if(r.wardrobe.auto!==false)r.wardrobe.dayOutfit=clone(r.outfit);if(r.wardrobe.sleepOutfit)r.wardrobe.sleepOutfit.lowerWearMode=r.outfit.lowerWearMode||'bottom';closetModal(r.id,closetSlot);persist();renderMap();renderResidents();refreshLivingDom()}return}
-      const bodyGender=e.target.closest?.('[data-sc-body-gender]');if(bodyGender){const r=currentResident($('scModalBody').dataset.closetResident);if(r){const previousShape=r.outfit.bodyShape;r.gender=bodyGender.dataset.scBodyGender||'';if(previousShape==='masculine'||previousShape==='feminine')r.outfit.bodyShape=r.gender==='男性'?'masculine':r.gender==='女性'?'feminine':'balanced';const validHair=new Set(residentHairCatalog(r).map(x=>x[0]));if(!validHair.has(r.outfit.hair))r.outfit.hair=residentHairCatalog(r)[0]?.[0]||'hair-short';if(r.wardrobe?.auto!==false)r.wardrobe.dayOutfit=clone(r.outfit);closetModal(r.id,'face');persist();renderMap();renderResidents()}return}
+      const bodyGender=e.target.closest?.('[data-sc-body-gender]');if(bodyGender){const r=currentResident($('scModalBody').dataset.closetResident);if(r){const previousShape=r.outfit.bodyShape;r.gender=bodyGender.dataset.scBodyGender||'';if(previousShape==='masculine'||previousShape==='feminine')r.outfit.bodyShape=r.gender==='男性'?'masculine':r.gender==='女性'?'feminine':'balanced';normalizeOutfitForGender(r);if(r.wardrobe?.auto!==false)r.wardrobe.dayOutfit=clone(r.outfit);closetModal(r.id,'face');persist();renderMap();renderResidents();if(!$('scInterior').hidden)renderInteriorResidents()}return}
       const ageStageButton=e.target.closest?.('[data-sc-age-stage]');if(ageStageButton){const r=currentResident($('scModalBody').dataset.closetResident);if(r){const ages={child:9,teen:16,young:25,adult:42,elder:68};r.age=ages[ageStageButton.dataset.scAgeStage]||24;closetModal(r.id,'face');persist();renderMap();renderResidents()}return}
       const faceFeature=e.target.closest?.('[data-sc-face-feature]');if(faceFeature){const r=currentResident($('scModalBody').dataset.closetResident);if(r){r.outfit[faceFeature.dataset.scFaceFeature]=faceFeature.dataset.scFaceValue;if(r.wardrobe?.auto!==false)r.wardrobe.dayOutfit=clone(r.outfit);if(r.wardrobe?.sleepOutfit){['faceShape','eyeShape','browShape','bodyShape','eyeColor','eyeSize','eyeSpacing','eyeHeight','eyeTilt','eyeRoundness','browAngle','browHeight','browThickness','noseWidth','noseLength','noseBridge','lipFullness','noseStyle','mouthStyle','faceWidth','jawWidth','cheekFullness','chinLength','mouthWidth','bodyWidth','bodyHeight','shoulderWidth','chestWidth','waistWidth','hipWidth','armWidth','thighWidth','legLength'].forEach(k=>r.wardrobe.sleepOutfit[k]=r.outfit[k])}closetModal(r.id,'face');persist();renderMap();renderResidents();if(!$('scInterior').hidden)renderInteriorResidents()}return}
       const eyeColor=e.target.closest?.('[data-sc-eye-color]');if(eyeColor){const r=currentResident($('scModalBody').dataset.closetResident);if(r){r.outfit.eyeColor=eyeColor.dataset.scEyeColor;if(r.wardrobe?.auto!==false)r.wardrobe.dayOutfit=clone(r.outfit);closetModal(r.id,'face');persist();renderMap();renderResidents()}return}
       const colorReset=e.target.closest?.('[data-sc-color-reset]');if(colorReset){const r=currentResident($('scModalBody').dataset.closetResident);if(r){const slot=colorReset.dataset.scColorReset;const keys={top:['topColor',r.outfit.top],bottom:['bottomColor',r.outfit.bottom],dress:['topColor',r.outfit.dress],outer:['outerColor',r.outfit.outer],shoes:['shoeColor',r.outfit.shoes],accessory:['accessoryColor',[...(r.outfit.accessoryLayers||[])][0]||'acc-earrings'],sleep:['topColor',r.wardrobe.sleepOutfit?.sleepwear||'sleep-set']};if(slot==='sleep'){r.wardrobe.sleepOutfit=r.wardrobe.sleepOutfit||clone(r.outfit);r.wardrobe.sleepOutfit.customColors={...(r.wardrobe.sleepOutfit.customColors||{})};delete r.wardrobe.sleepOutfit.customColors.sleep;r.wardrobe.sleepOutfit.topColor=window.LRSpaceCityAvatarArt?.defaultColor?.('sleep',keys.sleep[1])||'#d9b6c9';if(r.outfit.isSleeping){r.outfit.customColors={...(r.outfit.customColors||{})};delete r.outfit.customColors.sleep;r.outfit.topColor=r.wardrobe.sleepOutfit.topColor;}}else{r.outfit.customColors={...(r.outfit.customColors||{})};delete r.outfit.customColors[slot];const [key,item]=keys[slot]||[];if(key)r.outfit[key]=window.LRSpaceCityAvatarArt?.defaultColor?.(slot,item)||r.outfit[key];if(r.wardrobe.auto!==false)r.wardrobe.dayOutfit=clone(r.outfit);}closetModal(r.id,closetSlot);persist()}return}
       const color=e.target.closest?.('[data-sc-color]');if(color){const r=currentResident($('scModalBody').dataset.closetResident);if(r){const key={hair:'hairColor',top:'topColor',bottom:'bottomColor',dress:'topColor',outer:'outerColor',shoes:'shoeColor',accessory:'accessoryColor',sleep:'topColor',face:'skin'}[color.dataset.slot];if(color.dataset.slot==='sleep'){r.wardrobe.sleepOutfit=r.wardrobe.sleepOutfit||clone(r.outfit);r.wardrobe.sleepOutfit.customColors={...(r.wardrobe.sleepOutfit.customColors||{}),sleep:color.dataset.scColor};r.wardrobe.sleepOutfit[key]=color.dataset.scColor;if(r.outfit.isSleeping){r.outfit[key]=color.dataset.scColor;r.outfit.customColors={...(r.outfit.customColors||{}),sleep:color.dataset.scColor}}}else{r.outfit[key]=color.dataset.scColor;if(['top','bottom','dress','outer','shoes','accessory'].includes(color.dataset.slot))r.outfit.customColors={...(r.outfit.customColors||{}),[color.dataset.slot]:color.dataset.scColor};if(color.dataset.slot==='hair'||color.dataset.slot==='face'){r.wardrobe.sleepOutfit=r.wardrobe.sleepOutfit||clone(r.outfit);r.wardrobe.sleepOutfit[key]=color.dataset.scColor;}if(r.wardrobe.auto!==false)r.wardrobe.dayOutfit=clone(r.outfit)}closetModal(r.id,closetSlot);persist()}return}
       const slot=e.target.closest?.('[data-sc-slot]');if(slot){const id=$('scModalBody').dataset.closetResident;closetModal(id,slot.dataset.scSlot);return}
-      const preset=e.target.closest?.('[data-sc-outfit-preset]');if(preset){const r=currentResident($('scModalBody').dataset.closetResident);const p=r?.wardrobe?.presets?.[Number(preset.dataset.scOutfitPreset)];if(r&&p){r.outfit=clone(p.outfit);if(r.wardrobe.auto!==false)r.wardrobe.dayOutfit=clone(r.outfit);closetModal(r.id,closetSlot);persist()}return}
+      const preset=e.target.closest?.('[data-sc-outfit-preset]');if(preset){const r=currentResident($('scModalBody').dataset.closetResident);const p=r?.wardrobe?.presets?.[Number(preset.dataset.scOutfitPreset)];if(r&&p){r.outfit=clone(p.outfit);normalizeOutfitForGender(r);if(r.wardrobe.auto!==false)r.wardrobe.dayOutfit=clone(r.outfit);closetModal(r.id,closetSlot);persist()}return}
       const addtab=e.target.closest?.('[data-sc-add-tab]');if(addtab){const tab=addtab.dataset.scAddTab;$('scAddResidentForm').hidden=tab!=='npc';$('scAddCharList').hidden=tab!=='char';$('scAddPersonaList').hidden=tab!=='persona';document.querySelectorAll('[data-sc-add-tab]').forEach(x=>x.classList.toggle('active',x===addtab));return}
       const addchar=e.target.closest?.('[data-sc-add-char]');if(addchar){addChar(addchar.dataset.scAddChar);return}const addpersona=e.target.closest?.('[data-sc-add-persona]');if(addpersona){addPersona(addpersona.dataset.scAddPersona);return}
     });
