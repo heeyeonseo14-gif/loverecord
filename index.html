@@ -2454,6 +2454,48 @@ body.music-accounts-open{overflow:hidden!important}
 <section class="lr-api-temperature-card" aria-labelledby="apiTemperatureTitle"><div class="lr-api-temperature-head"><div><strong id="apiTemperatureTitle">模型温度 · TEMPERATURE</strong><small>控制回复的随机性与发散程度</small></div><output id="apiTemperatureValue" for="apiTemperature">0.8</output></div><input id="apiTemperature" type="range" min="0" max="2" step="0.1" value="0.8" aria-label="模型温度"><div class="lr-api-temperature-scale"><span>偏低 · 更严谨但可能僵硬</span><span>适中 · 推荐</span><span>偏高 · 更发散易偏离人设</span></div><p>建议保持在 0.7–0.9 左右。过低可能让回复僵硬，过高则更容易自由发挥、偏离角色设定。不同模型对温度的表现也会有差异。</p></section>
 <div class="api-preset-editor settings-api-manager"> <div class="settings-api-manager-head"><div><strong>已保存的 API 站点</strong><small>配置保存在当前浏览器；切换后全局生效</small></div><span class="settings-live-dot">GLOBAL</span></div><label for="apiPresetName" style="margin-top:0">站点名称</label><input id="apiPresetName" placeholder="例如：主力中转站 / 备用站 / 官方 API"><div style="display:flex;gap:9px;flex-wrap:wrap;margin-top:10px"><button class="btn primary" id="saveApiPreset" type="button">保存当前站点</button><button class="btn" id="addApiPreset" type="button">另存为新站点</button></div><div id="apiPresetStatus" class="sub" role="status" aria-live="polite" style="margin-top:9px">站点信息保存在当前浏览器的本地存储中。</div><div id="apiPresetList" style="display:grid;gap:9px;margin-top:12px"></div></div>
 <button class="btn primary" id="connectApi" type="button" style="margin-top:17px">连接 API / 读取模型</button><button class="btn" id="refreshModels" type="button" style="margin-top:9px">刷新模型</button><button class="btn" id="testApi" type="button" style="margin-top:9px">测试 AI</button><div id="apiDebug" class="sub" style="margin-top:12px;word-break:break-word">还没有进行 API 测试。</div></div>
+    <section class="card lr-minimax-card" id="lrMiniMaxVoiceCard" aria-labelledby="lrMiniMaxVoiceTitle">
+      <div class="lr-minimax-eyebrow">VOICE SERVICE · BYOK</div>
+      <h3 id="lrMiniMaxVoiceTitle">MiniMax 语音 API</h3>
+      <p class="lr-minimax-description">为聊天联系人生成语音，也可以用麦克风说话并转成文字。每位用户使用自己的 MiniMax API Key；语音设置与现有文字聊天 API 相互独立。</p>
+      <div id="lrMiniMaxVoiceStatus" class="lr-minimax-status" role="status">正在读取本机语音设置…</div>
+      <label for="lrMiniMaxApiKey">MINIMAX API KEY</label>
+      <input id="lrMiniMaxApiKey" type="password" autocomplete="off" placeholder="粘贴你自己的 MiniMax API Key（留空保留已保存的 Key）">
+      <div id="lrMiniMaxKeyState" class="lr-minimax-note">API Key 仅保存在当前浏览器。</div>
+      <label for="lrMiniMaxApiBase">API HOST · 国际站</label>
+      <input id="lrMiniMaxApiBase" type="url" inputmode="url" autocomplete="url" value="https://api.minimax.io" placeholder="https://api.minimax.io">
+      <label for="lrMiniMaxTtsModel">语音合成模型 · TTS</label>
+      <select id="lrMiniMaxTtsModel">
+        <option value="speech-2.8-turbo">speech-2.8-turbo · 更快，适合聊天</option>
+        <option value="speech-2.8-hd">speech-2.8-hd · 更高音质</option>
+        <option value="speech-2.6-turbo">speech-2.6-turbo</option>
+        <option value="speech-2.6-hd">speech-2.6-hd</option>
+        <option value="speech-02-turbo">speech-02-turbo</option>
+        <option value="speech-02-hd">speech-02-hd</option>
+      </select>
+      <label for="lrMiniMaxDefaultVoice">默认音色 · VOICE ID</label>
+      <input id="lrMiniMaxDefaultVoice" type="text" autocomplete="off" value="male-qn-qingse" placeholder="例如：male-qn-qingse">
+      <div class="lr-minimax-range"><label for="lrMiniMaxSpeed">语速 SPEED</label><output id="lrMiniMaxSpeedValue">1.0×</output><input id="lrMiniMaxSpeed" type="range" min="0.5" max="2" step="0.1" value="1"></div>
+      <div class="lr-minimax-range"><label for="lrMiniMaxVolume">音量 VOLUME</label><output id="lrMiniMaxVolumeValue">1.0</output><input id="lrMiniMaxVolume" type="range" min="0.1" max="2" step="0.1" value="1"></div>
+      <div class="lr-minimax-range"><label for="lrMiniMaxPitch">音调 PITCH</label><output id="lrMiniMaxPitchValue">0</output><input id="lrMiniMaxPitch" type="range" min="-12" max="12" step="1" value="0"></div>
+      <label class="lr-minimax-toggle"><input id="lrMiniMaxAutoSpeak" type="checkbox"> 收到角色新回复时自动播放语音</label>
+      <div class="lr-minimax-actions">
+        <button class="btn primary" id="lrMiniMaxSave" type="button">保存语音设置</button>
+        <button class="btn" id="lrMiniMaxTestVoice" type="button">试听并测试连接</button>
+        <button class="btn" id="lrMiniMaxClearKey" type="button">删除本机 Key</button>
+      </div>
+      <div class="lr-minimax-card" style="margin:16px 0 0;padding:14px;background:var(--bg,#f7f3f9)">
+        <div class="lr-minimax-eyebrow">CONTACT VOICE</div>
+        <h3 style="font-size:14px">联系人专属音色</h3>
+        <p class="lr-minimax-description">可为不同角色填写不同 Voice ID；留空则使用上面的默认音色。Voice ID 需从 MiniMax 音色库复制。</p>
+        <label for="lrMiniMaxContactSelect">聊天联系人</label>
+        <select id="lrMiniMaxContactSelect"><option value="">选择聊天联系人…</option></select>
+        <label for="lrMiniMaxContactVoiceId">专属 VOICE ID</label>
+        <input id="lrMiniMaxContactVoiceId" type="text" autocomplete="off" placeholder="留空 = 使用默认音色">
+        <button class="btn" id="lrMiniMaxSaveContactVoice" type="button" style="width:100%;margin-top:10px">保存该联系人的音色</button>
+      </div>
+      <p class="lr-minimax-note">隐私与费用：Key 和音色配置保存在此浏览器的 IndexedDB，不会写入公开代码仓库，也不会上传到 LOVE RECORD 后端；但浏览器端 BYOK 无法防止同设备上的脚本或开发者工具读取 Key，请勿在他人设备上保存。语音合成与识别请求会直接发送给 MiniMax，并按你的 MiniMax 账户规则计费。语音转文字最长录音 120 秒，识别后只填入输入框，不会自动发送。</p>
+    </section>
   </section>
 
   <section class="settings-subpage" id="settingsApp" aria-labelledby="settingsAppTitle" hidden>
@@ -4202,7 +4244,7 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPro
 $('installBtn').onclick=async()=>{if(!deferredPrompt){toast('请打开浏览器菜单 → 添加到主屏幕');return}deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;$('installBox').classList.remove('show')};
 window.addEventListener('appinstalled',()=>{$('installBox').classList.remove('show');toast('已经加入主屏幕啦')});
  
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=39',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=40',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
 
 // Explicitly selected background context provider. Only text/profile fields are exported.
 window.__LOVE_RECORD_GET_BACKGROUND_CONTEXT = async (options = {}) => {
@@ -5040,6 +5082,6 @@ body.dark-mode #music.music-page{
   #music .music-together-card.our-listening-room{padding-left:12px!important;padding-right:12px!important}
 }
 </style>
-
+<script src="./lr-chat-voice-v1.js?v=1"></script>
 </body>
 </html>
