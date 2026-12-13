@@ -10,6 +10,7 @@
   const DB_NAME = 'lr-minimax-voice-config-v1';
   const STORE = 'config';
   const RECORD_KEY = 'minimax';
+  const FALLBACK_STORAGE_KEY = 'lr-minimax-voice-config-v1:fallback';
   const DEFAULTS = {
     apiKey: '',
     apiBase: 'https://api.minimax.io',
@@ -33,6 +34,7 @@
   let activePlayButton = null;
   let recordBusy = false;
   let recordingScope = 'single';
+  let contactVoiceSaveTimer = null;
 
   const $ = id => document.getElementById(id);
   const notify = message => {
@@ -58,19 +60,32 @@
     });
     return dbPromise;
   }
+  function readFallbackConfig() {
+    try {
+      const raw = localStorage.getItem(FALLBACK_STORAGE_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch (error) {
+      console.warn('[LOVE RECORD voice] fallback settings read failed', error);
+      return {};
+    }
+  }
   async function readConfig() {
+    let indexedValue = null;
     try {
       const db = await openDb();
-      const value = await new Promise((resolve, reject) => {
+      indexedValue = await new Promise((resolve, reject) => {
         const req = db.transaction(STORE, 'readonly').objectStore(STORE).get(RECORD_KEY);
         req.onsuccess = () => resolve(req.result || {});
         req.onerror = () => reject(req.error);
       });
-      config = normalizeConfig(value);
     } catch (error) {
-      console.warn('[LOVE RECORD voice] local settings read failed', error);
-      config = { ...DEFAULTS };
+      console.warn('[LOVE RECORD voice] IndexedDB read failed; trying browser fallback', error);
     }
+    const fallbackValue = readFallbackConfig();
+    const indexedTime = Number(indexedValue?.updatedAt || 0);
+    const fallbackTime = Number(fallbackValue?.updatedAt || 0);
+    const value = fallbackTime > indexedTime ? fallbackValue : (indexedValue || fallbackValue || {});
+    config = normalizeConfig(value);
     fillSettings();
     updateVoiceStatus();
   }
@@ -89,20 +104,43 @@
       volume: clamp(v.volume, 0.1, 2, 1),
       pitch: clamp(v.pitch, -12, 12, 0),
       autoSpeak: v.autoSpeak === true,
-      contactVoices: Object.fromEntries(Object.entries(voices).map(([id, voice]) => [String(id), String(voice || '').trim().slice(0,120)]).filter(([,voice]) => !!voice))
+      contactVoices: Object.fromEntries(Object.entries(voices).map(([id, voice]) => [String(id), String(voice || '').trim().slice(0,120)]).filter(([,voice]) => !!voice)),
+      updatedAt: Number(v.updatedAt || 0)
     };
   }
   async function saveConfig() {
-    config = normalizeConfig(config);
-    const db = await openDb();
-    await new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE, 'readwrite');
-      tx.objectStore(STORE).put(config, RECORD_KEY);
-      tx.oncomplete = resolve;
-      tx.onerror = () => reject(tx.error || new Error('语音设置保存失败'));
-      tx.onabort = () => reject(tx.error || new Error('语音设置保存失败'));
-    });
-    updateVoiceStatus();
+    config = normalizeConfig({ ...config, updatedAt: Date.now() });
+    let indexedSaved = false;
+    let fallbackSaved = false;
+    let indexedError = null;
+    try {
+      const db = await openDb();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE, 'readwrite');
+        tx.objectStore(STORE).put(config, RECORD_KEY);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error || new Error('IndexedDB 事务失败'));
+        tx.onabort = () => reject(tx.error || new Error('IndexedDB 事务中止'));
+      });
+      indexedSaved = true;
+    } catch (error) {
+      indexedError = error;
+      console.warn('[LOVE RECORD voice] IndexedDB save failed; using local fallback', error);
+    }
+    if (indexedSaved) {
+      try { localStorage.removeItem(FALLBACK_STORAGE_KEY); } catch (_) {}
+    } else {
+      try {
+        localStorage.setItem(FALLBACK_STORAGE_KEY, JSON.stringify(config));
+        fallbackSaved = true;
+      } catch (error) {
+        console.warn('[LOVE RECORD voice] local fallback save failed', error);
+      }
+    }
+    if (!indexedSaved && !fallbackSaved) {
+      throw new Error('浏览器拒绝保存语音设置。请退出无痕模式、允许网站储存空间后重试。' + (indexedError?.message ? '（' + indexedError.message + '）' : ''));
+    }
+    updateVoiceStatus(indexedSaved ? null : '已通过浏览器备用储存保存设置；建议允许本站使用 IndexedDB，以获得更稳定的本机储存。');
   }
   function updateVoiceStatus(message) {
     const el = $('lrMiniMaxVoiceStatus');
@@ -160,6 +198,7 @@
     config.volume = clamp($('lrMiniMaxVolume')?.value, 0.1, 2, 1);
     config.pitch = clamp($('lrMiniMaxPitch')?.value, -12, 12, 0);
     config.autoSpeak = !!$('lrMiniMaxAutoSpeak')?.checked;
+    if (!config.apiKey) throw new Error('请先粘贴自己的 MiniMax API Key，再保存语音设置');
     if (!config.defaultVoiceId) throw new Error('请填写默认音色 Voice ID');
     await saveConfig();
     if (key) key.value = '';
@@ -175,14 +214,22 @@
     fillSettings();
     notify('已清除本机保存的 MiniMax API Key');
   }
-  async function saveContactVoice() {
+  async function saveContactVoice(silent = false) {
     const id = String($('lrMiniMaxContactSelect')?.value || '');
-    if (!id) throw new Error('请先选择一个聊天联系人');
+    if (!id) { if (!silent) throw new Error('请先选择一个聊天联系人'); return; }
     const voice = String($('lrMiniMaxContactVoiceId')?.value || '').trim();
     if (voice) config.contactVoices[id] = voice;
     else delete config.contactVoices[id];
     await saveConfig();
-    notify(voice ? '已保存该联系人的专属音色' : '已恢复该联系人使用默认音色');
+    if (!silent) notify(voice ? '已保存该联系人的专属音色' : '已恢复该联系人使用默认音色');
+  }
+  function scheduleContactVoiceSave() {
+    if (contactVoiceSaveTimer) clearTimeout(contactVoiceSaveTimer);
+    contactVoiceSaveTimer = setTimeout(async () => {
+      contactVoiceSaveTimer = null;
+      try { await saveContactVoice(true); }
+      catch (error) { notify('联系人音色保存失败：' + (error?.message || error)); }
+    }, 450);
   }
   function voiceFor(contactId) {
     return String(config.contactVoices[String(contactId)] || config.defaultVoiceId || DEFAULTS.defaultVoiceId).trim();
@@ -472,39 +519,59 @@
     if (recordStream) { recordStream.getTracks().forEach(track => track.stop()); recordStream = null; }
     recorder = null; recordChunks = [];
   }
+  function ensureVoiceToolbar({ scope, compose, buttonId, hintId, label, click }) {
+    if (!compose || !compose.parentElement) return;
+    const rowId = scope === 'group' ? 'lrGroupVoiceToolsRow' : 'lrVoiceToolsRow';
+    let row = $(rowId);
+    if (!row) {
+      row = document.createElement('div');
+      row.id = rowId;
+      row.className = 'lr-voice-tools-row';
+      const button = document.createElement('button');
+      button.id = buttonId; button.type = 'button'; button.className = 'lr-voice-record-button';
+      button.textContent = '🎙'; button.setAttribute('aria-label', label); button.title = label;
+      button.addEventListener('click', click);
+      const hint = document.createElement('span');
+      hint.id = hintId; hint.className = 'lr-voice-record-hint';
+      hint.textContent = label + '：识别后会放入输入框，检查后再发送。';
+      row.append(button, hint);
+    }
+    if (row.parentElement !== compose.parentElement || row.nextElementSibling !== compose) {
+      compose.parentElement.insertBefore(row, compose);
+    }
+  }
   function ensureRecorderButton() {
     const compose = document.querySelector('#chatConversation .chat-compose');
-    const input = $('chatInput'), send = $('chatSend');
-    if (!compose || !input || !send) return;
-    let button = $('lrVoiceRecordBtn');
-    if (!button) {
-      button = document.createElement('button');
-      button.id = 'lrVoiceRecordBtn'; button.type = 'button'; button.className = 'lr-voice-record-button';
-      button.textContent = '🎙'; button.setAttribute('aria-label', '语音输入');
-      button.addEventListener('click', toggleRecording);
-    }
-    if (button.parentElement !== compose) compose.insertBefore(button, send);
-    let hint = $('lrVoiceRecordHint');
-    if (!hint) {
-      hint = document.createElement('div'); hint.id = 'lrVoiceRecordHint'; hint.className = 'lr-voice-record-hint';
-      hint.textContent = '点击麦克风说话，识别后会放入输入框供你检查。';
-    }
-    if (hint.parentElement !== compose.parentElement) compose.insertAdjacentElement('afterend', hint);
+    if (!compose || !$('chatInput') || !$('chatSend')) return;
+    ensureVoiceToolbar({ scope: 'single', compose, buttonId: 'lrVoiceRecordBtn', hintId: 'lrVoiceRecordHint', label: '语音输入', click: () => toggleRecording('single') });
   }
   function ensureGroupRecorderButton() {
     const compose = document.querySelector('#lrGroupConversation .lr-group-compose');
-    const send = $('lrGroupSend');
-    if (!compose || !send) return;
-    let button = $('lrGroupVoiceRecordBtn');
-    if (!button) {
-      button = document.createElement('button'); button.id = 'lrGroupVoiceRecordBtn'; button.type = 'button';
-      button.className = 'lr-voice-record-button'; button.textContent = '🎙'; button.setAttribute('aria-label', '群聊语音输入');
-      button.addEventListener('click', () => toggleRecording('group'));
-    }
-    if (button.parentElement !== compose) compose.insertBefore(button, send);
-    let hint = $('lrGroupVoiceRecordHint');
-    if (!hint) { hint = document.createElement('div'); hint.id = 'lrGroupVoiceRecordHint'; hint.className = 'lr-voice-record-hint'; hint.textContent = '群聊语音输入：识别后放入输入框供你检查。'; }
-    if (hint.parentElement !== compose.parentElement) compose.insertAdjacentElement('afterend', hint);
+    if (!compose || !$('lrGroupSend')) return;
+    ensureVoiceToolbar({ scope: 'group', compose, buttonId: 'lrGroupVoiceRecordBtn', hintId: 'lrGroupVoiceRecordHint', label: '群聊语音输入', click: () => toggleRecording('group') });
+  }
+
+  function setupSettingsAccordions() {
+    const wrap = (card, title, subtitle, id) => {
+      if (!card || card.querySelector(':scope > details.lr-settings-fold')) return;
+      const details = document.createElement('details');
+      details.className = 'lr-settings-fold';
+      details.id = id;
+      details.open = false;
+      const summary = document.createElement('summary');
+      summary.innerHTML = '<span class="lr-settings-fold-icon">⌄</span><span class="lr-settings-fold-copy"><strong>' + esc(title) + '</strong><small>' + esc(subtitle) + '</small></span><span class="lr-settings-fold-state">展开</span>';
+      const content = document.createElement('div');
+      content.className = 'lr-settings-fold-content';
+      while (card.firstChild) content.appendChild(card.firstChild);
+      details.append(summary, content);
+      card.appendChild(details);
+      details.addEventListener('toggle', () => {
+        const state = details.querySelector('.lr-settings-fold-state');
+        if (state) state.textContent = details.open ? '收起' : '展开';
+      });
+    };
+    wrap($('apiCard'), '聊天 API 设置', '聊天模型 · API 站点 · 模型温度', 'lrChatApiFold');
+    wrap($('lrMiniMaxVoiceCard'), 'MiniMax 语音 API', '语音合成 · 语音识别 · 联系人音色', 'lrMiniMaxVoiceFold');
   }
 
   function bindSettings() {
@@ -519,7 +586,10 @@
     });
     $('lrMiniMaxClearKey')?.addEventListener('click', clearKey);
     $('lrMiniMaxTestVoice')?.addEventListener('click', testVoice);
-    $('lrMiniMaxContactSelect')?.addEventListener('change', syncContactVoiceInput);
+    $('lrMiniMaxContactSelect')?.addEventListener('change', () => { syncContactVoiceInput(); });
+    $('lrMiniMaxContactVoiceId')?.addEventListener('input', scheduleContactVoiceSave);
+    $('lrMiniMaxContactVoiceId')?.addEventListener('change', () => { if (contactVoiceSaveTimer) clearTimeout(contactVoiceSaveTimer); contactVoiceSaveTimer = null; saveContactVoice(true).catch(error => notify('联系人音色保存失败：' + (error?.message || error))); });
+    $('lrMiniMaxContactVoiceId')?.addEventListener('blur', () => { if (contactVoiceSaveTimer) clearTimeout(contactVoiceSaveTimer); contactVoiceSaveTimer = null; saveContactVoice(true).catch(error => notify('联系人音色保存失败：' + (error?.message || error))); });
     [['lrMiniMaxSpeed','lrMiniMaxSpeedValue',v => Number(v).toFixed(1) + '×'],['lrMiniMaxVolume','lrMiniMaxVolumeValue',v => Number(v).toFixed(1)],['lrMiniMaxPitch','lrMiniMaxPitchValue',v => String(v)]].forEach(([inputId, outputId, format]) => {
       const input = $(inputId), output = $(outputId);
       if (input && output) input.addEventListener('input', () => { output.textContent = format(input.value); });
@@ -535,6 +605,20 @@
     if ($('lrChatVoiceStyles')) return;
     const style = document.createElement('style'); style.id = 'lrChatVoiceStyles';
     style.textContent = `
+      #settingsAI #apiCard{padding:0!important;overflow:hidden}
+      #settingsAI .lr-settings-fold{width:100%}
+      #settingsAI .lr-settings-fold>summary{list-style:none;display:flex;align-items:center;gap:12px;min-height:70px;padding:15px 17px;cursor:pointer;user-select:none}
+      #settingsAI .lr-settings-fold>summary::-webkit-details-marker{display:none}
+      #settingsAI .lr-settings-fold-icon{width:34px;height:34px;display:grid;place-items:center;border-radius:12px;background:var(--lr-accent-soft,rgba(167,141,184,.13));color:var(--lr-accent,#a78db8);font-size:20px;transform:rotate(-90deg);transition:transform .2s}
+      #settingsAI .lr-settings-fold[open]>summary .lr-settings-fold-icon{transform:rotate(0)}
+      #settingsAI .lr-settings-fold-copy{display:grid;gap:4px;flex:1;min-width:0}
+      #settingsAI .lr-settings-fold-copy strong{font-size:13px;font-weight:600;color:var(--ink,#302b33)}
+      #settingsAI .lr-settings-fold-copy small{font-size:10px;color:var(--muted,#8f8792)}
+      #settingsAI .lr-settings-fold-state{font-size:10px;color:var(--lr-accent,#a78db8)}
+      #settingsAI .lr-settings-fold-content{padding:0 17px 17px}
+      #settingsAI #lrMiniMaxVoiceCard{padding:0!important;overflow:hidden}
+      #settingsAI #lrMiniMaxVoiceCard>.lr-settings-fold>summary{padding:15px 17px}
+      #settingsAI .lr-voice-tools-row,#chat .lr-voice-tools-row{display:flex;align-items:center;gap:10px;padding:8px 13px;margin:0 0 8px;border:1px solid var(--lr-accent-border,rgba(180,157,192,.25));border-radius:16px;background:var(--card,rgba(255,255,255,.74));box-shadow:0 3px 12px rgba(70,50,85,.035)}
       #settingsAI .lr-minimax-card{margin-top:15px;padding:17px;border:1px solid var(--line,#e2dce4);border-radius:22px;background:var(--card,#fff);color:var(--ink,#302b33)}
       #settingsAI .lr-minimax-eyebrow{font-size:10px;letter-spacing:2px;color:var(--lr-accent,#a78db8);margin-bottom:7px}
       #settingsAI .lr-minimax-card h3{margin:0 0 7px;font-size:16px}
@@ -552,24 +636,22 @@
       #settingsAI .lr-minimax-toggle{display:flex!important;align-items:center;gap:9px;margin-top:14px!important;color:var(--ink,#302b33)!important}
       #settingsAI .lr-minimax-toggle input{width:17px;height:17px;accent-color:var(--lr-accent,#a78db8)}
       #settingsAI .lr-minimax-note{font-size:10px;line-height:1.75;color:var(--muted,#8f8792);margin:12px 0 0}
-      #lrGroupConversation .lr-voice-record-button{width:40px;height:38px;flex:0 0 40px;border:1px solid var(--lr-accent-border,rgba(180,157,192,.35));border-radius:13px;background:var(--lr-accent-soft,rgba(180,157,192,.12));color:var(--lr-accent,#9e83ad);font-size:17px;display:grid;place-items:center}
-      #lrGroupConversation .lr-voice-record-button.is-recording{background:#c94c68;color:#fff;border-color:#c94c68;width:auto;min-width:72px;padding:0 9px;font-size:11px}
-      #lrGroupConversation .lr-voice-record-button.is-transcribing{width:auto;min-width:65px;padding:0 8px;font-size:10px}
-      #lrGroupConversation .lr-voice-record-button:disabled{opacity:.65}
-      #lrGroupConversation .lr-voice-record-hint{font-size:10px;line-height:1.5;color:var(--muted,#8f8792);text-align:center;margin:5px 4px 0}
+      #lrGroupConversation .lr-voice-tools-row{display:flex;align-items:center;gap:10px;margin:0 4px 8px;padding:7px 10px;border:1px solid var(--lr-accent-border,rgba(180,157,192,.25));border-radius:16px;background:rgba(255,255,255,.72);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+      #chat .lr-voice-tools-row{background:var(--card,rgba(255,255,255,.74))}
+      #lrGroupConversation .lr-voice-record-button,#chat .lr-voice-record-button{width:38px;height:36px;min-width:38px;flex:0 0 38px;border:1px solid var(--lr-accent-border,rgba(180,157,192,.35));border-radius:12px;background:var(--lr-accent-soft,rgba(180,157,192,.12));color:var(--lr-accent,#9e83ad);font-size:16px;display:grid;place-items:center;cursor:pointer}
+      #lrGroupConversation .lr-voice-record-button.is-recording,#chat .lr-voice-record-button.is-recording{background:#c94c68;color:#fff;border-color:#c94c68;width:auto;min-width:72px;padding:0 9px;font-size:11px;flex-basis:auto}
+      #lrGroupConversation .lr-voice-record-button.is-transcribing,#chat .lr-voice-record-button.is-transcribing{width:auto;min-width:65px;padding:0 8px;font-size:10px;flex-basis:auto}
+      #lrGroupConversation .lr-voice-record-button:disabled,#chat .lr-voice-record-button:disabled{opacity:.65}
+      #lrGroupConversation .lr-voice-record-hint,#chat .lr-voice-record-hint{font-size:10px;line-height:1.45;color:var(--muted,#8f8792);text-align:left;flex:1;min-width:0;margin:0}
       #lrGroupConversation .lr-chat-tts-button{display:flex;align-items:center;gap:5px;margin-top:8px;padding:5px 10px;border:1px solid var(--lr-accent-border,rgba(180,157,192,.35));border-radius:999px;background:var(--lr-accent-soft,rgba(180,157,192,.12));color:var(--lr-accent,#9a7aaa);font-size:10px;line-height:1.2;cursor:pointer}
       #lrGroupConversation .lr-chat-tts-button.is-playing{background:var(--lr-accent,#a78db8);color:#fff}
-      #chat .lr-voice-record-button{width:44px;height:44px;flex:0 0 44px;border:1px solid var(--lr-accent-border,rgba(180,157,192,.35));border-radius:15px;background:var(--lr-accent-soft,rgba(180,157,192,.12));color:var(--lr-accent,#9e83ad);font-size:18px;display:grid;place-items:center}
-      #chat .lr-voice-record-button.is-recording{background:#c94c68;color:#fff;border-color:#c94c68;width:auto;min-width:72px;padding:0 9px;font-size:11px}
-      #chat .lr-voice-record-button.is-transcribing{width:auto;min-width:65px;padding:0 8px;font-size:10px}
-      #chat .lr-voice-record-button:disabled{opacity:.65}
-      #chat .lr-voice-record-hint{font-size:10px;line-height:1.5;color:var(--muted,#8f8792);text-align:center;margin:5px 4px 0}
       #chat .chat-bubble.ai .lr-chat-tts-button{display:flex;align-items:center;gap:5px;margin-top:9px;padding:5px 10px;border:1px solid var(--lr-accent-border,rgba(180,157,192,.35));border-radius:999px;background:var(--lr-accent-soft,rgba(180,157,192,.12));color:var(--lr-accent,#9a7aaa);font-size:10px;line-height:1.2;cursor:pointer}
       #chat .chat-bubble.ai .lr-chat-tts-button.is-playing{background:var(--lr-accent,#a78db8);color:#fff}
       #chat .chat-bubble.ai .lr-chat-tts-button:disabled{opacity:.6}
       body.lr-theme-dark #settingsAI .lr-minimax-card{background:rgba(25,23,29,.82);border-color:rgba(255,255,255,.12);color:#eee9f1}
+      body.lr-theme-dark #chat .lr-voice-tools-row,body.lr-theme-dark #lrGroupConversation .lr-voice-tools-row{background:rgba(25,23,29,.76);border-color:rgba(255,255,255,.13);box-shadow:0 3px 12px rgba(0,0,0,.16)}
       body.lr-theme-dark #settingsAI .lr-minimax-card input:not([type=checkbox]),body.lr-theme-dark #settingsAI .lr-minimax-card select,body.lr-theme-dark #settingsAI .lr-minimax-status{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.14);color:#eee9f1}
-      @media(max-width:380px){#chat .lr-voice-record-button{width:40px;height:42px;flex-basis:40px}#chat .lr-voice-record-button.is-recording{flex-basis:auto}}
+      @media(max-width:380px){#settingsAI .lr-settings-fold>summary{padding:13px 14px}#settingsAI .lr-settings-fold-content{padding:0 14px 14px}.lr-voice-tools-row{padding:6px 9px!important}}
     `;
     document.head.appendChild(style);
   }
@@ -590,7 +672,7 @@
   }
 
   function init() {
-    injectStyles(); bindSettings(); ensureRecorderButton(); ensureGroupRecorderButton(); readConfig();
+    injectStyles(); setupSettingsAccordions(); bindSettings(); ensureRecorderButton(); ensureGroupRecorderButton(); readConfig();
     const messages = $('chatMessages');
     if (messages && window.MutationObserver) new MutationObserver(decorateAssistantMessages).observe(messages, { childList:true, subtree:true });
     const groupMessages = $('lrGroupMessages');

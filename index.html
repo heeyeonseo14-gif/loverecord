@@ -2487,14 +2487,14 @@ body.music-accounts-open{overflow:hidden!important}
       <div class="lr-minimax-card" style="margin:16px 0 0;padding:14px;background:var(--bg,#f7f3f9)">
         <div class="lr-minimax-eyebrow">CONTACT VOICE</div>
         <h3 style="font-size:14px">联系人专属音色</h3>
-        <p class="lr-minimax-description">可为不同角色填写不同 Voice ID；留空则使用上面的默认音色。Voice ID 需从 MiniMax 音色库复制。</p>
+        <p class="lr-minimax-description">选择联系人并填写专属 Voice ID 后会自动保存；留空则使用上面的默认音色。Voice ID 需从 MiniMax 音色库复制，也可以点击按钮立即保存。</p>
         <label for="lrMiniMaxContactSelect">聊天联系人</label>
         <select id="lrMiniMaxContactSelect"><option value="">选择聊天联系人…</option></select>
         <label for="lrMiniMaxContactVoiceId">专属 VOICE ID</label>
         <input id="lrMiniMaxContactVoiceId" type="text" autocomplete="off" placeholder="留空 = 使用默认音色">
         <button class="btn" id="lrMiniMaxSaveContactVoice" type="button" style="width:100%;margin-top:10px">保存该联系人的音色</button>
       </div>
-      <p class="lr-minimax-note">隐私与费用：Key 和音色配置保存在此浏览器的 IndexedDB，不会写入公开代码仓库，也不会上传到 LOVE RECORD 后端；但浏览器端 BYOK 无法防止同设备上的脚本或开发者工具读取 Key，请勿在他人设备上保存。语音合成与识别请求会直接发送给 MiniMax，并按你的 MiniMax 账户规则计费。语音转文字最长录音 120 秒，识别后只填入输入框，不会自动发送。</p>
+      <p class="lr-minimax-note">隐私与费用：Key 和音色配置优先保存在此浏览器的 IndexedDB；若浏览器拒绝 IndexedDB，才会使用本机备用储存，不会写入公开代码仓库，也不会上传到 LOVE RECORD 后端。但浏览器端 BYOK 无法防止同设备上的脚本或开发者工具读取 Key，请勿在他人设备上保存。语音合成与识别请求会直接发送给 MiniMax，并按你的 MiniMax 账户规则计费。语音转文字最长录音 120 秒，识别后只填入输入框，不会自动发送。</p>
     </section>
   </section>
 
@@ -5082,6 +5082,6 @@ body.dark-mode #music.music-page{
   #music .music-together-card.our-listening-room{padding-left:12px!important;padding-right:12px!important}
 }
 </style>
-<script src="./lr-chat-voice-v1.js?v=1"></script>
+<script src="./lr-chat-voice-v1.js?v=2"></script>
 </body>
 </html>
