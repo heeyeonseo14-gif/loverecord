@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "gridSize": 12,
+  "cellSize": 2.2,
+  "avatars": {
+    "playerDefault": "./assets/city/avatars/player.vrm",
+    "charDefault": "./assets/city/avatars/char_default.vrm",
+    "charOverrides": {}
+  },
+  "buildings": [
+    {
+      "id": "home_villa",
+      "name": "我的小屋",
+      "category": "building",
+      "modelUrl": "./assets/city/models/home_villa.glb",
+      "scale": 1.0,
+      "footprint": [2, 2],
+      "interactType": "wardrobe",
+      "description": "回到温暖的小屋，可以在这里换装、捏脸或休息。",
+      "accentColor": "#c9a6d6"
+    },
+    {
+      "id": "cafe_shop",
+      "name": "街角咖啡馆",
+      "category": "building",
+      "modelUrl": "./assets/city/models/cafe_shop.glb",
+      "scale": 1.0,
+      "footprint": [2, 2],
+      "interactType": "chat",
+      "description": "点一杯热拿铁，和 CHAR 聊聊今天发生的事。",
+      "accentColor": "#d9a97c"
+    },
+    {
+      "id": "boutique_shop",
+      "name": "云朵衣橱店",
+      "category": "building",
+      "modelUrl": "./assets/city/models/boutique_shop.glb",
+      "scale": 1.0,
+      "footprint": [2, 2],
+      "interactType": "wardrobe",
+      "description": "试穿新衣服、调整妆容和发色。",
+      "accentColor": "#e09bb5"
+    },
+    {
+      "id": "park_fountain",
+      "name": "广场喷泉",
+      "category": "decor",
+      "modelUrl": "./assets/city/models/park_fountain.glb",
+      "scale": 1.0,
+      "footprint": [2, 2],
+      "interactType": "story",
+      "description": "城市中心的小广场，常有 CHAR 在这里散步。",
+      "accentColor": "#8dbcd9"
+    },
+    {
+      "id": "sakura_tree",
+      "name": "樱花树",
+      "category": "decor",
+      "modelUrl": "./assets/city/models/sakura_tree.glb",
+      "scale": 1.0,
+      "footprint": [1, 1],
+      "interactType": "decor",
+      "description": "微风吹过会带来春天的气息。",
+      "accentColor": "#f2b8c6"
+    },
+    {
+      "id": "street_lamp",
+      "name": "复古路灯",
+      "category": "decor",
+      "modelUrl": "./assets/city/models/street_lamp.glb",
+      "scale": 1.0,
+      "footprint": [1, 1],
+      "interactType": "decor",
+      "description": "傍晚会自动点亮街角。",
+      "accentColor": "#f0cf85"
+    }
+  ],
+  "defaultLayout": [
+    { "uid": "b_home_1", "typeId": "home_villa", "gx": 3, "gz": 3, "rot": 0 },
+    { "uid": "b_cafe_1", "typeId": "cafe_shop", "gx": 8, "gz": 3, "rot": 0 },
+    { "uid": "b_fountain_1", "typeId": "park_fountain", "gx": 6, "gz": 6, "rot": 0 },
+    { "uid": "b_boutique_1", "typeId": "boutique_shop", "gx": 3, "gz": 8, "rot": 90 },
+    { "uid": "b_tree_1", "typeId": "sakura_tree", "gx": 5, "gz": 3, "rot": 0 },
+    { "uid": "b_tree_2", "typeId": "sakura_tree", "gx": 8, "gz": 8, "rot": 0 },
+    { "uid": "b_lamp_1", "typeId": "street_lamp", "gx": 5, "gz": 5, "rot": 0 },
+    { "uid": "b_lamp_2", "typeId": "street_lamp", "gx": 7, "gz": 7, "rot": 0 }
+  ]
+}
