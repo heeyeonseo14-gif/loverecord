@@ -409,6 +409,10 @@
     const contactId = String(activeChatContactId || '');
     if (!contactId) return;
     editingChatMeta.remark = $('chatRemarkInput').value.trim();
+    // This script replaces the base chatSaveSettings.onclick handler. Persist the
+    // role-voice permission here as well, otherwise the old cached false value wins.
+    const allowVoiceMessages = $('chatAllowVoiceMessages')?.checked === true;
+    editingChatMeta.allowVoiceMessages = allowVoiceMessages;
     editingChatMeta.personaId = $('lrPersonaSelect').value;
     editingChatMeta.worldId = $('lrWorldSelect').value;
     editingChatMeta.memoryCount = clampMemory($('lrMemoryCount').value);
@@ -424,13 +428,28 @@
     editingChatMeta.foregroundIntervalMinutes = Math.min(30, Math.max(1, Number(document.getElementById('lrChatForegroundInterval')?.value) || 2));
     editingChatMeta.foregroundMessagesPerRun = String(document.getElementById('lrChatForegroundCount')?.value || '2-3') === '1' ? '1' : '2-3';
     $('lrMemoryCount').value = editingChatMeta.memoryCount;
-    writeChatMeta(contactId, editingChatMeta);
+    let savedMeta;
+    if (typeof window.saveChatMetaSafely === 'function') {
+      savedMeta = await window.saveChatMetaSafely(contactId, editingChatMeta);
+    } else {
+      savedMeta = writeChatMeta(contactId, editingChatMeta);
+    }
+    if (savedMeta && savedMeta.allowVoiceMessages !== allowVoiceMessages) {
+      throw new Error('角色语音权限保存校验失败，请重试。');
+    }
+    editingChatMeta = { ...(savedMeta || editingChatMeta), allowVoiceMessages };
+    const voiceMirror = window.LRMiniMaxVoice?.setChatVoicePermission?.(contactId, allowVoiceMessages);
+    if (voiceMirror !== undefined && voiceMirror !== allowVoiceMessages) {
+      throw new Error('角色语音权限同步失败，请重试。');
+    }
     let cloudMessage = '';
     if (window.LRBackground?.setConversationControl) {
       const result = await window.LRBackground.setConversationControl('single', contactId, editingChatMeta.backgroundActivityEnabled, editingChatMeta.backgroundIntervalMinutes);
       if (result?.cloud === false) cloudMessage = ' · 云端待同步';
     }
-    closeChatSettings(); toast('聊天设置已保存 ♡' + cloudMessage);
+    closeChatSettings();
+    window.LRMiniMaxVoice?.decorateChatMessages?.();
+    toast('聊天设置已保存 ♡' + cloudMessage);
     window.LRForegroundAutonomy?.settingsChanged?.();
   }
 

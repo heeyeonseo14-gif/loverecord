@@ -3153,7 +3153,7 @@ async function saveChatSettings(){
   if(saved&&saved.allowVoiceMessages!==allowVoice)throw new Error('单聊语音开关保存校验失败，请重新保存');
   // Keep the permission in a separate lightweight per-contact record so the
   // message renderer does not depend on delayed metadata hydration.
-  if(window.LRMiniMaxVoice?.setChatVoicePermission)window.LRMiniMaxVoice.setChatVoicePermission(contactId,allowVoice);
+  if(window.LRMiniMaxVoice?.setChatVoicePermission){const mirrored=window.LRMiniMaxVoice.setChatVoicePermission(contactId,allowVoice);if(mirrored!==allowVoice)throw new Error('角色语音权限同步失败，请重试')}
   editingChatMeta={...saved,allowVoiceMessages:allowVoice};
   closeChatSettings();
   window.dispatchEvent(new CustomEvent('lr-single-chat-rendered',{detail:{contactId,allowVoiceMessages:allowVoice}}));
@@ -4366,8 +4366,8 @@ if(loveIntro){
 
 
   <script src="./chat-storage-v6.js?v=99"></script>
-  <script src="./chat-settings-upgrade.js?v=31"></script>
-  <script src="./chat-save-fix.js?v=100"></script>
+  <script src="./chat-settings-upgrade.js?v=32"></script>
+  <script src="./chat-save-fix.js?v=101"></script>
   <script src="./chat-bubble-split.js?v=18"></script>
   <script src="./chat-interaction-v9.js?v=36"></script>
   <script src="./chat-interaction-v11.js?v=55"></script>
@@ -5111,6 +5111,6 @@ body.dark-mode #music.music-page{
   #music .music-together-card.our-listening-room{padding-left:12px!important;padding-right:12px!important}
 }
 </style>
-<script src="./lr-chat-voice-v1.js?v=4"></script>
+<script src="./lr-chat-voice-v1.js?v=5"></script>
 </body>
 </html>

@@ -58,6 +58,7 @@
       const promptValue = String(promptInput?.value ?? '').replace(/\r\n?/g, '\n').trim();
       const next = Object.assign({}, editingChatMeta || {});
       next.remark = document.getElementById('chatRemarkInput')?.value.trim() || '';
+      next.allowVoiceMessages = document.getElementById('chatAllowVoiceMessages')?.checked === true;
       next.personaId = document.getElementById('lrPersonaSelect')?.value || '';
       next.worldId = document.getElementById('lrWorldSelect')?.value || '';
       const rawCount = parseInt(document.getElementById('lrMemoryCount')?.value || '16', 10);
@@ -78,11 +79,14 @@
       // stopped the button-level prompt handler from ever running.
       await savePrompt(contactId, promptValue);
       const saved = await window.saveChatMetaSafely(contactId, next);
-      for (const key of ['remark', 'personaId', 'worldId', 'memoryCount', 'imagePrompt']) {
+      for (const key of ['remark', 'allowVoiceMessages', 'personaId', 'worldId', 'memoryCount', 'imagePrompt']) {
         if (String(saved[key] ?? '') !== String(next[key] ?? '')) throw new Error('保存校验失败：' + key + '，请重试。');
       }
       editingChatMeta = Object.assign({}, saved);
+      const voiceMirror = window.LRMiniMaxVoice?.setChatVoicePermission?.(contactId, next.allowVoiceMessages);
+      if (voiceMirror !== undefined && voiceMirror !== next.allowVoiceMessages) throw new Error('角色语音权限同步失败，请重试。');
       closeChatSettings();
+      window.LRMiniMaxVoice?.decorateChatMessages?.();
       toast('聊天设置与生图提示词已保存并校验 ♡');
     } catch (error) {
       console.error('[LOVE RECORD] unified chat/prompt save failed:', error);
