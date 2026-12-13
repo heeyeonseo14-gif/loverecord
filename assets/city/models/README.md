@@ -1,16 +1,5 @@
-# 城市 3D 模型目录 (`assets/city/models/`)
+# SPACE CITY · 城市建筑
 
-将你下载的 `.glb` 城市建筑与道具模型放入此目录，并在 `../catalog.json` 中对应条目的 `modelUrl` 里填写文件名即可生效。
+街角咖啡馆、温暖小屋、云朵衣橱店、中央喷泉、樱花树和复古路灯均由项目代码内置生成，第一次进入就会自动布置。无需下载、导入 `.glb` 或手动修改素材目录。
 
-推荐免费 CC0 素材库：
-- Kenney City Kit (Suburban / Commercial / Industrial): https://kenney.nl/assets/city-kit-industrial
-- Quaternius Low Poly Packs: https://quaternius.com/
-- Poly Pizza: https://poly.pizza/explore
-
-默认预留文件名（可在 `catalog.json` 自由修改）：
-- `home_villa.glb`（我的小屋）
-- `cafe_shop.glb`（街角咖啡馆）
-- `boutique_shop.glb`（换装精品店）
-- `park_fountain.glb`（中心喷泉）
-- `sakura_tree.glb`（樱花树）
-- `street_lamp.glb`（复古路灯）
+点击建筑即可查看介绍并进入对应的室内互动场景；也可以使用建造面板移动、旋转和增减建筑。
