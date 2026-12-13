@@ -4811,5 +4811,235 @@ body.chat-conversation-open.lr-chat-wallpaper-active #systemAppbar .system-appba
 
 <script src="./lr-chat-settings-accordion-v1.js?v=2"></script>
 <script src="./lr-chat-visual-editor-v1.js?v=5"></script>
+
+
+<style id="lr-listening-room-theme-width-v6">
+/* Listening room: use the full music player canvas on phones and wider screens. */
+#music.music-page.is-player-view{
+  padding-left:8px!important;
+  padding-right:8px!important;
+}
+#music.music-page.is-player-view .music-playback-view{
+  width:100%!important;
+  max-width:760px!important;
+  margin-left:auto!important;
+  margin-right:auto!important;
+  box-sizing:border-box!important;
+}
+#music .music-together-card.our-listening-room{
+  width:100%!important;
+  box-sizing:border-box!important;
+  padding:20px clamp(14px,3vw,24px)!important;
+}
+#music #musicTogetherActive.music-together-active{
+  width:100%!important;
+  box-sizing:border-box!important;
+  padding:16px clamp(10px,2.2vw,18px) 14px!important;
+}
+#music .music-together-modal .music-together-sheet,
+#music .music-together-profile-modal .music-together-profile-sheet{
+  width:min(96vw,760px)!important;
+  max-width:760px!important;
+  box-sizing:border-box!important;
+}
+
+/* Shared theme tokens. Light mode keeps the restrained paper-and-glass look. */
+#music.music-page{
+  --lr-listen-text:var(--music-ink,#151515);
+  --lr-listen-muted:var(--music-muted,rgba(20,20,20,.56));
+  --lr-listen-line:var(--music-line,rgba(18,18,18,.14));
+  --lr-listen-card:var(--music-card,rgba(255,255,255,.66));
+  --lr-listen-panel:color-mix(in srgb,var(--lr-accent,#b79bc7) 6%,rgba(255,255,255,.72));
+  --lr-listen-raised:rgba(255,255,255,.82);
+  --lr-listen-bubble:color-mix(in srgb,var(--lr-accent,#b79bc7) 13%,white);
+  --lr-listen-user-bubble:var(--lr-accent,#b79bc7);
+  --lr-listen-accent:var(--lr-accent,#b79bc7);
+  --lr-listen-accent-soft:color-mix(in srgb,var(--lr-accent,#b79bc7) 14%,white);
+  --lr-listen-accent-border:color-mix(in srgb,var(--lr-accent,#b79bc7) 38%,transparent);
+}
+
+/* Dark appearance follows the app's dark palette instead of retaining white surfaces. */
+body.dark-mode #music.music-page{
+  --music-ink:var(--ink,#f4eef6);
+  --music-muted:var(--muted,#aaa0ad);
+  --music-line:var(--line,#3a323e);
+  --music-card:rgba(33,28,36,.94);
+  --lr-listen-text:var(--ink,#f4eef6);
+  --lr-listen-muted:var(--muted,#aaa0ad);
+  --lr-listen-line:var(--line,#3a323e);
+  --lr-listen-card:rgba(33,28,36,.94);
+  --lr-listen-panel:rgba(15,13,18,.58);
+  --lr-listen-raised:rgba(255,255,255,.065);
+  --lr-listen-bubble:color-mix(in srgb,var(--lr-accent,#b79bc7) 22%,#211c24);
+  --lr-listen-user-bubble:var(--lr-accent,#b79bc7);
+  color:var(--lr-listen-text)!important;
+}
+
+/* Main listening-room card and its title. */
+#music .music-together-card.our-listening-room{
+  color:var(--lr-listen-text)!important;
+  background:var(--lr-listen-card)!important;
+  border:1px solid var(--lr-listen-line)!important;
+  box-shadow:0 10px 28px rgba(0,0,0,.055),inset 0 1px 0 rgba(255,255,255,.24)!important;
+  -webkit-backdrop-filter:blur(22px) saturate(.82)!important;
+  backdrop-filter:blur(22px) saturate(.82)!important;
+}
+#music .our-listening-room .music-together-kicker,
+#music .our-listening-room .music-together-title-row p,
+#music .our-listening-room .music-together-footnote{
+  color:var(--lr-listen-muted)!important;
+}
+#music .our-listening-room .music-together-title-row h3{color:var(--lr-listen-text)!important}
+#music .our-listening-room .music-together-heart,
+#music .our-listening-room .music-together-button-heart,
+#music .our-listening-room .music-together-arrow{
+  color:var(--lr-listen-accent)!important;
+}
+#music .our-listening-room .music-together-button{
+  background:var(--lr-listen-accent)!important;
+  border:1px solid var(--lr-listen-accent)!important;
+  color:#fff!important;
+  box-shadow:0 6px 18px color-mix(in srgb,var(--lr-listen-accent) 24%,transparent)!important;
+}
+
+/* Couple panel, names, playback state, progress and action pills. */
+#music #musicTogetherActive.music-together-active{
+  background:var(--lr-listen-panel)!important;
+  border:1px solid var(--lr-listen-line)!important;
+  color:var(--lr-listen-text)!important;
+}
+#music .listening-avatar{border-color:var(--lr-listen-card)!important;box-shadow:0 4px 13px rgba(0,0,0,.12)!important}
+#music .listening-avatar-edit{background:var(--lr-listen-accent)!important;border-color:var(--lr-listen-card)!important;color:#fff!important}
+#music .music-together-modal .music-together-sheet header button{background:var(--lr-listen-raised)!important;color:var(--lr-listen-accent)!important;border:1px solid var(--lr-listen-line)!important}
+#music .listening-person strong{color:var(--lr-listen-text)!important}
+#music .listening-heart-center{color:var(--lr-listen-accent)!important}
+#music .listening-heart-center i{background:var(--lr-listen-accent)!important;box-shadow:0 0 0 5px var(--lr-listen-accent-soft)!important}
+#music .listening-room-status,
+#music .listening-room-song,
+#music .listening-room-actions button{color:var(--lr-listen-muted)!important}
+#music .listening-live-dots i{background:var(--lr-listen-accent)!important}
+#music .listening-room-progress{background:var(--lr-listen-accent-soft)!important}
+#music .listening-room-progress i{background:var(--lr-listen-accent)!important}
+#music .listening-room-actions button{
+  background:var(--lr-listen-raised)!important;
+  border:1px solid var(--lr-listen-accent-border)!important;
+  color:var(--lr-listen-accent)!important;
+}
+
+/* Chat area, messages and composer. */
+#music .listening-chat-panel{
+  background:var(--lr-listen-panel)!important;
+  border:1px solid var(--lr-listen-line)!important;
+  color:var(--lr-listen-text)!important;
+}
+#music .listening-chat-heading strong{color:var(--lr-listen-text)!important}
+#music .listening-chat-heading span,
+#music .listening-chat-empty,
+#music .listening-chat-message time,
+#music .listening-quick-label,
+#music .listening-chat-notice{color:var(--lr-listen-muted)!important}
+#music .listening-chat-bubble{
+  background:var(--lr-listen-bubble)!important;
+  color:var(--lr-listen-text)!important;
+  border:1px solid var(--lr-listen-line)!important;
+}
+#music .listening-chat-message.is-user .listening-chat-bubble{
+  background:var(--lr-listen-user-bubble)!important;
+  border-color:var(--lr-listen-user-bubble)!important;
+  color:#fff!important;
+}
+#music .listening-quick-category,
+#music .listening-quick-phrases button{
+  background:var(--lr-listen-raised)!important;
+  border:1px solid var(--lr-listen-accent-border)!important;
+  color:var(--lr-listen-accent)!important;
+}
+#music .listening-quick-category.is-active{
+  background:var(--lr-listen-accent)!important;
+  border-color:var(--lr-listen-accent)!important;
+  color:#fff!important;
+  box-shadow:0 3px 10px color-mix(in srgb,var(--lr-listen-accent) 24%,transparent)!important;
+}
+#music .listening-chat-composer{
+  background:var(--lr-listen-raised)!important;
+  border:1px solid var(--lr-listen-line)!important;
+}
+#music .listening-chat-composer input{color:var(--lr-listen-text)!important}
+#music .listening-chat-composer input::placeholder{color:var(--lr-listen-muted)!important}
+#music .listening-chat-composer button{
+  background:var(--lr-listen-accent)!important;
+  border:1px solid var(--lr-listen-accent)!important;
+  color:#fff!important;
+}
+#music .listening-chat-retry{
+  background:var(--lr-listen-raised)!important;
+  border:1px solid var(--lr-listen-accent-border)!important;
+  color:var(--lr-listen-accent)!important;
+}
+
+/* Contact picker and avatar settings use the same theme palette. */
+#music .our-listening-sheet,
+#music .music-together-profile-sheet,
+#music .music-together-modal .music-together-sheet{
+  background:var(--lr-listen-card)!important;
+  color:var(--lr-listen-text)!important;
+  border:1px solid var(--lr-listen-line)!important;
+}
+#music .our-listening-sheet header h3,
+#music .music-together-profile-sheet>header h3,
+#music .music-together-modal .music-together-sheet h3,
+#music .listening-contact-info strong{color:var(--lr-listen-text)!important}
+#music .music-together-modal .music-together-sheet button:not(.music-together-button){color:var(--lr-listen-text)!important}
+#music .music-together-modal .music-together-button,
+#music .music-together-modal .listening-start-button{
+  background:var(--lr-listen-accent)!important;
+  border-color:var(--lr-listen-accent)!important;
+  color:#fff!important;
+}
+#music .our-listening-sheet header p,
+#music .our-listening-sheet .listening-choose-label,
+#music .music-together-note,
+#music .listening-profile-mode,
+#music .listening-profile-side small{color:var(--lr-listen-muted)!important}
+#music .listening-current-song,
+#music .music-together-contact.listening-contact,
+#music .listening-empty,
+#music .listening-profile-side,
+#music .listening-profile-avatar,
+#music .listening-profile-side select{
+  background:var(--lr-listen-raised)!important;
+  border-color:var(--lr-listen-line)!important;
+  color:var(--lr-listen-text)!important;
+}
+#music .listening-song-disc,
+#music .listening-start-button,
+#music .listening-profile-footer button:first-child,
+#music .listening-profile-action{
+  background:var(--lr-listen-accent)!important;
+  border-color:var(--lr-listen-accent)!important;
+  color:#fff!important;
+}
+#music .listening-contact:has(input:checked){
+  background:var(--lr-listen-accent-soft)!important;
+  border-color:var(--lr-listen-accent)!important;
+}
+#music .listening-contact input[type=radio]{accent-color:var(--lr-listen-accent)!important}
+#music .listening-profile-side-title,
+#music .listening-profile-link,
+#music .listening-profile-mode{color:var(--lr-listen-accent)!important}
+#music .listening-profile-footer button+button{
+  background:var(--lr-listen-raised)!important;
+  border-color:var(--lr-listen-line)!important;
+  color:var(--lr-listen-text)!important;
+}
+#music .music-together-backdrop,
+#music .music-together-profile-backdrop{background:rgba(0,0,0,.42)!important}
+
+@media(max-width:360px){
+  #music.music-page.is-player-view{padding-left:6px!important;padding-right:6px!important}
+  #music .music-together-card.our-listening-room{padding-left:12px!important;padding-right:12px!important}
+}
+</style>
+
 </body>
 </html>
