@@ -52,12 +52,12 @@
     });
     return dbPromise;
   }
-  async function saveAttachment(file) {
+  async function saveAttachment(file, options = {}) {
     const database = await db();
     return new Promise((resolve, reject) => {
       let savedId = null;
       const tx = database.transaction(STORE, 'readwrite');
-      const req = tx.objectStore(STORE).add({blob:file, name:file.name || 'image', type:file.type || 'image/*', createdAt:Date.now()});
+      const req = tx.objectStore(STORE).add({blob:file, name:options.name || file.name || 'image', type:file.type || 'image/*', createdAt:Date.now()});
       req.onsuccess = () => { savedId = req.result; };
       req.onerror = () => { try { tx.abort(); } catch (_) {} reject(req.error || new Error('图片保存失败')); };
       tx.oncomplete = () => savedId == null ? reject(new Error('图片保存未完成，请重试')) : resolve(savedId);
@@ -667,6 +667,7 @@
   function exposeGroupActionBridge() {
     window.LRChatInteractionV11 = {
       saveAttachment,
+      loadAttachmentBlob: async id => (await loadAttachment(id))?.blob || null,
       closeActionSheet: () => {
         const menu=$('lrChatPlusMenu'),plus=$('lrChatPlus');
         if(menu)menu.hidden=true;

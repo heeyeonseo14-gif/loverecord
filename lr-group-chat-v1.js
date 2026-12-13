@@ -83,6 +83,7 @@ async function renderGroupList(){const list=ensureGroupList();if(!list)return;tr
  }catch(err){console.warn('[LOVE RECORD] group list render failed',err)}}
 function setChatTopBar(group){const bar=$('systemAppbar'),title=$('systemAppTitle'),action=$('systemAppbarAction'),back=bar?.querySelector('.system-back');bar?.classList.add('show');if(title)title.textContent=settingsOpen?'群聊设置':(group.name||'群聊');if(action){action.hidden=!!settingsOpen;action.textContent='⚙';action.setAttribute('aria-label','群聊设置')}if(back)back.removeAttribute('data-launch-home')}
 function groupMessageBody(m){
+ if(m.kind==='voice')return window.LRMiniMaxVoice?.renderVoicePlayer?.(m.voiceAudioId,m.voiceDurationMs)||'<span class="lr-voice-file-missing">语音文件不可用</span>';
  if(m.kind==='image'||m.kind==='sticker')return `<div class="lr-group-attachment" data-group-attachment="${esc(m.attachmentId??'')}" data-group-remote-url="${m.kind==='sticker'&&/^https:\/\//i.test(String(m.remoteUrl||''))?esc(m.remoteUrl):''}" data-group-attachment-kind="${m.kind}" data-group-attachment-mode="${esc(m.stickerDisplayMode||'')}">图片加载中…</div>`;
  if(m.kind==='transfer'){
   const status=m.transferStatus==='accepted'?'已接收':m.transferStatus==='refunded'?'已退还':'';
@@ -669,7 +670,7 @@ async function maybeSummarizeGroupMemory(groupId){
   const threshold=Math.max(1,Math.min(100,parseInt(group.autoMemoryCount,10)||15));if(messages.length-through<threshold)return;
   const batch=messages.slice(through),api=host().getApiConfig?.()||{};if(!api.apiBase||!api.apiKey||!api.apiModel)return;
   $('lrGroupHint').textContent='正在整理群聊长期记忆…';
-  const transcript=batch.map(m=>`[消息时间：${exactGroupDateTime(m.createdAt,group)}] ${m.senderType==='user'?groupUserNickname(group):(m.senderNameSnapshot||getName(m.senderId))}：${String(m.text||'').slice(0,600)}`).join('\n');
+  const transcript=batch.map(m=>`[消息时间：${exactGroupDateTime(m.createdAt,group)}] ${m.senderType==='user'?groupUserNickname(group):(m.senderNameSnapshot||getName(m.senderId))}：${String(m.kind==='voice'?'[语音消息] '+String(m.voiceText||''):m.text||'').slice(0,600)}`).join('\n');
   const system='你是 LOVE RECORD 群聊的长期记忆整理器。整理后的群聊记忆必须按角色分区；在每个角色自己的区块中，以该角色第一人称“我”记录自己亲历、说过、感受到或明确知道的事。用户行动与偏好仍写作“用户本人”，不能把用户经历变成角色自己的经历，也不能把某一角色的经历归到其他角色。只记录聊天明确出现的稳定偏好、关系、重要经历、共同约定与持续事项，不推测、不编造。每条消息有真实发送时间；必须保留重要事件的完整年月日，必要时记录时分；“今天/昨天/明天/前天/上周”等相对日期必须以该条消息自己的时间戳换算，绝不能按总结当天重新解释，也不能把昨天的事改成今天。无法确认日期时标注“日期未确认”。旧事件保留为历史。建议分区：群聊共同事实、用户信息、各角色第一人称记忆、共同约定与待办、重要日期。控制在 2500 个汉字以内，只输出记忆正文。';
   const response=await fetchWithTimeout(api.apiBase.replace(/\/+$/,'')+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+api.apiKey,'Accept':'application/json'},body:JSON.stringify({model:api.apiModel,temperature:Number(api.temperature??0.8),messages:[{role:'system',content:system},{role:'user',content:`当前真实时间：${exactGroupDateTime(Date.now(),group)}；指定时区：${groupTimeZone(group)}。${group.strongTimeAwarenessEnabled!==false?'强烈时间感知已开启：必须按每条消息自己的时间戳和所选时区换算相对日期，不得把旧事当今天。':'仍须尊重当前真实时间和历史时间戳。'}\n已有群聊长期记忆：\n${group.longTermMemory||'（暂无）'}\n\n本次新增群聊（每条时间戳是解释日期的唯一依据）：\n${transcript}\n\n请按角色第一人称视角整合并保留重要事件绝对日期。`}],stream:false})},90000);
   const raw=await response.text();if(!response.ok)throw new Error('HTTP '+response.status);const payload=JSON.parse(raw),result=extractAIText(payload).trim();if(!result)throw new Error('总结内容为空');
@@ -681,7 +682,7 @@ async function generateGroupTurn(group,userMessage,turn){
  const members=groupActiveMembers(group);if(!members.length){notify('群聊没有可用角色，请检查群成员');turn.status='failed';turn.error='群聊没有可用角色';turn.failedAt=Date.now();await saveTurn(turn).catch(()=>{});return}
  busy=true;$('lrGroupSend').disabled=true;$('lrGroupSend').textContent='…';const aiButton=$('lrGroupAiCall');if(aiButton){aiButton.disabled=true;aiButton.setAttribute('aria-busy','true')}$('lrGroupHint').textContent='角色正在思考谁适合加入对话…';
  try{
-  const historyMsgs=(await listMessages(group.id)).filter(m=>m.senderType==='user'||m.senderType==='character').slice(-Math.max(1,Math.min(100,Number(group.memoryCount)||50)));const latestUserMessage=[...historyMsgs].reverse().find(m=>m.senderType==='user')||null;const latestUserText=String(latestUserMessage?.text||'');const history=historyMsgs.map(m=>{const sender=m.senderType==='user'?groupUserNickname(group):m.senderType==='system'?'系统':(m.senderNameSnapshot||getName(m.senderId));const quoted=m.quoteMessageId?`（引用 ${m.quotedSenderName||'消息'}：${String(m.quotedText||'').slice(0,160)}）`:'';return `[消息ID:${m.id}] [消息时间：${exactGroupDateTime(m.createdAt,group)}] ${sender}：${String(m.text||({image:'[图片]',sticker:'[表情包]',transfer:'[转账卡]',location:'[位置卡]'}[m.kind]||'')).slice(0,700)}${quoted}`}).join('\n');
+  const historyMsgs=(await listMessages(group.id)).filter(m=>m.senderType==='user'||m.senderType==='character').slice(-Math.max(1,Math.min(100,Number(group.memoryCount)||50)));const latestUserMessage=[...historyMsgs].reverse().find(m=>m.senderType==='user')||null;const latestUserText=String(latestUserMessage?.text||'');const history=historyMsgs.map(m=>{const sender=m.senderType==='user'?groupUserNickname(group):m.senderType==='system'?'系统':(m.senderNameSnapshot||getName(m.senderId));const quoted=m.quoteMessageId?`（引用 ${m.quotedSenderName||'消息'}：${String(m.quotedText||'').slice(0,160)}）`:'';return `[消息ID:${m.id}] [消息时间：${exactGroupDateTime(m.createdAt,group)}] ${sender}：${String(m.kind==='voice'?'[语音消息] '+String(m.voiceText||''):m.text||({image:'[图片]',sticker:'[表情包]',transfer:'[转账卡]',location:'[位置卡]'}[m.kind]||'')).slice(0,700)}${quoted}`}).join('\n');
   const activeUserText=String(userMessage?.text||latestUserText||'');
   const pendingMarketOffer=window.LoveRecordLifeApps?.detectAcceptedOffer?.(historyMsgs.slice(0,-1),activeUserText)||null;
   const directMarketIntent=!!window.LoveRecordLifeApps?.isOrderIntent?.(activeUserText);
@@ -695,7 +696,12 @@ async function generateGroupTurn(group,userMessage,turn){
   const stickerItems=stickerEnabled?await getUsableGroupStickers():[];
   if(stickerEnabled&&!stickerItems.length)console.warn('[LOVE RECORD] sticker sync is on, but no readable saved sticker images were found.');
   const orderSystemRule=marketOrderIntent?`\n【本轮生活集市订单模式】用户明确提出点单，或正在接受群内角色刚刚提出的点单邀请。请由被点名的角色优先回应；未点名时由最合适的角色回应。必须继续保持群聊的自然交流感：先像角色本人一样接住用户的话，可以带一点群友之间的接话、玩笑、关心或日常互动；不要切换成客服、导购或系统播报口吻。严禁使用“我刚看过生活集市现有菜单”“我已为你安排好订单”“你只需要确认……”等模板式说明，也不要向用户解释前端结算流程。\n先读取以下真实商品目录，只能选择目录中存在的商品：\n${marketCatalogPrompt}\n不得编造商品、价格、商家或菜单中不存在的商品。若用户指定商品不在目录，角色应以符合自己人设的自然说法告诉用户暂时买不到，并可顺口提出现有真实选项，不要擅自替换，也不要输出订单指令。若用户只表示可以/都行/你决定，可从目录中选择 1–2 项。确认商品存在后，在对应角色的自然聊天内容之后，另起一行输出 [[LR_AI_ORDER:${marketOrderKind}|商品完整名称]]；机器指令不得写进给用户看的台词。订单是角色请客的本地模拟订单，用户不需要付款；前端会打开收货信息确认页，用户确认后再模拟配送。不要在角色台词里解释这些技术流程。本轮严禁发送表情包、贴图或任何 sticker 标记。`:' ';
-  const system=buildGroupSystem(group,members,history,stickerItems,stickerEnabled)+orderSystemRule;
+  await window.LRMiniMaxVoice?.ready?.();
+  const groupVoiceEnabled=group.allowVoiceMessages===true&&!!window.LRMiniMaxVoice?.isConfigured?.();
+  const groupVoiceRule=groupVoiceEnabled
+   ?'\n【角色语音消息】你可以在群聊角色回复中自主决定是否穿插独立语音消息。若某个角色要发语音，在该角色对应消息对象的 text 字段中用 [[LR_VOICE]]自然口语内容[[/LR_VOICE]] 标记；标记外是文字气泡，标记内会由 MiniMax 合成为独立语音气泡，并保留顺序。可以先发几条文字再插入语音，也可以本轮完全不发语音。整轮最多两条语音，只有适合亲口表达的短句才用语音。不要把标记显示给用户，不要改变既有 JSON schema，不要新增伪造的消息类型。'
+   :'\n【角色语音消息关闭】当前群聊未允许角色发送语音，或用户未配置 MiniMax API Key。所有角色只能发送普通文字；禁止输出 [[LR_VOICE]] 标记。';
+  const system=buildGroupSystem(group,members,history,stickerItems,stickerEnabled)+orderSystemRule+groupVoiceRule;
   const mentionNames=members.filter(m=>activeUserText.includes('@'+m.name)||activeUserText.includes('@'+getName(m.contactId))).map(m=>m.name||getName(m.contactId));
   const imageContext=await buildGroupImageContext(historyMsgs);
   const userPrompt=userMessage?.manualTrigger
@@ -714,7 +720,7 @@ async function generateGroupTurn(group,userMessage,turn){
   }
   if(!response.ok)throw new Error('HTTP '+response.status+' · '+raw.slice(0,220));let payload;try{payload=JSON.parse(raw)}catch(_){throw new Error('API 返回的不是有效 JSON')};const content=extractAIText(payload);if(!content)throw new Error('AI 没有返回群聊内容');let parsed=parseModelJson(content);
   if(!parsed){const fallback=content.replace(/```[\s\S]*?```/g,'').trim();if(fallback){const target=members.find(m=>mentionNames.includes(m.name))||members[0];parsed={messages:[{senderId:target.contactId,text:fallback}],memoryUpdates:[]}}else parsed={messages:[],memoryUpdates:[]}}
-  const limit=groupReplyLimit(group);const rawMessages=Array.isArray(parsed.messages)?parsed.messages:[];let count=0;
+  const limit=groupReplyLimit(group);const rawMessages=Array.isArray(parsed.messages)?parsed.messages:[];let count=0,voiceCount=0,voiceGenerationFailure='';
   const mentionedMember=members.find(m=>mentionNames.some(n=>String(n).toLocaleLowerCase()===String(m.name||getName(m.contactId)).toLocaleLowerCase()));
   const messageById=new Map(historyMsgs.map(m=>[String(m.id),m]));
   const outgoing=[];let groupOrderSpec=null;
@@ -725,19 +731,19 @@ async function generateGroupTurn(group,userMessage,turn){
    const senderId=senderCandidates.map(value=>resolveGroupSenderId(value,members)).find(Boolean)||(mentionedMember?String(mentionedMember.contactId):'');
    if(!senderId)continue;
    const member=members.find(m=>String(m.contactId)===senderId);if(!member)continue;
-   let text=stripInternalGroupTimeLabel(item?.text??item?.content??item?.message??'');
+   const explicitKind=String(item?.kind||'').toLowerCase();
+   let text=stripInternalGroupTimeLabel(item?.voiceText??item?.text??item?.content??item?.message??'');
    if(marketOrderIntent)text=text.replace(/\[\[LR_STICKER\s*:[^\]]+\]\]/gi,'').replace(/^\s*\[\s*表情包\s*[：:]\s*[^\]】]+[\]】]\s*$/gim,'').trim();
    const orderMarker=text.match(/\[\[LR_AI_ORDER:(food|shop)\|([^\]]+)\]\]/i);
    if(marketOrderIntent&&orderMarker&&!groupOrderSpec)groupOrderSpec={kind:orderMarker[1].toLowerCase(),keyword:orderMarker[2].trim(),contactId:String(senderId),contactName:String(member.name||getName(senderId))};
    if(orderMarker)text=text.replace(orderMarker[0],'').trim();
    const quoteId=String(item?.quoteMessageId||item?.replyToId||item?.quoteId||'').trim();
    const quoted=quoteId?messageById.get(quoteId):null;
-   const quoteFields=quoted?{quoteMessageId:String(quoted.id),quotedSenderName:quoted.senderType==='user'?groupUserNickname(group):(quoted.senderNameSnapshot||getName(quoted.senderId)),quotedText:quoted.text||({image:'[图片]',sticker:'[表情包]',transfer:'[转账卡]',location:'[位置卡]'}[quoted.kind]||'[消息]'),quotedSenderType:quoted.senderType}:{};
+   const quoteFields=quoted?{quoteMessageId:String(quoted.id),quotedSenderName:quoted.senderType==='user'?groupUserNickname(group):(quoted.senderNameSnapshot||getName(quoted.senderId)),quotedText:quoted.kind==='voice'?'[语音消息] '+String(quoted.voiceText||'').slice(0,120):(quoted.text||({image:'[图片]',sticker:'[表情包]',transfer:'[转账卡]',location:'[位置卡]'}[quoted.kind]||'[消息]')),quotedSenderType:quoted.senderType}:{};
    const common={senderType:'character',senderId,senderNameSnapshot:member.name||getName(senderId),senderRoleSnapshot:member.role||'',turnId:turn.id,...quoteFields};
    const transferMarker=text.match(/\[\[\s*LR_TRANSFER\s+amount=([\d,.]+)(?:\s+currency=([^\s\]]+))?(?:\s+note=([^\]]*))?\s*\]\]/i);
    const locationMarker=text.match(/\[\[\s*LR_LOCATION\s+place=([^|\]]+)(?:\|note=([^\]]+))?\s*\]\]/i);
    const stickerMarker=text.match(/\[\[\s*LR_STICKER\s*:\s*([^\]]+?)\s*\]\]/i);
-   const explicitKind=String(item?.kind||'').toLowerCase();
    if(explicitKind==='transfer'||transferMarker){
     const amount=Number(String(item?.amount??transferMarker?.[1]??'').replace(/,/g,'').replace(/[^\d.-]/g,''));
     if(Number.isFinite(amount)&&amount>0){const note=String(item?.note??transferMarker?.[3]??'给你的小心意').trim().replace(/^['"]|['"]$/g,'');outgoing.push({...common,kind:'transfer',amount:amount.toFixed(2),currency:'￥',note:note||'给你的小心意',text:'转账 ￥'+amount.toFixed(2)});}
@@ -758,8 +764,21 @@ async function generateGroupTurn(group,userMessage,turn){
    }
    if(explicitKind==='sticker')text=text.replace(/\[?表情包[：:]?[^\]】]*[\]】]?/gi,'').trim();
    if(text){
-    const bubbles=splitBubbles(text);
-    for(const bubble of bubbles){if(outgoing.length>=limit)break;outgoing.push({...common,text:bubble});}
+    const segments=window.LRMiniMaxVoice?.splitVoiceSegments?.(text,explicitKind==='voice')||[{kind:'text',text}];
+    for(const segment of segments){
+     if(outgoing.length>=limit)break;
+     if(segment.kind==='voice'&&groupVoiceEnabled&&voiceCount<2&&window.LRMiniMaxVoice?.createVoiceMessage){
+      try{
+       const voiceMessage=await window.LRMiniMaxVoice.createVoiceMessage(segment.text,String(senderId));
+       outgoing.push({...common,...voiceMessage});voiceCount++;
+      }catch(error){
+       voiceGenerationFailure=voiceGenerationFailure||String(error?.message||error);
+       for(const bubble of splitBubbles(segment.text)){if(outgoing.length>=limit)break;outgoing.push({...common,text:bubble});}
+      }
+     }else{
+      for(const bubble of splitBubbles(segment.text)){if(outgoing.length>=limit)break;outgoing.push({...common,text:bubble});}
+     }
+    }
    }
    if(chosenStickerId&&stickerEnabled&&!stickerSentThisTurn&&stickerById.has(chosenStickerId)&&outgoing.length<limit){
     const sourceSticker=stickerById.get(chosenStickerId);
@@ -774,6 +793,7 @@ async function generateGroupTurn(group,userMessage,turn){
    }
    if(!text&&!chosenStickerId&&!transferMarker&&!locationMarker&&explicitKind==='transfer')continue;
   }
+  if(voiceGenerationFailure)notify('MiniMax 语音未能生成，已将对应内容保留为文字：'+voiceGenerationFailure);
   // Match the single-chat fallback: a model that forgets the marker must not turn an explicit sticker request into text-only narration.
   const requestText=String(userMessage?.text||(userMessage?.manualTrigger?latestUserText:''));
   const requestMessageId=String(userMessage?.id||(userMessage?.manualTrigger?latestUserMessage?.id:''));
@@ -850,7 +870,7 @@ async function generateGroupTurn(group,userMessage,turn){
   turn.status='completed';turn.completedAt=Date.now();turn.generatedCount=count;await saveTurn(turn);
   if(!count)notify('本轮没有角色需要接话，可以继续说点什么。');
  }catch(err){console.error('[LOVE RECORD] group turn failed',err);turn.status='failed';turn.error=String(err?.message||err);turn.failedAt=Date.now();await saveTurn(turn).catch(()=>{});notify('群聊回复失败：'+(err?.message||'请检查 API'))}
- finally{busy=false;$('lrGroupSend').disabled=false;$('lrGroupSend').textContent='发送';const aiButton=$('lrGroupAiCall');if(aiButton){aiButton.disabled=false;aiButton.removeAttribute('aria-busy')}await renderGroupConversation().catch(()=>{});try{window.dispatchEvent(new CustomEvent('lr-group-chat-turn-complete',{detail:{groupId:String(group.id||activeGroupId||'')}}))}catch(_){}}
+ finally{busy=false;$('lrGroupSend').disabled=false;$('lrGroupSend').textContent='发送';const aiButton=$('lrGroupAiCall');if(aiButton){aiButton.disabled=false;aiButton.removeAttribute('aria-busy')}await renderGroupConversation().catch(()=>{});try{window.dispatchEvent(new CustomEvent('lr-group-chat-turn-complete',{detail:{groupId:String(group.id||activeGroupId||''),turnId:String(turn.id||'')}}))}catch(_){}}
 }
 async function sendGroupMessage(){
  if(!activeGroupId||busy||sending)return;
@@ -1037,7 +1057,7 @@ body.chat-conversation-open{padding-bottom:0!important;overflow:hidden!important
 #lrGroupConversation .lr-group-message-bubble.has-sticker .lr-group-sticker-image{display:block;width:auto;max-width:min(42vw,150px)!important;max-height:150px!important;object-fit:contain!important;border:0!important;border-radius:8px!important;box-shadow:none!important;background:transparent!important}
 #lrGroupConversation .lr-group-message-bubble.is-sticker-bubble .lr-group-sticker-image{max-width:min(52vw,190px)!important;max-height:205px!important}
 `;document.head.appendChild(st)}
-function groupTranscript(messages,limit=60,group=null){return messages.slice(-limit).map(m=>`[消息时间：${exactGroupDateTime(m.createdAt,group)}] ${m.senderType==='user'?(group?groupUserNickname(group):'用户'):m.senderType==='system'?'系统':(m.senderNameSnapshot||getName(m.senderId))}：${m.text||({image:'[图片]',sticker:'[表情包]',transfer:'[转账卡]',location:'[位置分享]',order:'[订单]'}[m.kind]||'')}`).join('\n')}
+function groupTranscript(messages,limit=60,group=null){return messages.slice(-limit).map(m=>`[消息时间：${exactGroupDateTime(m.createdAt,group)}] ${m.senderType==='user'?(group?groupUserNickname(group):'用户'):m.senderType==='system'?'系统':(m.senderNameSnapshot||getName(m.senderId))}：${(m.kind==='voice'?'[语音消息] '+String(m.voiceText||''):m.text||({image:'[图片]',sticker:'[表情包]',transfer:'[转账卡]',location:'[位置分享]',order:'[订单]'}[m.kind]||''))}`).join('\n')}
 async function appendExternalGroupMessage(payload,groupId=activeGroupId){
  const id=String(groupId||'');if(!id)throw new Error('没有指定目标群聊');const group=await getOne(STORE_GROUPS,id);if(!group)throw new Error('目标群聊不存在');
  const data={...(payload||{})};const callId=String(data.callId||''),callMessageId=String(data.callMessageId||'');if(data.kind==='order'&&data.orderId){const existingOrder=(await listMessages(id)).find(m=>m.kind==='order'&&String(m.orderId||'')===String(data.orderId));if(existingOrder)return existingOrder;}if(callId&&callMessageId){const existing=(await listMessages(id)).find(m=>String(m.callId||'')===callId&&String(m.callMessageId||'')===callMessageId);if(existing)return existing;}
@@ -1127,7 +1147,7 @@ window.LRGroupChatActions={
    if(group.backgroundActivityEnabled!==true&&!(options.includeForeground&&group.foregroundAutonomousEnabled===true))continue;
    const members=groupActiveMembers(group).map(m=>{const p=getPerson(m.contactId)||{};return {id:String(m.contactId),name:String(p.name||m.name||'角色'),role:String(p.role||m.role||''),personality:String(p.personality||p.persona||''),appearance:String(p.appearance||''),speech:String(p.speech||''),background:String(p.background||''),instructions:String(p.instructions||''),longMemory:String(p.longTermMemory||p.longMemory||p.memory||'')};});
    if(!members.length)continue;
-   const messages=(await listMessages(group.id)).slice(-20).map(m=>({role:m.senderType==='user'?'user':'assistant',name:m.senderType==='user'?groupUserNickname(group):String(m.senderNameSnapshot||getName(m.senderId)),text:String(m.text||'').slice(0,1800),at:Number(m.createdAt)||0})).filter(m=>m.text&&!/^\[(?:图片|语音|表情包)/.test(m.text));
+   const messages=(await listMessages(group.id)).slice(-20).map(m=>({role:m.senderType==='user'?'user':'assistant',name:m.senderType==='user'?groupUserNickname(group):String(m.senderNameSnapshot||getName(m.senderId)),text:String(m.kind==='voice'?'[语音消息] '+String(m.voiceText||''):m.text||'').slice(0,1800),at:Number(m.createdAt)||0})).filter(m=>m.text&&!/^\[(?:图片|语音|表情包)/.test(m.text));
    out.push({type:'group',conversationId:String(group.id),name:String(group.name||'群聊'),announcement:String(group.announcement||''),timeZone:DEFAULT_GROUP_TIME_ZONE,strongTimeAwarenessEnabled:group.strongTimeAwarenessEnabled!==false,intervalMinutes:group.backgroundIntervalMinutes||null,backgroundActivityEnabled:group.backgroundActivityEnabled===true,foregroundAutonomousEnabled:group.foregroundAutonomousEnabled===true,foregroundIntervalMinutes:Math.min(30,Math.max(1,Number(group.foregroundIntervalMinutes)||2)),foregroundMessagesPerRun:String(group.foregroundMessagesPerRun||'2-3'),members,
     worldContext:group.worldId?String(host().getWorldBookPromptById?.(group.worldId)||'').slice(0,12000):'',
     longMemory:String(group.longTermMemory||'').slice(0,10000),

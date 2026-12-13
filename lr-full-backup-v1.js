@@ -5,7 +5,7 @@
 'use strict';
 if(window.__lrFullBackupV2Installed)return;window.__lrFullBackupV2Installed=true;
 const FORMAT='LOVE_RECORD_FULL_BACKUP',VERSION=3,$=id=>document.getElementById(id);
-const KNOWN_DBS=['love-record-long-chat-v1','love-record-chat-meta-db-v1','love-record-chat-index-v1','love-record-contact-db-v1','love-record-extra-v1','love-record-kv-v1','love-record-chat-files-v1','love-record-group-chat-v1','love-record-call-v1','yanyan-love-v5','love-record-community-db','love-record-appearance-assets-v2','love-record-home-widgets-db','love-record-space-history-v1','love-record-space-cities-v1','love-record-life-apps-v1','love-record-music-v1','love-record-scrapbook-v1','LIVE_LOCAL_DB','lr-farm-save-db-v5','lr-farm-save-db','lr-store-db-v1','love-record-album-room-v1'];
+const KNOWN_DBS=['love-record-long-chat-v1','love-record-chat-meta-db-v1','love-record-chat-index-v1','love-record-contact-db-v1','love-record-extra-v1','love-record-kv-v1','love-record-chat-files-v1','lr-minimax-voice-config-v1','love-record-group-chat-v1','love-record-call-v1','yanyan-love-v5','love-record-community-db','love-record-appearance-assets-v2','love-record-home-widgets-db','love-record-space-history-v1','love-record-space-cities-v1','love-record-life-apps-v1','love-record-music-v1','love-record-scrapbook-v1','LIVE_LOCAL_DB','lr-farm-save-db-v5','lr-farm-save-db','lr-store-db-v1','love-record-album-room-v1'];
 const toast=m=>{if(typeof window.toast==='function')window.toast(m);else alert(m)};
 const b64=b=>{const u=new Uint8Array(b);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,Math.min(i+32768,u.length)));return btoa(s)};
 const unb64=s=>{const x=atob(s),u=new Uint8Array(x.length);for(let i=0;i<x.length;i++)u[i]=x.charCodeAt(i);return u.buffer};
@@ -80,11 +80,11 @@ async function exportCaches(){
 }
 function storageDump(s){let o={};for(let i=0;i<s.length;i++){let k=s.key(i);o[k]=s.getItem(k)}return o}
 function redactApiSecrets(local,session,databases){
- const secretKeys=new Set(['love-record-api-settings-v1','love-record-api-active-v1','lr-moments-settings-v1']);
+ const secretKeys=new Set(['love-record-api-settings-v1','love-record-api-active-v1','lr-moments-settings-v1','lr-minimax-voice-config-v1:fallback']);
  for(const key of Object.keys(local||{})){
   try{
    const parsed=JSON.parse(local[key]);
-   if(key==='yanyan-love-settings-v5'&&parsed&&typeof parsed==='object'&&'apiKey'in parsed){parsed.apiKey='';local[key]=JSON.stringify(parsed)}
+   if((key==='yanyan-love-settings-v5'||key==='lr-minimax-voice-config-v1:fallback')&&parsed&&typeof parsed==='object'&&'apiKey'in parsed){parsed.apiKey='';local[key]=JSON.stringify(parsed)}
    else if(key==='love-record-api-presets-v1'&&Array.isArray(parsed)){local[key]=JSON.stringify(parsed.map(p=>({...p,apiKey:''})))}
    else if(key==='lr-moments-settings-v1'&&parsed&&typeof parsed==='object'&&'imageApiKey'in parsed){parsed.imageApiKey='';local[key]=JSON.stringify(parsed)}
    else if(secretKeys.has(key)&&parsed&&typeof parsed==='object'&&'apiKey'in parsed){parsed.apiKey='';local[key]=JSON.stringify(parsed)}
@@ -92,6 +92,14 @@ function redactApiSecrets(local,session,databases){
  }
  // API presets are stored as a value in the generic LOVE RECORD key-value database.
  for(const db of databases||[]){
+  if(db.name==='lr-minimax-voice-config-v1'){
+   for(const store of db.stores||[]){
+    if(store.name!=='config')continue;
+    for(const record of store.records||[]){
+     if(record.key==='minimax'&&record.value&&typeof record.value==='object')record.value.apiKey='';
+    }
+   }
+  }
   if(db.name==='lr-moments-db-v1'){
    for(const store of db.stores||[]){
     if(store.name!=='meta')continue;

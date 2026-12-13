@@ -2256,7 +2256,7 @@ body.music-accounts-open{overflow:hidden!important}
   <label for="lrGroupEditAnnouncement">群公告</label><textarea id="lrGroupEditAnnouncement" rows="2" placeholder="写一条群公告（可选）"></textarea>
   <section class="lr-group-setting-card lr-group-voice-setting-card">
    <h3>角色语音</h3>
-   <label class="lr-group-background-toggle"><span><strong>允许发送语音</strong><small>开启后，群成员角色的文字消息下方会显示「转语音」，点击即可将对应消息合成为语音；关闭后恢复原样。</small></span><input id="lrGroupAllowVoiceMessages" type="checkbox"></label>
+   <label class="lr-group-background-toggle"><span><strong>允许发送语音</strong><small>开启后，群成员角色可以在文字回复之间穿插发送独立语音消息；关闭后角色只发送文字。</small></span><input id="lrGroupAllowVoiceMessages" type="checkbox"></label>
   </section>
   <section class="lr-group-setting-card lr-group-my-profile">
    <h3>我的资料</h3>
@@ -2663,7 +2663,7 @@ body.music-accounts-open{overflow:hidden!important}
   </div>
   <div class="card lr-chat-voice-setting-card">
     <h3>角色语音</h3>
-    <label class="lr-chat-voice-setting-toggle"><span><strong>允许发送语音</strong><small>开启后，角色的文字消息下方会显示「转语音」，你可以点击将该条消息合成为语音；关闭后不显示语音标识。</small></span><input id="chatAllowVoiceMessages" type="checkbox"></label>
+    <label class="lr-chat-voice-setting-toggle"><span><strong>允许发送语音</strong><small>开启后，角色可以在文字回复之间穿插发送独立语音消息；关闭后角色只发送文字。</small></span><input id="chatAllowVoiceMessages" type="checkbox"></label>
   </div>
   <div class="card">
     <h3>聊天背景</h3><div class="sub">选择一款背景，或上传自己的照片。</div>
@@ -2972,6 +2972,11 @@ function splitChatNarrationSegments(value){
  return out.length?out:[{kind:'text',text:raw.replace(/【\s*消息(?:真实)?时间\s*[：:][^】]*】/g,'').trim()}].filter(x=>x.text);
 }
 function renderChatMessageRows(m,p,meta,messageIndex){
+ if(m.kind==='voice'){
+  const avatar=chatAvatarMarkup(p,true);
+  const player=window.LRMiniMaxVoice?.renderVoicePlayer?.(m.voiceAudioId,m.voiceDurationMs)||'<span class="lr-voice-file-missing">语音文件不可用</span>';
+  return `<div class="chat-message-row ai lr-voice-message-row" data-lr-message-index="${Number.isInteger(messageIndex)?messageIndex:-1}"><span class="chat-message-avatar">${avatar}</span><div class="chat-bubble ai lr-voice-bubble">${player}</div></div>`;
+ }
  if(m.kind==='call-summary'){const c=m.callSummary||{};const type=c.mode==='video'?'视频通话':'语音通话',duration=(function(ms){const sec=Math.max(0,Math.floor((Number(ms)||0)/1000));return [Math.floor(sec/3600),Math.floor(sec%3600/60),sec%60].map(n=>String(n).padStart(2,'0')).join(':')})(c.durationMs);const title=c.status==='missed'?'未接来电':c.status==='declined'?'已拒绝':'已结束通话';return `<div class="lr-call-summary-row" data-lr-message-index="${Number.isInteger(messageIndex)?messageIndex:-1}"><article class="lr-call-summary-card"><span class="lr-call-summary-icon">${c.mode==='video'?'▣':'☎'}</span><span class="lr-call-summary-copy"><strong>${esc(title)}</strong><small>${esc(type)} · ${esc(duration)}</small></span></article></div>`;}
  const stickerPlaceholder=String(m.text||'').trim().match(/^\[\s*表情包\s*[：:]\s*([^\]]+)\]$/);
  if(m.kind==='sticker'||stickerPlaceholder){
@@ -3223,7 +3228,7 @@ async function buildSingleChatApiHistory(items){
  let imageCount=0,hasImages=false;
  for(const message of selected){
   const role=message.role==='assistant'?'assistant':'user';
-  const baseText=String(message.text||'');
+  const baseText=String(message.kind==='voice'?'[角色语音消息] '+String(message.voiceText||''):message.text||'');
   const isUserImage=role==='user'&&(message.kind==='image'||message.kind==='sticker');
   const fallbackDescription=message.kind==='sticker'
    ?`用户发来了一张表情包${(message.stickerCategories||message.stickerCategory)?'，标签：'+(Array.isArray(message.stickerCategories)?message.stickerCategories.join('、'):message.stickerCategory):''}${message.stickerId?'，表情 ID：'+message.stickerId:''}。`
@@ -3277,6 +3282,11 @@ async function sendChatMessage(){
  if(!state.apiBase||!state.apiKey||!state.apiModel){toast('请先在设置中连接 API');return}
  const send=$('chatSend');send.disabled=true;send.textContent='…';aiBusy=true;
  try{
+  await window.LRMiniMaxVoice?.ready?.();
+  const singleVoiceEnabled=chatMeta(activeChatContactId)?.allowVoiceMessages===true&&!!window.LRMiniMaxVoice?.isConfigured?.();
+  const voicePromptRule=singleVoiceEnabled
+   ?'\n【角色语音消息】你可以像真实聊天一样，在回复中自主决定是否发送一条独立语音消息。若要发送，请在自然口语内容外使用 [[LR_VOICE]]要说的话[[/LR_VOICE]] 标记；标记外的内容会成为普通文字气泡，标记内的内容会由 MiniMax 合成为独立语音气泡。允许先发几条文字，再穿插一条语音；也可以整轮只发文字。每轮最多使用一段语音标记，不要为了使用功能而强行发语音。语音内容应短、自然、像角色本人说话。绝对不要把标记写进普通台词，不要输出 JSON。'
+   :'\n【角色语音消息关闭】当前聊天没有启用角色语音，或用户尚未配置 MiniMax API Key。本轮只发送普通文字，禁止输出 [[LR_VOICE]] 与任何语音消息标记。';
   const recentContext=await buildSingleChatApiHistory(items);
   const recent=recentContext.messages;
   // Respect the user-controlled sticker sync switch. Default is enabled for existing users.
@@ -3299,12 +3309,12 @@ async function sendChatMessage(){
   const stickerTags=x=>[...new Set([...(Array.isArray(x?.categories)?x.categories:[]),x?.category].map(v=>String(v||'').trim()).filter(Boolean))];
   const stickerPrompt=turnStickerEnabled?savedStickers.map(x=>`${x.id}（分类：${stickerTags(x).join('、')||'未分类'}${x.name?'；名称：'+x.name:''}）`).join('；'):'';
   const marketOrderRule=marketOrderIntent?'\n【本轮生活集市订单模式】用户明确要求点单，或正在接受你刚刚提出的点单邀请。你必须先读取下面的真实商品目录，只能选择目录中存在的商品；商品名称、价格、分类和介绍均以目录为准。\n当前可用商品目录：\n'+marketCatalogPrompt+'\n规则：1）只可选择目录中的完整商品名称，最多 1–2 项；不得编造菜单、价格、商家或不存在的商品。2）如果用户点名的商品不在目录，必须明确告诉用户暂时没有，并列出真实可选项；不要擅自替换，也不要输出订单指令。3）若用户只表示“可以/都行/你决定”，可从目录里挑选最合适的真实商品。4）只有确定商品在目录中时，才在回复末尾另起一行输出 [[LR_AI_ORDER:'+marketOrderKind+'|商品完整名称]]。5）本订单是 char 请客的模拟安排，user 不需要付款；前端只会弹出收货人、地址确认页，确认后再模拟配送。6）本轮绝对禁止表情包、贴图和 sticker 标记。':'\n只有用户明确提出点单或购物请求，且商品确实存在于生活集市目录时，才允许输出订单指令。';const worldBookPrompt=getWorldBookPromptContext(p.id);const imageReadingRule=recentContext.hasImages?'\n用户最近发送了真实图片或表情包，图片已随消息附上。你必须先观察图像内容，再结合聊天语境回应；不要把图片只当作文本标签。若图片不可见或模型不支持图像输入，必须诚实说明，不要编造画面细节。':'';const system='你正在 LOVE RECORD 中扮演联系人「'+p.name+'」。身份：'+(p.role||'')+'。性格：'+(p.personality||'')+'。外貌：'+(p.appearance||'')+'。说话方式：'+(p.speech||'')+'。背景：'+(p.background||'')+'。角色规则：'+(p.instructions||'保持人物一致，自然聊天，不要替用户决定行动或情绪。')+'。请遵守下面世界书中的设定；当设定与一般默认知识冲突时，以用户的世界书为准。世界书内容：\n'+(worldBookPrompt||'暂无已保存世界书条目')+'。\n请像真实聊天对象一样自然回复，不要输出 JSON。若用户明确要求你替 TA 点外卖或买东西，且你愿意主动安排，请在回复末尾另起一行输出机器指令 [[LR_AI_ORDER:food|菜品关键词]] 或 [[LR_AI_ORDER:shop|商品关键词]]；关键词必须是你建议的具体商品名称。不要在未被要求或未明确表达下单意愿时输出指令。订单只是本地模拟、需用户确认地址，不要声称已真实付款或配送。\n用户上传的真实表情包库（只能使用以下 ID）：'+(turnStickerEnabled?(stickerPrompt||'目前没有可用表情包'):(marketOrderIntent?'本轮是订单处理，不使用表情包':'当前用户已关闭 AI 表情包同步'))+'。'+(turnStickerEnabled?'你可以像真实聊天一样自主决定是否发送表情包，但必须按当下情绪和语境选择；如要发送，必须在回复中输出独立机器标记 [[LR_STICKER:准确ID]]，ID 必须逐字来自上述清单。一次最多发一张。绝对不要输出「[表情包：…]」「发了一个表情包」等文字来代替标记，也不要编造清单外的表情包；若没有合适的，就不发。前端会把有效标记转换成用户上传的原图消息。':'不要发送或引用表情包。');
-  let requestMessages=[{role:'system',content:system+imageReadingRule+marketOrderRule},...recent];
+  let requestMessages=[{role:'system',content:system+imageReadingRule+marketOrderRule+voicePromptRule},...recent];
   let r=await fetchTimeout(state.apiBase.replace(/\/+$/,'')+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+state.apiKey,'Accept':'application/json'},body:JSON.stringify({model:state.apiModel,messages:requestMessages,temperature:getModelTemperature(),stream:false})},60000);
   let raw=await r.text();
   if(!r.ok&&recentContext.hasImages&&imageInputUnsupported(r.status,raw)){
     console.warn('[LOVE RECORD] API does not accept image input; retrying with descriptive text fallback');
-    requestMessages=[{role:'system',content:system+marketOrderRule+'\n当前 API 模型拒绝图像输入。用户可能发送了图片或表情包，但你无法查看图像本身；只能依据消息文字和标签回应，不能假称看到了图片。'},...recentContext.textOnlyMessages];
+    requestMessages=[{role:'system',content:system+marketOrderRule+voicePromptRule+'\n当前 API 模型拒绝图像输入。用户可能发送了图片或表情包，但你无法查看图像本身；只能依据消息文字和标签回应，不能假称看到了图片。'},...recentContext.textOnlyMessages];
     r=await fetchTimeout(state.apiBase.replace(/\/+$/,'')+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+state.apiKey,'Accept':'application/json'},body:JSON.stringify({model:state.apiModel,messages:requestMessages,temperature:getModelTemperature(),stream:false})},60000);
     raw=await r.text();
   }
@@ -3412,7 +3422,16 @@ async function sendChatMessage(){
     toast(unlistedUser?'这个商品目前不在生活集市菜单里':'生活集市当前没有可用商品');
    }
   }else if(marketOrderIntent){toast('生活集市模块尚未就绪，请重新打开聊天后再试')};
-  const latest=readChatThreads(),thread=latest[activeChatContactId]||[];if(reply)thread.push({role:'assistant',text:reply,at:Date.now()});if(stickerMatches.length){for(const sid of stickerMatches){
+  const latest=readChatThreads(),thread=latest[activeChatContactId]||[];
+  if(reply){
+   const built=window.LRMiniMaxVoice?.buildSingleAssistantMessages
+    ?await window.LRMiniMaxVoice.buildSingleAssistantMessages(reply,String(activeChatContactId),singleVoiceEnabled)
+    :[{role:'assistant',text:reply,at:Date.now()}];
+   const assistantMessages=Array.isArray(built)?built:(Array.isArray(built?.messages)?built.messages:[]);
+   thread.push(...assistantMessages);
+   if(built?.voiceFailure)toast('MiniMax 语音暂时未能生成，已保留为文字：'+built.voiceFailure);
+  }
+  if(stickerMatches.length){for(const sid of stickerMatches){
     let sticker=null;
     try{if(typeof window.LRStickerCenter?.prepareAiSticker==='function')sticker=await window.LRStickerCenter.prepareAiSticker(sid)}catch(error){console.warn('[LOVE RECORD] AI sticker preparation failed',error)}
     if(!sticker)sticker=savedStickers.find(x=>String(x.id)===sid)||null;
@@ -4370,7 +4389,7 @@ if(loveIntro){
   <script src="./chat-save-fix.js?v=101"></script>
   <script src="./chat-bubble-split.js?v=18"></script>
   <script src="./chat-interaction-v9.js?v=36"></script>
-  <script src="./chat-interaction-v11.js?v=55"></script>
+  <script src="./chat-interaction-v11.js?v=56"></script>
   <script src="./chat-ux-v13.js?v=100"></script>
   
   <script src="./chat-css-unify.js?v=20"></script>
@@ -4644,7 +4663,7 @@ body.lr-external-app-open{overflow:hidden}
 
 
   <script src="./welcome-tour-v1.js?v=6"></script>
-<script src="./lr-full-backup-v1.js?v=5"></script>
+<script src="./lr-full-backup-v1.js?v=6"></script>
 
 
 
@@ -4696,7 +4715,7 @@ body.lr-user-app-open{overflow:hidden}
 <script src="./life-apps.js?v=13"></script>
 <script src="./lr-store-runtime.js?v=3"></script>
 <script src="./home-fixed-layout-v1.js?v=9"></script>
-<script src="./lr-group-chat-v1.js?v=47"></script>
+<script src="./lr-group-chat-v1.js?v=49"></script>
   <script src="./lr-call-system-v1.js?v=9"></script>
 <script src="./lr-sticker-center-v1.js?v=6"></script>
 <script src="./firebase-config.js?v=9"></script>
@@ -5111,6 +5130,6 @@ body.dark-mode #music.music-page{
   #music .music-together-card.our-listening-room{padding-left:12px!important;padding-right:12px!important}
 }
 </style>
-<script src="./lr-chat-voice-v1.js?v=5"></script>
+<script src="./lr-chat-voice-v1.js?v=6"></script>
 </body>
 </html>

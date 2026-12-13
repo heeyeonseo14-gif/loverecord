@@ -1,37 +1,32 @@
-/* LOVE RECORD · MiniMax BYOK voice tools
- * Local-only configuration. Direct browser requests use the current user's own MiniMax key.
- * Includes TTS playback for character messages and microphone -> ASR -> editable text input.
+/* LOVE RECORD · MiniMax BYOK character voice messages
+ * Character replies may interleave text bubbles and native voice-message bubbles.
+ * Audio blobs are stored in this browser's IndexedDB; chat records keep only audio IDs.
+ * BYOK requests are sent directly from this user's browser to MiniMax with their own key.
  */
 (function () {
   'use strict';
-  if (window.__lrChatVoiceV1) return;
-  window.__lrChatVoiceV1 = true;
+  if (window.__lrChatVoiceV2) return;
+  window.__lrChatVoiceV2 = true;
 
   const DB_NAME = 'lr-minimax-voice-config-v1';
-  const STORE = 'config';
+  const DB_VERSION = 2;
+  const CONFIG_STORE = 'config';
+  const AUDIO_STORE = 'audio';
   const RECORD_KEY = 'minimax';
   const FALLBACK_STORAGE_KEY = 'lr-minimax-voice-config-v1:fallback';
   const SINGLE_CHAT_PERMISSION_KEY = 'lr-single-chat-voice-permissions-v1';
   const SAVED_KEY_MASK = '••••••••••••••••';
   const DEFAULTS = {
-    apiKey: '',
-    apiBase: 'https://api.minimax.io',
-    ttsModel: 'speech-2.8-turbo',
-    asrModel: 'asr-1.0',
-    defaultVoiceId: 'male-qn-qingse',
-    speed: 1,
-    volume: 1,
-    pitch: 0,
-    autoSpeak: false,
-    contactVoices: {}
+    apiKey: '', apiBase: 'https://api.minimax.io', ttsModel: 'speech-2.8-turbo', asrModel: 'asr-1.0',
+    defaultVoiceId: 'male-qn-qingse', speed: 1, volume: 1, pitch: 0, autoSpeak: false, contactVoices: {}
   };
   let config = { ...DEFAULTS };
   let dbPromise = null;
+  let configReady = Promise.resolve();
   let activeAudio = null;
   let activeAudioUrl = '';
   let activePlayButton = null;
   let contactVoiceSaveTimer = null;
-  let configReady = Promise.resolve();
 
   const $ = id => document.getElementById(id);
   const notify = message => {
@@ -43,48 +38,27 @@
     const n = Number(value);
     return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
   };
+  const makeId = prefix => prefix + '_' + (window.crypto?.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10));
 
   function openDb() {
     if (dbPromise) return dbPromise;
     dbPromise = new Promise((resolve, reject) => {
-      if (!('indexedDB' in window)) return reject(new Error('当前浏览器不支持本地配置储存'));
-      const request = indexedDB.open(DB_NAME, 1);
+      if (!('indexedDB' in window)) return reject(new Error('当前浏览器不支持 IndexedDB 本地储存'));
+      const request = indexedDB.open(DB_NAME, DB_VERSION);
       request.onupgradeneeded = () => {
-        if (!request.result.objectStoreNames.contains(STORE)) request.result.createObjectStore(STORE);
+        const db = request.result;
+        if (!db.objectStoreNames.contains(CONFIG_STORE)) db.createObjectStore(CONFIG_STORE);
+        if (!db.objectStoreNames.contains(AUDIO_STORE)) db.createObjectStore(AUDIO_STORE, { keyPath: 'id' });
       };
       request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error || new Error('语音设置储存初始化失败'));
+      request.onerror = () => reject(request.error || new Error('语音数据库打开失败'));
+      request.onblocked = () => reject(new Error('语音数据库正在被其他页面占用，请关闭重复的 LOVE RECORD 页面后重试'));
     });
     return dbPromise;
   }
   function readFallbackConfig() {
-    try {
-      const raw = localStorage.getItem(FALLBACK_STORAGE_KEY);
-      return raw ? JSON.parse(raw) : {};
-    } catch (error) {
-      console.warn('[LOVE RECORD voice] fallback settings read failed', error);
-      return {};
-    }
-  }
-  async function readConfig() {
-    let indexedValue = null;
-    try {
-      const db = await openDb();
-      indexedValue = await new Promise((resolve, reject) => {
-        const req = db.transaction(STORE, 'readonly').objectStore(STORE).get(RECORD_KEY);
-        req.onsuccess = () => resolve(req.result || {});
-        req.onerror = () => reject(req.error);
-      });
-    } catch (error) {
-      console.warn('[LOVE RECORD voice] IndexedDB read failed; trying browser fallback', error);
-    }
-    const fallbackValue = readFallbackConfig();
-    const indexedTime = Number(indexedValue?.updatedAt || 0);
-    const fallbackTime = Number(fallbackValue?.updatedAt || 0);
-    const value = fallbackTime > indexedTime ? fallbackValue : (indexedValue || fallbackValue || {});
-    config = normalizeConfig(value);
-    fillSettings();
-    updateVoiceStatus();
+    try { const raw = localStorage.getItem(FALLBACK_STORAGE_KEY); return raw ? JSON.parse(raw) : {}; }
+    catch (error) { console.warn('[LOVE RECORD voice] fallback read failed', error); return {}; }
   }
   function normalizeConfig(value) {
     const v = value && typeof value === 'object' ? value : {};
@@ -92,89 +66,75 @@
     const safeBase = /^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(base) ? base : DEFAULTS.apiBase;
     const voices = v.contactVoices && typeof v.contactVoices === 'object' ? v.contactVoices : {};
     return {
-      apiKey: String(v.apiKey || ''),
-      apiBase: safeBase,
+      apiKey: String(v.apiKey || ''), apiBase: safeBase,
       ttsModel: ['speech-2.8-hd','speech-2.8-turbo','speech-2.6-hd','speech-2.6-turbo','speech-02-hd','speech-02-turbo'].includes(v.ttsModel) ? v.ttsModel : DEFAULTS.ttsModel,
-      asrModel: 'asr-1.0',
-      defaultVoiceId: String(v.defaultVoiceId || DEFAULTS.defaultVoiceId).trim().slice(0,120),
-      speed: clamp(v.speed, 0.5, 2, 1),
-      volume: clamp(v.volume, 0.1, 2, 1),
-      pitch: clamp(v.pitch, -12, 12, 0),
+      asrModel: 'asr-1.0', defaultVoiceId: String(v.defaultVoiceId || DEFAULTS.defaultVoiceId).trim().slice(0, 120),
+      speed: clamp(v.speed, 0.5, 2, 1), volume: clamp(v.volume, 0.1, 2, 1), pitch: clamp(v.pitch, -12, 12, 0),
       autoSpeak: v.autoSpeak === true,
-      contactVoices: Object.fromEntries(Object.entries(voices).map(([id, voice]) => [String(id), String(voice || '').trim().slice(0,120)]).filter(([,voice]) => !!voice)),
+      contactVoices: Object.fromEntries(Object.entries(voices).map(([id, voice]) => [String(id), String(voice || '').trim().slice(0, 120)]).filter(([, voice]) => !!voice)),
       updatedAt: Number(v.updatedAt || 0)
     };
   }
+  async function readConfig() {
+    let indexedValue = null;
+    try {
+      const db = await openDb();
+      indexedValue = await new Promise((resolve, reject) => {
+        const req = db.transaction(CONFIG_STORE, 'readonly').objectStore(CONFIG_STORE).get(RECORD_KEY);
+        req.onsuccess = () => resolve(req.result || {}); req.onerror = () => reject(req.error);
+      });
+    } catch (error) { console.warn('[LOVE RECORD voice] IndexedDB read failed; trying local fallback', error); }
+    const fallbackValue = readFallbackConfig();
+    const indexedTime = Number(indexedValue?.updatedAt || 0), fallbackTime = Number(fallbackValue?.updatedAt || 0);
+    config = normalizeConfig(fallbackTime > indexedTime ? fallbackValue : (indexedValue || fallbackValue || {}));
+    fillSettings(); updateVoiceStatus();
+  }
   async function saveConfig() {
     config = normalizeConfig({ ...config, updatedAt: Date.now() });
-    let indexedSaved = false;
-    let fallbackSaved = false;
-    let indexedError = null;
+    let indexedSaved = false, fallbackSaved = false, indexedError = null;
     try {
       const db = await openDb();
       await new Promise((resolve, reject) => {
-        const tx = db.transaction(STORE, 'readwrite');
-        tx.objectStore(STORE).put(config, RECORD_KEY);
-        tx.oncomplete = resolve;
-        tx.onerror = () => reject(tx.error || new Error('IndexedDB 事务失败'));
-        tx.onabort = () => reject(tx.error || new Error('IndexedDB 事务中止'));
+        const tx = db.transaction(CONFIG_STORE, 'readwrite');
+        tx.objectStore(CONFIG_STORE).put(config, RECORD_KEY);
+        tx.oncomplete = resolve; tx.onerror = () => reject(tx.error || new Error('IndexedDB 事务失败')); tx.onabort = () => reject(tx.error || new Error('IndexedDB 事务中止'));
       });
       indexedSaved = true;
-    } catch (error) {
-      indexedError = error;
-      console.warn('[LOVE RECORD voice] IndexedDB save failed; using local fallback', error);
+    } catch (error) { indexedError = error; console.warn('[LOVE RECORD voice] IndexedDB save failed', error); }
+    if (indexedSaved) { try { localStorage.removeItem(FALLBACK_STORAGE_KEY); } catch (_) {} }
+    else {
+      try { localStorage.setItem(FALLBACK_STORAGE_KEY, JSON.stringify(config)); fallbackSaved = true; }
+      catch (error) { console.warn('[LOVE RECORD voice] fallback save failed', error); }
     }
-    if (indexedSaved) {
-      try { localStorage.removeItem(FALLBACK_STORAGE_KEY); } catch (_) {}
-    } else {
-      try {
-        localStorage.setItem(FALLBACK_STORAGE_KEY, JSON.stringify(config));
-        fallbackSaved = true;
-      } catch (error) {
-        console.warn('[LOVE RECORD voice] local fallback save failed', error);
-      }
-    }
-    if (!indexedSaved && !fallbackSaved) {
-      throw new Error('浏览器拒绝保存语音设置。请退出无痕模式、允许网站储存空间后重试。' + (indexedError?.message ? '（' + indexedError.message + '）' : ''));
-    }
-    updateVoiceStatus(indexedSaved ? null : '已通过浏览器备用储存保存设置；建议允许本站使用 IndexedDB，以获得更稳定的本机储存。');
+    if (!indexedSaved && !fallbackSaved) throw new Error('浏览器拒绝保存语音设置。请退出无痕模式并允许本站使用储存空间。' + (indexedError?.message ? '（' + indexedError.message + '）' : ''));
+    updateVoiceStatus(indexedSaved ? null : '已通过浏览器备用储存保存设置；建议允许本站使用 IndexedDB。');
   }
   function updateVoiceStatus(message) {
-    const el = $('lrMiniMaxVoiceStatus');
-    if (!el) return;
+    const el = $('lrMiniMaxVoiceStatus'); if (!el) return;
     el.textContent = message || (config.apiKey ? '已保存 API Key · 仅保存在当前浏览器' : '尚未配置 MiniMax API Key');
     el.classList.toggle('is-ready', !!config.apiKey);
   }
   function contacts() {
-    try {
-      const bridge = window.LRGroupChatHost;
-      return bridge && typeof bridge.getPeople === 'function' ? bridge.getPeople().filter(p => p && p.id != null) : [];
-    } catch (_) { return []; }
+    try { const bridge = window.LRGroupChatHost; return bridge && typeof bridge.getPeople === 'function' ? bridge.getPeople().filter(p => p && p.id != null) : []; }
+    catch (_) { return []; }
   }
   function fillContactSelect() {
-    const select = $('lrMiniMaxContactSelect');
-    if (!select) return;
-    const current = select.value;
-    const items = contacts();
+    const select = $('lrMiniMaxContactSelect'); if (!select) return;
+    const current = select.value, items = contacts();
     select.innerHTML = '<option value="">选择聊天联系人…</option>' + items.map(p => `<option value="${esc(p.id)}">${esc(p.name || '未命名联系人')}</option>`).join('');
     if (items.some(p => String(p.id) === current)) select.value = current;
     syncContactVoiceInput();
   }
   function syncContactVoiceInput() {
-    const select = $('lrMiniMaxContactSelect');
-    const input = $('lrMiniMaxContactVoiceId');
+    const select = $('lrMiniMaxContactSelect'), input = $('lrMiniMaxContactVoiceId');
     if (!select || !input) return;
     input.value = select.value ? (config.contactVoices[String(select.value)] || '') : '';
   }
   function fillSettings() {
     const base = $('lrMiniMaxApiBase'), model = $('lrMiniMaxTtsModel'), voice = $('lrMiniMaxDefaultVoice');
     const speed = $('lrMiniMaxSpeed'), volume = $('lrMiniMaxVolume'), pitch = $('lrMiniMaxPitch'), auto = $('lrMiniMaxAutoSpeak');
-    if (base) base.value = config.apiBase;
-    if (model) model.value = config.ttsModel;
-    if (voice) voice.value = config.defaultVoiceId;
-    if (speed) speed.value = String(config.speed);
-    if (volume) volume.value = String(config.volume);
-    if (pitch) pitch.value = String(config.pitch);
+    if (base) base.value = config.apiBase; if (model) model.value = config.ttsModel; if (voice) voice.value = config.defaultVoiceId;
+    if (speed) speed.value = String(config.speed); if (volume) volume.value = String(config.volume); if (pitch) pitch.value = String(config.pitch);
     if (auto) auto.checked = config.autoSpeak;
     const key = $('lrMiniMaxApiKey');
     if (key) { key.value = config.apiKey ? SAVED_KEY_MASK : ''; key.dataset.lrSavedMask = config.apiKey ? '1' : '0'; key.placeholder = config.apiKey ? '已保存 Key；点此输入可更换' : '粘贴你自己的 MiniMax API Key'; }
@@ -184,8 +144,7 @@
   }
   async function saveFromForm() {
     await configReady;
-    const key = $('lrMiniMaxApiKey');
-    const fieldValue = String(key?.value || '').trim();
+    const key = $('lrMiniMaxApiKey'), fieldValue = String(key?.value || '').trim();
     const newKey = key?.dataset.lrSavedMask === '1' && fieldValue === SAVED_KEY_MASK ? '' : fieldValue;
     if (newKey) config.apiKey = newKey;
     const baseInput = String($('lrMiniMaxApiBase')?.value || DEFAULTS.apiBase).trim().replace(/\/+$/, '');
@@ -193,55 +152,41 @@
     config.apiBase = baseInput;
     config.ttsModel = $('lrMiniMaxTtsModel')?.value || DEFAULTS.ttsModel;
     config.defaultVoiceId = String($('lrMiniMaxDefaultVoice')?.value || DEFAULTS.defaultVoiceId).trim();
-    config.speed = clamp($('lrMiniMaxSpeed')?.value, 0.5, 2, 1);
-    config.volume = clamp($('lrMiniMaxVolume')?.value, 0.1, 2, 1);
-    config.pitch = clamp($('lrMiniMaxPitch')?.value, -12, 12, 0);
-    config.autoSpeak = !!$('lrMiniMaxAutoSpeak')?.checked;
+    config.speed = clamp($('lrMiniMaxSpeed')?.value, 0.5, 2, 1); config.volume = clamp($('lrMiniMaxVolume')?.value, 0.1, 2, 1);
+    config.pitch = clamp($('lrMiniMaxPitch')?.value, -12, 12, 0); config.autoSpeak = !!$('lrMiniMaxAutoSpeak')?.checked;
     if (!config.apiKey) throw new Error('请先粘贴自己的 MiniMax API Key，再保存语音设置');
     if (!config.defaultVoiceId) throw new Error('请填写默认音色 Voice ID');
     await saveConfig();
-    if (key) { key.value = config.apiKey ? SAVED_KEY_MASK : ''; key.dataset.lrSavedMask = config.apiKey ? '1' : '0'; key.placeholder = config.apiKey ? '已保存 Key；点此输入可更换' : '粘贴你自己的 MiniMax API Key'; }
-    const keyState = $('lrMiniMaxKeyState');
-    if (keyState) keyState.textContent = config.apiKey ? 'API Key 已成功保存到本机 · 已用圆点遮罩' : '尚未保存 API Key';
+    if (key) { key.value = SAVED_KEY_MASK; key.dataset.lrSavedMask = '1'; key.placeholder = '已保存 Key；点此输入可更换'; }
+    const keyState = $('lrMiniMaxKeyState'); if (keyState) keyState.textContent = 'API Key 已成功保存到本机 · 已用圆点遮罩';
     notify('MiniMax 语音设置已保存 ♡');
   }
   async function clearKey() {
     if (!config.apiKey) { notify('当前没有已保存的 API Key'); return; }
     if (!window.confirm('确定从当前浏览器删除 MiniMax API Key 吗？')) return;
-    config.apiKey = '';
-    await saveConfig();
-    fillSettings();
-    notify('已清除本机保存的 MiniMax API Key');
+    config.apiKey = ''; await saveConfig(); fillSettings(); notify('已清除本机保存的 MiniMax API Key');
   }
   async function saveContactVoice(silent = false) {
     const id = String($('lrMiniMaxContactSelect')?.value || '');
     if (!id) { if (!silent) throw new Error('请先选择一个聊天联系人'); return; }
     const voice = String($('lrMiniMaxContactVoiceId')?.value || '').trim();
-    if (voice) config.contactVoices[id] = voice;
-    else delete config.contactVoices[id];
-    await saveConfig();
-    if (!silent) notify(voice ? '已保存该联系人的专属音色' : '已恢复该联系人使用默认音色');
+    if (voice) config.contactVoices[id] = voice; else delete config.contactVoices[id];
+    await saveConfig(); if (!silent) notify(voice ? '已保存该联系人的专属音色' : '已恢复该联系人使用默认音色');
   }
   function scheduleContactVoiceSave() {
     if (contactVoiceSaveTimer) clearTimeout(contactVoiceSaveTimer);
-    contactVoiceSaveTimer = setTimeout(async () => {
+    contactVoiceSaveTimer = setTimeout(() => {
       contactVoiceSaveTimer = null;
-      try { await saveContactVoice(true); }
-      catch (error) { notify('联系人音色保存失败：' + (error?.message || error)); }
+      saveContactVoice(true).catch(error => notify('联系人音色保存失败：' + (error?.message || error)));
     }, 450);
   }
-  function voiceFor(contactId) {
-    return String(config.contactVoices[String(contactId)] || config.defaultVoiceId || DEFAULTS.defaultVoiceId).trim();
-  }
-  function requireKey() {
-    if (!config.apiKey) throw new Error('请先到「设置 → AI & API → MiniMax 语音」填写自己的 API Key');
-  }
+  function voiceFor(contactId) { return String(config.contactVoices[String(contactId)] || config.defaultVoiceId || DEFAULTS.defaultVoiceId).trim(); }
+  function requireKey() { if (!config.apiKey) throw new Error('请先到「设置 → AI & API → MiniMax 语音」填写自己的 API Key'); }
   async function readResponse(response) {
-    const raw = await response.text();
-    let data = {};
-    try { data = raw ? JSON.parse(raw) : {}; } catch (_) { throw new Error('MiniMax 返回了无法解析的内容：' + raw.slice(0,160)); }
+    const raw = await response.text(); let data = {};
+    try { data = raw ? JSON.parse(raw) : {}; } catch (_) { throw new Error('MiniMax 返回了无法解析的内容：' + raw.slice(0, 160)); }
     if (!response.ok) {
-      const message = data?.base_resp?.status_msg || data?.message || data?.detail || raw.slice(0,180) || ('HTTP ' + response.status);
+      const message = data?.base_resp?.status_msg || data?.message || data?.detail || raw.slice(0, 180) || ('HTTP ' + response.status);
       throw new Error('MiniMax HTTP ' + response.status + '：' + message);
     }
     if (data?.base_resp && Number(data.base_resp.status_code) !== 0) throw new Error('MiniMax：' + (data.base_resp.status_msg || ('错误码 ' + data.base_resp.status_code)));
@@ -257,56 +202,53 @@
   async function synthesize(text, contactId) {
     requireKey();
     const clean = String(text || '').trim();
-    if (!clean) throw new Error('这条消息没有可朗读的文字');
-    if (clean.length > 9900) throw new Error('这条消息太长，请先拆分后再朗读（单次最多 10,000 字符）');
+    if (!clean) throw new Error('语音内容为空');
+    if (clean.length > 3000) throw new Error('单条语音超过 3000 字符，请让角色拆成较短的语音消息');
     const response = await fetch(config.apiBase + '/v1/t2a_v2', {
-      method: 'POST',
+      method: 'POST', cache: 'no-store',
       headers: { 'Authorization': 'Bearer ' + config.apiKey, 'Content-Type': 'application/json', 'Accept': 'application/json' },
       body: JSON.stringify({
-        model: config.ttsModel,
-        text: clean,
-        stream: false,
-        output_format: 'hex',
-        language_boost: 'auto',
+        model: config.ttsModel, text: clean, stream: false, output_format: 'hex', language_boost: 'auto',
         voice_setting: { voice_id: voiceFor(contactId), speed: config.speed, vol: config.volume, pitch: config.pitch },
         audio_setting: { sample_rate: 32000, bitrate: 128000, format: 'mp3', channel: 1 }
       })
     });
     const data = await readResponse(response);
-    return hexToBlob(data?.data?.audio, 'audio/mpeg');
+    const blob = hexToBlob(data?.data?.audio, 'audio/mpeg');
+    const reportedDuration = Number(data?.extra_info?.audio_length || data?.data?.extra_info?.audio_length || 0);
+    const durationMs = reportedDuration > 0 ? reportedDuration : Math.max(500, Math.round(blob.size * 8 / 128000 * 1000));
+    return { blob, durationMs, traceId: String(data?.trace_id || '') };
   }
-  async function playBlob(blob, button) {
-    stopPlayback();
-    const audioUrl = URL.createObjectURL(blob);
-    const audio = new Audio(audioUrl);
-    activeAudioUrl = audioUrl;
-    activeAudio = audio;
-    activePlayButton = button || null;
-    if (button) { button.classList.add('is-playing'); button.textContent = 'Ⅱ 正在播放'; }
-    const finish = () => {
-      // A delayed event from an older Audio instance must never stop a newer playback.
-      audio.pause();
-      if (activeAudio === audio) activeAudio = null;
-      URL.revokeObjectURL(audioUrl);
-      if (activeAudioUrl === audioUrl) activeAudioUrl = '';
-      if (activePlayButton === button) {
-        activePlayButton?.classList.remove('is-playing');
-        if (activePlayButton) activePlayButton.textContent = '♫ 转语音';
-        activePlayButton = null;
-      } else if (button) {
-        button.classList.remove('is-playing');
-        button.textContent = '♫ 转语音';
-      }
-    };
-    audio.addEventListener('ended', finish, { once: true });
-    audio.addEventListener('error', finish, { once: true });
-    try { await audio.play(); }
-    catch (error) { finish(); throw new Error('浏览器无法播放这段语音：' + (error?.message || '请重试')); }
+  async function storeAudioBlob(blob, meta = {}) {
+    // Prefer the app's shared attachment database: the existing full-backup flow already exports it.
+    const attachmentBridge = window.LRChatInteractionV11;
+    if (typeof attachmentBridge?.saveAttachment === 'function') {
+      const attachmentId = await attachmentBridge.saveAttachment(blob, { name: 'LOVE_RECORD-voice.mp3' });
+      return { id: 'att:' + String(attachmentId), attachmentId, blob, durationMs: Number(meta.durationMs) || 0, createdAt: Date.now(), contactId: String(meta.contactId || ''), voiceText: String(meta.voiceText || '') };
+    }
+    // Fallback for an unusual startup order where the shared attachment bridge is unavailable.
+    const db = await openDb(), id = makeId('voice');
+    const record = { id, blob, mime: blob.type || 'audio/mpeg', durationMs: Number(meta.durationMs) || 0, createdAt: Date.now(), contactId: String(meta.contactId || ''), voiceText: String(meta.voiceText || '') };
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(AUDIO_STORE, 'readwrite');
+      tx.objectStore(AUDIO_STORE).put(record);
+      tx.oncomplete = resolve; tx.onerror = () => reject(tx.error || new Error('语音文件本机保存失败')); tx.onabort = () => reject(tx.error || new Error('语音文件保存中断'));
+    });
+    return record;
   }
-  function stopPlayback() {
-    if (activeAudio) { activeAudio.pause(); activeAudio.src = ''; activeAudio = null; }
-    if (activeAudioUrl) { URL.revokeObjectURL(activeAudioUrl); activeAudioUrl = ''; }
-    if (activePlayButton) { activePlayButton.classList.remove('is-playing'); activePlayButton.textContent = '♫ 转语音'; activePlayButton = null; }
+  async function getAudioRecord(id) {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const req = db.transaction(AUDIO_STORE, 'readonly').objectStore(AUDIO_STORE).get(String(id || ''));
+      req.onsuccess = () => resolve(req.result || null); req.onerror = () => reject(req.error || new Error('语音文件读取失败'));
+    });
+  }
+  async function createVoiceMessage(text, contactId) {
+    await configReady;
+    const clean = cleanSpeechText(text);
+    const result = await synthesize(clean, contactId);
+    const record = await storeAudioBlob(result.blob, { durationMs: result.durationMs, contactId, voiceText: clean });
+    return { kind: 'voice', voiceAudioId: record.id, voiceDurationMs: record.durationMs, voiceText: clean, text: '[语音消息]' };
   }
   function cleanSpeechText(value) {
     return String(value || '')
@@ -317,156 +259,139 @@
       .replace(/^\s*消息(?:真实)?时间\s*[：:][^\r\n]*$/gm, '')
       .trim();
   }
-  async function playMessage(index, button) {
+  function splitVoiceSegments(value, forceVoice = false) {
+    const raw = String(value == null ? '' : value).replace(/\r\n?/g, '\n');
+    const hasExplicitVoiceMarkers = /\[\[LR_VOICE\]\][\s\S]*?\[\[\/LR_VOICE\]\]/i.test(raw);
+    if (forceVoice && !hasExplicitVoiceMarkers) { const text = cleanSpeechText(raw); return text ? [{ kind: 'voice', text }] : []; }
+    const out = [], re = /\[\[LR_VOICE\]\]([\s\S]*?)\[\[\/LR_VOICE\]\]/gi;
+    let last = 0, match;
+    while ((match = re.exec(raw))) {
+      const before = cleanSpeechText(raw.slice(last, match.index));
+      const spoken = cleanSpeechText(match[1]);
+      if (before) out.push({ kind: 'text', text: before });
+      if (spoken) out.push({ kind: 'voice', text: spoken });
+      last = re.lastIndex;
+    }
+    const tail = cleanSpeechText(raw.slice(last));
+    if (tail) out.push({ kind: 'text', text: tail });
+    return out.length ? out : (cleanSpeechText(raw) ? [{ kind: 'text', text: cleanSpeechText(raw) }] : []);
+  }
+  async function buildSingleAssistantMessages(rawText, contactId, enabled) {
+    await configReady;
+    const segments = splitVoiceSegments(rawText);
+    if (!enabled) return [{ role: 'assistant', text: segments.map(s => s.text).join('\n\n'), at: Date.now() }].filter(m => m.text);
+    const out = [], voiceBatchId = makeId('voice_reply'); let voiceCount = 0, failure = '';
+    for (const segment of segments) {
+      if (segment.kind === 'voice' && voiceCount < 1 && config.apiKey) {
+        try {
+          const payload = await createVoiceMessage(segment.text, contactId);
+          out.push({ role: 'assistant', ...payload, voiceBatchId, at: Date.now() }); voiceCount++;
+        } catch (error) {
+          failure = failure || String(error?.message || error);
+          out.push({ role: 'assistant', text: segment.text, voiceBatchId, at: Date.now() });
+        }
+      } else {
+        out.push({ role: 'assistant', text: segment.text, voiceBatchId, at: Date.now() });
+        if (segment.kind === 'voice' && !config.apiKey) failure = failure || '尚未配置 MiniMax API Key';
+      }
+    }
+    return { messages: out, voiceFailure: failure };
+  }
+  function formatDuration(durationMs) {
+    const seconds = Math.max(0, Math.round((Number(durationMs) || 0) / 1000));
+    return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+  }
+  function renderVoicePlayer(audioId, durationMs) {
+    if (!audioId) return '<span class="lr-voice-file-missing">语音文件不可用</span>';
+    return `<button type="button" class="lr-voice-player" data-lr-voice-audio-id="${esc(audioId)}" aria-label="播放角色语音"><span class="lr-voice-play-icon">▶</span><span class="lr-voice-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="lr-voice-player-label">语音消息</span><span class="lr-voice-duration">${formatDuration(durationMs)}</span></button>`;
+  }
+  function resetPlayerButton(button) {
+    if (!button) return;
+    button.disabled = false; button.classList.remove('is-playing');
+    const icon = button.querySelector('.lr-voice-play-icon'); if (icon) icon.textContent = '▶';
+    const label = button.querySelector('.lr-voice-player-label'); if (label) label.textContent = '语音消息';
+  }
+  function stopPlayback() {
+    if (activeAudio) { activeAudio.pause(); activeAudio.src = ''; activeAudio = null; }
+    if (activeAudioUrl) { URL.revokeObjectURL(activeAudioUrl); activeAudioUrl = ''; }
+    resetPlayerButton(activePlayButton); activePlayButton = null;
+  }
+  async function playBlob(blob, button) {
+    stopPlayback();
+    const url = URL.createObjectURL(blob), audio = new Audio(url);
+    activeAudioUrl = url; activeAudio = audio; activePlayButton = button || null;
+    if (button) {
+      button.classList.add('is-playing'); button.disabled = false;
+      const icon = button.querySelector('.lr-voice-play-icon'); if (icon) icon.textContent = 'Ⅱ';
+      const label = button.querySelector('.lr-voice-player-label'); if (label) label.textContent = '正在播放';
+    }
+    const finish = () => {
+      if (activeAudio === audio) activeAudio = null;
+      try { audio.pause(); } catch (_) {}
+      URL.revokeObjectURL(url); if (activeAudioUrl === url) activeAudioUrl = '';
+      if (activePlayButton === button) activePlayButton = null;
+      resetPlayerButton(button);
+    };
+    audio.addEventListener('ended', finish, { once: true }); audio.addEventListener('error', finish, { once: true });
+    try { await audio.play(); } catch (error) { finish(); throw new Error('浏览器无法播放语音：' + (error?.message || '请重试')); }
+  }
+  async function playStoredVoice(audioId, button) {
     if (activeAudio && activePlayButton === button) { stopPlayback(); return; }
-    const bridge = window.LRGroupChatHost;
-    const contactId = String(bridge?.getActiveChatContactId?.() || '');
-    const thread = bridge?.getChatThreads?.()?.[contactId];
-    const message = Array.isArray(thread) ? thread[Number(index)] : null;
-    if (!message || message.role !== 'assistant') return;
     try {
       button.disabled = true;
-      button.textContent = '正在合成…';
-      const clean = cleanSpeechText(message.text);
-      const blob = await synthesize(clean, contactId);
+      let blob = null;
+      if (String(audioId || '').startsWith('att:')) {
+        blob = await window.LRChatInteractionV11?.loadAttachmentBlob?.(String(audioId).slice(4));
+      } else {
+        const record = await getAudioRecord(audioId); blob = record?.blob || null;
+      }
+      if (!blob) throw new Error('找不到这段语音文件。请确认仍在生成它的浏览器，或从包含语音附件的完整备份恢复。');
       await playBlob(blob, button);
-    } catch (error) {
-      button.textContent = '♫ 转语音';
-      notify('语音播放失败：' + (error?.message || error));
-    } finally { button.disabled = false; }
+    } catch (error) { resetPlayerButton(button); notify('语音播放失败：' + (error?.message || error)); }
   }
-  async function playGroupMessage(messageId, button) {
-    if (activeAudio && activePlayButton === button) { stopPlayback(); return; }
-    try {
-      const bridge = window.LRGroupChatActions;
-      const groupId = String(bridge?.getActiveGroupId?.() || '');
-      if (!groupId || typeof bridge?.getRecentMessages !== 'function') throw new Error('群聊消息读取接口尚未加载');
-      const messages = await bridge.getRecentMessages(groupId, 120);
-      const message = (Array.isArray(messages) ? messages : []).find(item => String(item.id) === String(messageId));
-      if (!message || message.senderType === 'user' || (message.kind && message.kind !== 'text')) return;
-      button.disabled = true;
-      button.textContent = '正在合成…';
-      const blob = await synthesize(cleanSpeechText(message.text), String(message.senderId || ''));
-      await playBlob(blob, button);
-    } catch (error) {
-      button.textContent = '♫ 转语音';
-      notify('群聊语音播放失败：' + (error?.message || error));
-    } finally { button.disabled = false; }
+  function readSingleChatPermissions() {
+    try { const raw = localStorage.getItem(SINGLE_CHAT_PERMISSION_KEY), value = raw ? JSON.parse(raw) : {}; return value && typeof value === 'object' && !Array.isArray(value) ? value : {}; }
+    catch (error) { console.warn('[LOVE RECORD voice] single permission read failed', error); return {}; }
   }
-  function decorateGroupMessages() {
-    const root = $('lrGroupMessages');
-    if (!root) return;
-    if (root.dataset.allowVoiceMessages !== '1') { root.querySelectorAll('.lr-group-tts-button').forEach(button => button.remove()); return; }
-    root.querySelectorAll('.lr-group-message-row.is-character[data-group-message-id]').forEach(row => {
-      const bubble = row.querySelector('.lr-group-message-bubble');
-      if (!bubble || bubble.querySelector('.lr-group-tts-button') || bubble.querySelector('.lr-group-order-card,.lr-group-transfer-card,.lr-group-chat-image,.lr-group-sticker-image')) return;
-      const button = document.createElement('button');
-      button.type = 'button'; button.className = 'lr-chat-tts-button lr-group-tts-button';
-      button.dataset.lrGroupTtsId = row.dataset.groupMessageId;
-      button.textContent = '♫ 转语音'; button.setAttribute('aria-label', '播放这条群聊角色消息的语音');
-      bubble.appendChild(button);
-    });
+  function singleChatVoiceAllowed(contactId) {
+    const id = String(contactId || ''); if (!id) return false;
+    const meta = window.LRGroupChatHost?.getChatMeta?.(id);
+    if (typeof meta?.allowVoiceMessages === 'boolean') return meta.allowVoiceMessages;
+    const permissions = readSingleChatPermissions();
+    return Object.prototype.hasOwnProperty.call(permissions, id) && permissions[id] === true;
   }
-
+  function setChatVoicePermission(contactId, allowed) {
+    const id = String(contactId || ''); if (!id) throw new Error('没有选择聊天联系人');
+    const permissions = readSingleChatPermissions(); permissions[id] = allowed === true;
+    try { localStorage.setItem(SINGLE_CHAT_PERMISSION_KEY, JSON.stringify(permissions)); }
+    catch (error) { console.warn('[LOVE RECORD voice] permission mirror save failed; contact metadata is canonical', error); }
+    return permissions[id];
+  }
   async function testVoice() {
     try {
       await saveFromForm();
-      const button = $('lrMiniMaxTestVoice');
-      if (button) { button.disabled = true; button.textContent = '正在测试…'; }
-      const blob = await synthesize('你好，这是一段 MiniMax 语音连接测试。', '');
-      await playBlob(blob, null);
-      notify('MiniMax 语音合成成功 ♡');
-    } catch (error) {
-      notify('测试失败：' + (error?.message || error));
-    } finally {
-      const button = $('lrMiniMaxTestVoice');
-      if (button) { button.disabled = false; button.textContent = '试听并测试连接'; }
-    }
-  }
-  function readSingleChatPermissions() {
-    try {
-      const raw = localStorage.getItem(SINGLE_CHAT_PERMISSION_KEY);
-      const value = raw ? JSON.parse(raw) : {};
-      return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
-    } catch (error) {
-      console.warn('[LOVE RECORD voice] single-chat permission read failed', error);
-      return {};
-    }
-  }
-  function singleChatVoiceAllowed(contactId) {
-    const id = String(contactId || '');
-    if (!id) return false;
-    const permissions = readSingleChatPermissions();
-    if (Object.prototype.hasOwnProperty.call(permissions, id)) return permissions[id] === true;
-    const bridge = window.LRGroupChatHost;
-    return bridge?.getChatMeta?.(id)?.allowVoiceMessages === true;
-  }
-  function setChatVoicePermission(contactId, allowed) {
-    const id = String(contactId || '');
-    if (!id) throw new Error('没有选择聊天联系人');
-    const permissions = readSingleChatPermissions();
-    permissions[id] = allowed === true;
-    try {
-      localStorage.setItem(SINGLE_CHAT_PERMISSION_KEY, JSON.stringify(permissions));
-    } catch (error) {
-      // The full contact metadata record is also persisted by chat settings.
-      // Clear an older mirror entry so it cannot override the verified metadata value.
-      try { localStorage.removeItem(SINGLE_CHAT_PERMISSION_KEY); } catch (_) {}
-      console.warn('[LOVE RECORD voice] single-chat permission mirror save failed; metadata remains the fallback', error);
-    }
-    decorateAssistantMessages();
-    return permissions[id];
-  }
-
-  function decorateAssistantMessages() {
-    const root = $('chatMessages');
-    if (!root) return;
-    const bridge = window.LRGroupChatHost;
-    const contactId = String(window.__lrGetActiveChatContactId?.() || bridge?.getActiveChatContactId?.() || '');
-    const allowed = singleChatVoiceAllowed(contactId);
-    if (!allowed) { root.querySelectorAll('.lr-chat-tts-button').forEach(button => button.remove()); return; }
-    const seen = new Set();
-    root.querySelectorAll('.chat-message-row.ai[data-lr-message-index]').forEach(row => {
-      const index = String(row.dataset.lrMessageIndex || '');
-      if (!index || row.classList.contains('lr-narration-row') || row.classList.contains('lr-chat-sticker-row') || seen.has(index)) return;
-      seen.add(index);
-      const bubble = row.querySelector('.chat-bubble.ai');
-      if (!bubble || bubble.querySelector('.lr-chat-tts-button') || bubble.querySelector('.lr-order-card-compact')) return;
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'lr-chat-tts-button';
-      button.dataset.lrTtsIndex = index;
-      button.textContent = '♫ 转语音';
-      button.setAttribute('aria-label', '播放这条角色消息的语音');
-      bubble.appendChild(button);
-    });
+      const button = $('lrMiniMaxTestVoice'); if (button) { button.disabled = true; button.textContent = '正在测试…'; }
+      const result = await synthesize('你好，这是一段 MiniMax 语音连接测试。', '');
+      await playBlob(result.blob, null); notify('MiniMax 语音合成成功 ♡');
+    } catch (error) { notify('测试失败：' + (error?.message || error)); }
+    finally { const button = $('lrMiniMaxTestVoice'); if (button) { button.disabled = false; button.textContent = '试听并测试连接'; } }
   }
   function setupSettingsAccordions() {
     const wrap = (card, title, subtitle, id) => {
       if (!card || card.querySelector(':scope > details.lr-settings-fold')) return;
-      const details = document.createElement('details');
-      details.className = 'lr-settings-fold';
-      details.id = id;
-      details.open = false;
+      const details = document.createElement('details'); details.className = 'lr-settings-fold'; details.id = id; details.open = false;
       const summary = document.createElement('summary');
       summary.innerHTML = '<span class="lr-settings-fold-icon">⌄</span><span class="lr-settings-fold-copy"><strong>' + esc(title) + '</strong><small>' + esc(subtitle) + '</small></span><span class="lr-settings-fold-state">展开</span>';
-      const content = document.createElement('div');
-      content.className = 'lr-settings-fold-content';
+      const content = document.createElement('div'); content.className = 'lr-settings-fold-content';
       while (card.firstChild) content.appendChild(card.firstChild);
-      details.append(summary, content);
-      card.appendChild(details);
-      details.addEventListener('toggle', () => {
-        const state = details.querySelector('.lr-settings-fold-state');
-        if (state) state.textContent = details.open ? '收起' : '展开';
-      });
+      details.append(summary, content); card.appendChild(details);
+      details.addEventListener('toggle', () => { const state = details.querySelector('.lr-settings-fold-state'); if (state) state.textContent = details.open ? '收起' : '展开'; });
     };
     wrap($('apiCard'), '聊天 API 设置', '聊天模型 · API 站点 · 模型温度', 'lrChatApiFold');
-    wrap($('lrMiniMaxVoiceCard'), 'MiniMax 语音 API', '角色语音合成 · 联系人专属音色', 'lrMiniMaxVoiceFold');
+    wrap($('lrMiniMaxVoiceCard'), 'MiniMax 语音 API', '角色语音生成 · 联系人专属音色', 'lrMiniMaxVoiceFold');
   }
-
   function bindSettings() {
-    const root = $('settingsAI');
-    if (!root || root.dataset.lrMiniMaxBound) return;
+    const root = $('settingsAI'); if (!root || root.dataset.lrMiniMaxBound) return;
     root.dataset.lrMiniMaxBound = '1';
     $('lrMiniMaxSave')?.addEventListener('click', async () => {
       const button = $('lrMiniMaxSave');
@@ -480,20 +405,17 @@
     keyInput?.addEventListener('input', () => { keyInput.dataset.lrSavedMask = '0'; });
     keyInput?.addEventListener('blur', () => { if (!keyInput.value.trim() && config.apiKey) { keyInput.value = SAVED_KEY_MASK; keyInput.dataset.lrSavedMask = '1'; keyInput.placeholder = '已保存 Key；点此输入可更换'; } });
     $('lrMiniMaxTestVoice')?.addEventListener('click', testVoice);
-    $('lrMiniMaxContactSelect')?.addEventListener('change', () => { syncContactVoiceInput(); });
+    $('lrMiniMaxContactSelect')?.addEventListener('change', syncContactVoiceInput);
     $('lrMiniMaxContactVoiceId')?.addEventListener('input', scheduleContactVoiceSave);
-    $('lrMiniMaxContactVoiceId')?.addEventListener('change', () => { if (contactVoiceSaveTimer) clearTimeout(contactVoiceSaveTimer); contactVoiceSaveTimer = null; saveContactVoice(true).catch(error => notify('联系人音色保存失败：' + (error?.message || error))); });
-    $('lrMiniMaxContactVoiceId')?.addEventListener('blur', () => { if (contactVoiceSaveTimer) clearTimeout(contactVoiceSaveTimer); contactVoiceSaveTimer = null; saveContactVoice(true).catch(error => notify('联系人音色保存失败：' + (error?.message || error))); });
+    ['change', 'blur'].forEach(type => $('lrMiniMaxContactVoiceId')?.addEventListener(type, () => {
+      if (contactVoiceSaveTimer) clearTimeout(contactVoiceSaveTimer); contactVoiceSaveTimer = null;
+      saveContactVoice(true).catch(error => notify('联系人音色保存失败：' + (error?.message || error)));
+    }));
     [['lrMiniMaxSpeed','lrMiniMaxSpeedValue',v => Number(v).toFixed(1) + '×'],['lrMiniMaxVolume','lrMiniMaxVolumeValue',v => Number(v).toFixed(1)],['lrMiniMaxPitch','lrMiniMaxPitchValue',v => String(v)]].forEach(([inputId, outputId, format]) => {
-      const input = $(inputId), output = $(outputId);
-      if (input && output) input.addEventListener('input', () => { output.textContent = format(input.value); });
+      const input = $(inputId), output = $(outputId); if (input && output) input.addEventListener('input', () => { output.textContent = format(input.value); });
     });
-    $('lrMiniMaxSaveContactVoice')?.addEventListener('click', async () => {
-      try { await saveContactVoice(); } catch (error) { notify(error?.message || error); }
-    });
-    root.addEventListener('focusin', event => {
-      if (event.target?.id === 'lrMiniMaxContactSelect') fillContactSelect();
-    });
+    $('lrMiniMaxSaveContactVoice')?.addEventListener('click', async () => { try { await saveContactVoice(); } catch (error) { notify(error?.message || error); } });
+    root.addEventListener('focusin', event => { if (event.target?.id === 'lrMiniMaxContactSelect') fillContactSelect(); });
   }
   function injectStyles() {
     if ($('lrChatVoiceStyles')) return;
@@ -538,74 +460,74 @@
       #settingsAI .lr-minimax-toggle{display:flex!important;align-items:center;gap:9px;margin-top:14px!important;color:var(--ink,#302b33)!important}
       #settingsAI .lr-minimax-toggle input{width:17px;height:17px;accent-color:var(--lr-accent,#a78db8)}
       #settingsAI .lr-minimax-note{font-size:10px;line-height:1.75;color:var(--muted,#8f8792);margin:12px 0 0}
-      #lrGroupConversation .lr-chat-tts-button{display:flex;align-items:center;gap:5px;margin-top:8px;padding:5px 10px;border:1px solid var(--lr-accent-border,rgba(180,157,192,.35));border-radius:999px;background:var(--lr-accent-soft,rgba(180,157,192,.12));color:var(--lr-accent,#9a7aaa);font-size:10px;line-height:1.2;cursor:pointer}
-      #lrGroupConversation .lr-chat-tts-button.is-playing{background:var(--lr-accent,#a78db8);color:#fff}
-      #chat .chat-bubble.ai .lr-chat-tts-button{display:flex;align-items:center;gap:5px;margin-top:9px;padding:5px 10px;border:1px solid var(--lr-accent-border,rgba(180,157,192,.35));border-radius:999px;background:var(--lr-accent-soft,rgba(180,157,192,.12));color:var(--lr-accent,#9a7aaa);font-size:10px;line-height:1.2;cursor:pointer}
-      #chat .chat-bubble.ai .lr-chat-tts-button.is-playing{background:var(--lr-accent,#a78db8);color:#fff}
-      #chat .chat-bubble.ai .lr-chat-tts-button:disabled{opacity:.6}
-      body.lr-theme-dark #settingsAI .lr-minimax-card{background:rgba(25,23,29,.82);border-color:rgba(255,255,255,.12);color:#eee9f1}
-      body.lr-theme-dark #settingsAI .lr-minimax-card input:not([type=checkbox]),body.lr-theme-dark #settingsAI .lr-minimax-card select,body.lr-theme-dark #settingsAI .lr-minimax-status{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.14);color:#eee9f1}
-      @media(max-width:380px){#settingsAI .lr-settings-fold>summary{padding:13px 14px}#settingsAI .lr-settings-fold-content{padding:0 14px 14px}}
+      .lr-voice-player{display:inline-flex;align-items:center;gap:10px;min-width:154px;max-width:230px;width:auto;padding:9px 12px;border:1px solid var(--lr-accent-border,rgba(180,157,192,.35));border-radius:14px;background:var(--lr-accent-soft,rgba(180,157,192,.12));color:var(--lr-accent,#8d709d);font:inherit;cursor:pointer;text-align:left;box-shadow:none}
+      .lr-voice-player:disabled{opacity:.65;cursor:wait}.lr-voice-player.is-playing{background:var(--lr-accent,#a78db8);border-color:var(--lr-accent,#a78db8);color:#fff}
+      .lr-voice-play-icon{width:25px;height:25px;flex:none;display:grid;place-items:center;border-radius:50%;background:rgba(255,255,255,.75);color:var(--lr-accent,#8d709d);font-size:11px}
+      .lr-voice-wave{display:flex;align-items:center;gap:2px;height:18px;flex:none}.lr-voice-wave i{display:block;width:2px;border-radius:3px;background:currentColor;height:6px;opacity:.75}.lr-voice-wave i:nth-child(2),.lr-voice-wave i:nth-child(5){height:12px}.lr-voice-wave i:nth-child(3){height:16px}.lr-voice-wave i:nth-child(4){height:9px}
+      .lr-voice-player.is-playing .lr-voice-wave i{animation:lrVoiceWave .7s ease-in-out infinite alternate}.lr-voice-player.is-playing .lr-voice-wave i:nth-child(2n){animation-delay:.2s}.lr-voice-player.is-playing .lr-voice-wave i:nth-child(3n){animation-delay:.35s}
+      @keyframes lrVoiceWave{to{transform:scaleY(.45);opacity:.5}}
+      .lr-voice-player-label{font-size:12px;font-weight:600;white-space:nowrap}.lr-voice-duration{margin-left:auto;font-size:10px;opacity:.75;font-variant-numeric:tabular-nums;white-space:nowrap}
+      .lr-voice-file-missing{font-size:11px;color:var(--muted,#92859a)}
+      #chat .chat-bubble.ai:has(.lr-voice-player){padding:7px 9px!important}.lr-group-message-bubble:has(.lr-voice-player){padding:7px 9px!important}
+      body.lr-theme-dark .lr-voice-player{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.18);color:#e8dcef}body.lr-theme-dark .lr-voice-play-icon{background:rgba(255,255,255,.16);color:inherit}
+      @media(prefers-reduced-motion:reduce){.lr-voice-player.is-playing .lr-voice-wave i{animation:none}}
     `;
     document.head.appendChild(style);
   }
-  function autoSpeakLatest(event) {
+  function autoPlayLatestSingle(event) {
     if (!config.autoSpeak) return;
-    const id = String(event?.detail?.contactId || '');
-    const bridge = window.LRGroupChatHost;
-    if (!id || String(bridge?.getActiveChatContactId?.() || '') !== id || bridge?.getChatMeta?.(id)?.allowVoiceMessages !== true) return;
-    setTimeout(async () => {
-      try {
-        const items = bridge?.getChatThreads?.()?.[id];
-        const last = Array.isArray(items) ? [...items].reverse().find(item => item && item.role === 'assistant' && item.text && (!item.kind || item.kind === 'text')) : null;
-        if (!last) return;
-        const blob = await synthesize(cleanSpeechText(last.text), id);
-        await playBlob(blob, null);
-      } catch (error) { notify('自动语音播放失败：' + (error?.message || error)); }
-    }, 280);
+    const id = String(event?.detail?.contactId || ''), bridge = window.LRGroupChatHost;
+    if (!id || String(bridge?.getActiveChatContactId?.() || '') !== id || !singleChatVoiceAllowed(id)) return;
+    const items = bridge?.getChatThreads?.()?.[id];
+    if (!Array.isArray(items)) return;
+    const latestBatch = [...items].reverse().find(item => item?.role === 'assistant' && item.voiceBatchId)?.voiceBatchId;
+    const last = latestBatch
+      ? [...items].reverse().find(item => item?.role === 'assistant' && item.voiceBatchId === latestBatch && item.kind === 'voice' && item.voiceAudioId)
+      : ([...items].reverse().find(item => item?.role === 'assistant')?.kind === 'voice' ? [...items].reverse().find(item => item?.role === 'assistant') : null);
+    if (last) setTimeout(() => playStoredVoice(last.voiceAudioId, null).catch(() => {}), 250);
   }
-
   function init() {
     injectStyles(); setupSettingsAccordions(); bindSettings(); configReady = readConfig();
-    const messages = $('chatMessages');
-    if (messages && window.MutationObserver) new MutationObserver(decorateAssistantMessages).observe(messages, { childList:true, subtree:true });
-    window.addEventListener('lr-single-chat-rendered', decorateAssistantMessages);
-    window.addEventListener('lr-contact-meta-updated', decorateAssistantMessages);
-    const groupMessages = $('lrGroupMessages');
-    if (groupMessages && window.MutationObserver) new MutationObserver(decorateGroupMessages).observe(groupMessages, { childList:true, subtree:true });
-    decorateAssistantMessages(); decorateGroupMessages();
-    const chat = $('chat');
-    if (chat && window.MutationObserver) new MutationObserver(() => { decorateAssistantMessages(); decorateGroupMessages(); }).observe(chat, { childList:true, subtree:true });
     document.addEventListener('click', event => {
-      const groupButton = event.target.closest('[data-lr-group-tts-id]');
-      if (groupButton) { event.preventDefault(); playGroupMessage(groupButton.dataset.lrGroupTtsId, groupButton); return; }
-      const button = event.target.closest('[data-lr-tts-index]');
-      if (button) { event.preventDefault(); playMessage(button.dataset.lrTtsIndex, button); }
+      const button = event.target?.closest?.('[data-lr-voice-audio-id]');
+      if (!button) return;
+      event.preventDefault(); event.stopPropagation();
+      playStoredVoice(button.dataset.lrVoiceAudioId || button.getAttribute('data-lr-voice-audio-id'), button);
     });
-    window.addEventListener('lr-chat-response-complete', autoSpeakLatest);
+    window.addEventListener('lr-chat-response-complete', autoPlayLatestSingle);
     window.addEventListener('lr-group-chat-turn-complete', async event => {
       if (!config.autoSpeak) return;
       const groupId = String(event?.detail?.groupId || ''), bridge = window.LRGroupChatActions;
       if (!groupId || String(bridge?.getActiveGroupId?.() || '') !== groupId) return;
-      const activeGroup = await bridge.getGroup?.(groupId);
-      if (activeGroup?.allowVoiceMessages !== true) return;
-      setTimeout(async () => {
-        try {
-          const rows = await bridge.getRecentMessages(groupId, 120);
-          const last = [...(Array.isArray(rows) ? rows : [])].reverse().find(message => message.senderType !== 'user' && (!message.kind || message.kind === 'text'));
-          if (last) await playBlob(await synthesize(cleanSpeechText(last.text), String(last.senderId || '')), null);
-        } catch (error) { notify('群聊自动语音播放失败：' + (error?.message || error)); }
-      }, 300);
+      const group = await bridge.getGroup?.(groupId); if (group?.allowVoiceMessages !== true) return;
+      const fetchedRows = await bridge.getRecentMessages?.(groupId, 120);
+      const rows = Array.isArray(fetchedRows) ? fetchedRows : [];
+      const requestedTurnId = String(event?.detail?.turnId || '');
+      const latestTurnId = requestedTurnId || rows.at(-1)?.turnId;
+      const latest = latestTurnId
+        ? [...rows].reverse().find(m => m.senderType === 'character' && m.kind === 'voice' && m.voiceAudioId && m.turnId === latestTurnId)
+        : null;
+      if (latest) setTimeout(() => playStoredVoice(latest.voiceAudioId, null).catch(() => {}), 250);
     });
     document.addEventListener('visibilitychange', () => { if (document.hidden) stopPlayback(); });
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once:true });
-  else init();
+
   window.LRMiniMaxVoice = {
+    ready: () => configReady,
     getStatus: () => ({ configured: !!config.apiKey, model: config.ttsModel }),
+    isConfigured: () => !!config.apiKey,
+    isSingleVoiceEnabled: contactId => singleChatVoiceAllowed(contactId),
     setChatVoicePermission,
-    decorateChatMessages: decorateAssistantMessages,
+    splitVoiceSegments,
+    createVoiceMessage,
+    buildSingleAssistantMessages,
+    renderVoicePlayer,
+    playStoredVoice,
+    decorateChatMessages: () => {},
     stop: stopPlayback,
-    playText: async (text, contactId) => playBlob(await synthesize(text, contactId || ''), null)
+    playText: async (text, contactId) => { const result = await synthesize(text, contactId || ''); await playBlob(result.blob, null); }
   };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
+  else init();
 })();
