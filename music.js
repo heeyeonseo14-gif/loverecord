@@ -1,11 +1,11 @@
-/* LOVE RECORD MUSIC V7 · built-in shared music service · immersive player, synced LRC lyrics, listen together */
+/* LOVE RECORD MUSIC V8 · interactive listening room · immersive player, synced LRC lyrics, listen together */
 (()=>{'use strict';
 const DB='love-record-music-v1',STORE='tracks',META='meta';
 const SOURCES=['netease','joox','bilibili'];
 const MUSIC_API='https://music-api.gdstudio.xyz/api.php';
 // Shared LOVE RECORD music proxy. Change this single constant only when the developer migrates the service.
 const MUSIC_PROXY_API='https://love-record-music-proxy.vercel.app/api/music';
-let db,audio,tracks=[],current=null,queue=[],history=[],objectUrl=null,onlineResults=[],coverData='',lyricsLines=[],activeLyricIndex=-1,togetherIds=[],playRequestId=0,fallbackNoticeShown=false;
+let db,audio,tracks=[],current=null,queue=[],history=[],objectUrl=null,onlineResults=[],coverData='',lyricsLines=[],activeLyricIndex=-1,togetherIds=[],togetherConfig={selfPersonaId:'',selfAvatar:'',contactAvatar:'',contactAvatarForId:'',syncContactAvatar:true},togetherMessages=[],togetherReplyBusy=false,togetherRoomNotice='',playRequestId=0,fallbackNoticeShown=false;
 let resolveMusicLibraryReady;const musicLibraryReady=new Promise(resolve=>{resolveMusicLibraryReady=resolve});
 const $=id=>document.getElementById(id);
 function req(r){return new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
@@ -90,6 +90,7 @@ function updateLabels(t){
  $('musicNowArtist').textContent=t?(t.artist||t.source||'音乐'):'从你的音乐库选择一首歌';
  applyPlayerCover(coverData);
  publishMusicState();
+ updateTogetherPlaybackStatus();
 }
 function setButtons(){
  const playing=!audio.paused;
@@ -376,47 +377,81 @@ async function importLyrics(file){
   lyricsLines=parsed;activeLyricIndex=-1;renderLyrics();toast('歌词已保存，可以跟随歌曲滚动 ♡');
  }catch(e){toast('歌词导入失败：'+e.message)}
 }
+function safeMusicContactMeta(id){
+ try{if(typeof window.chatMeta==='function')return window.chatMeta(String(id))||{}}catch{}
+ try{
+  const all=JSON.parse(localStorage.getItem('love-record-chat-meta-v2')||localStorage.getItem('love-record-chat-meta-v1')||'{}')||{};
+  return all[String(id)]||{};
+ }catch{return {}}
+}
 function readPeopleForMusic(){
  let people=[];
- // The main app already keeps contacts in memory. Do not parse the entire
- // settings payload on every invite tap unless the in-memory list is absent.
- try{if(typeof state!=='undefined'&&Array.isArray(state.people))people=state.people}catch{}
- if(!people.length){
-  try{
-   const saved=JSON.parse(localStorage.getItem('yanyan-love-settings-v5')||'{}');
-   if(Array.isArray(saved.people))people=saved.people;
-  }catch{}
- }
+ try{const host=window.LRGroupChatHost;if(host&&typeof host.getPeople==='function')people=host.getPeople()}catch{}
+ try{if(!people.length&&typeof state!=='undefined'&&Array.isArray(state.people))people=state.people}catch{}
+ if(!people.length){try{const saved=JSON.parse(localStorage.getItem('yanyan-love-settings-v5')||'{}');if(Array.isArray(saved.people))people=saved.people}catch{}}
  let ids=[];
  try{if(typeof readChatContacts==='function')ids=readChatContacts()}catch{}
- if(!Array.isArray(ids)||!ids.length){
-  try{
-   const savedIds=JSON.parse(localStorage.getItem('love-record-chat-contacts-v2')||'[]');
-   if(Array.isArray(savedIds))ids=savedIds;
-  }catch{}
- }
- // Read contact metadata once, rather than reparsing the same storage item
- // separately for every person.
- let metas={};
- try{metas=JSON.parse(localStorage.getItem('love-record-chat-meta-v1')||'{}')||{}}catch{}
+ if(!Array.isArray(ids)||!ids.length){try{const savedIds=JSON.parse(localStorage.getItem('love-record-chat-contacts-v2')||'[]');if(Array.isArray(savedIds))ids=savedIds}catch{}}
  const idSet=new Set((Array.isArray(ids)?ids:[]).map(String));
- return people.filter(p=>p&&p.id!=null&&(!idSet.size||idSet.has(String(p.id)))).map(p=>({
-  id:String(p.id),name:metas[p.id]?.remark||p.name||'未命名联系人',
-  role:p.role||p.personality||'联系人',avatar:metas[p.id]?.avatar||p.avatar||''
- }));
+ return people.filter(p=>p&&p.id!=null&&(!idSet.size||idSet.has(String(p.id)))).map(p=>{
+  const meta=safeMusicContactMeta(p.id);
+  return {id:String(p.id),name:meta.remark||p.name||'未命名联系人',role:p.role||p.personality||p.persona||'联系人',avatar:meta.avatar||p.avatar||''};
+ });
+}
+function readSelfPersonasForMusic(){
+ try{const host=window.LRGroupChatHost;if(host&&typeof host.getSelfPersonas==='function'){const list=host.getSelfPersonas();if(Array.isArray(list))return list}}catch{}
+ try{if(typeof state!=='undefined'&&Array.isArray(state.selfPersonas))return state.selfPersonas}catch{}
+ try{const saved=JSON.parse(localStorage.getItem('yanyan-love-settings-v5')||'{}');if(Array.isArray(saved.selfPersonas))return saved.selfPersonas}catch{}
+ return [];
+}
+function selectedMusicPersona(){
+ const list=readSelfPersonasForMusic();
+ return list.find(p=>String(p.id)===String(togetherConfig.selfPersonaId||''))||null;
+}
+function defaultMusicPersonaId(){
+ if(togetherConfig.selfPersonaId&&readSelfPersonasForMusic().some(p=>String(p.id)===String(togetherConfig.selfPersonaId)))return String(togetherConfig.selfPersonaId);
+ try{
+  const host=window.LRGroupChatHost,activeId=host?.getActiveChatContactId?.(),meta=activeId?host?.getChatMeta?.(activeId):null;
+  if(meta?.personaId&&readSelfPersonasForMusic().some(p=>String(p.id)===String(meta.personaId)))return String(meta.personaId);
+ }catch{}
+ const list=readSelfPersonasForMusic();return list.length===1?String(list[0].id):'';
+}
+function getMusicUserName(){
+ const persona=selectedMusicPersona();if(persona?.name)return String(persona.name).trim()||'我';
+ try{if(typeof state!=='undefined'&&state.name)return String(state.name).trim()||'我'}catch{}
+ try{const saved=JSON.parse(localStorage.getItem('yanyan-love-settings-v5')||'{}');if(saved.name)return String(saved.name).trim()||'我'}catch{}
+ return '我';
+}
+async function readPersonaAvatar(persona){
+ if(!persona)return '';
+ const direct=persona.avatar||persona.photo||persona.image||persona.profileImage||'';
+ if(direct)return String(direct);
+ try{await window.__lrChatStorageReady?.catch?.(()=>{});const ref=await window.LRChatImageAssets?.readReference?.('self:'+String(persona.id||''));if(typeof ref==='string'&&ref)return ref}catch{}
+ return '';
+}
+async function readContactReferenceAvatar(person){
+ if(!person)return '';
+ try{await window.__lrChatStorageReady?.catch?.(()=>{});const ref=await window.LRChatImageAssets?.readReference?.(String(person.id));if(typeof ref==='string'&&ref)return ref}catch{}
+ return '';
+}
+function fillListeningAvatar(node,src,fallback){
+ if(!node)return;node.replaceChildren();
+ if(src){const img=document.createElement('img');img.src=src;img.alt='';img.loading='lazy';node.append(img)}
+ else node.textContent=String(fallback||'♡').trim().slice(0,1)||'♡';
+}
+function makeListeningAvatarButton(type,src,fallback,label){
+ const button=document.createElement('button');button.type='button';button.className='listening-avatar-button';button.setAttribute('aria-label',label);
+ const avatar=document.createElement('span');avatar.className='listening-avatar '+(type==='self'?'listening-you':'listening-them');fillListeningAvatar(avatar,src,fallback);
+ const hint=document.createElement('span');hint.className='listening-avatar-edit';hint.textContent='✎';button.append(avatar,hint);
+ button.addEventListener('click',()=>openTogetherProfileModal(type));return button;
 }
 function renderTogetherPicker(){
  const box=$('musicTogetherContacts');if(!box)return;
  const people=readPeopleForMusic();box.innerHTML='';
- if(!people.length){
-  box.innerHTML='<div class="listening-empty"><span>♡</span><strong>还没有可以邀请的人</strong><small>先去「联系人」添加一位角色，再回来和 TA 一起听歌吧。</small></div>';
-  return;
- }
+ if(!people.length){box.innerHTML='<div class="listening-empty"><span>♡</span><strong>还没有可以邀请的人</strong><small>先去「联系人」添加一位角色，再回来和 TA 一起听歌吧。</small></div>';return}
  people.forEach(p=>{
   const label=document.createElement('label');label.className='music-together-contact listening-contact';
-  const avatar=document.createElement('span');avatar.className='music-together-avatar listening-contact-avatar';
-  if(p.avatar){const img=document.createElement('img');img.src=p.avatar;img.alt='';avatar.append(img)}
-  else avatar.textContent=(p.name||'♡').slice(0,1);
+  const avatar=document.createElement('span');avatar.className='music-together-avatar listening-contact-avatar';fillListeningAvatar(avatar,p.avatar,(p.name||'♡').slice(0,1));
   const info=document.createElement('span');info.className='listening-contact-info';
   const strong=document.createElement('strong');strong.textContent=p.name;
   const small=document.createElement('small');small.textContent=p.role;
@@ -424,12 +459,13 @@ function renderTogetherPicker(){
   const check=document.createElement('input');check.type='radio';check.name='musicTogetherPerson';check.value=p.id;check.checked=togetherIds.map(String).includes(p.id);
   label.append(avatar,info,check);box.append(label);
  });
+ const summary=$('musicTogetherSelfSummary');if(summary)summary.textContent='以「'+getMusicUserName()+'」的身份进入听歌房间';
 }
-
-function getMusicUserName(){
- try{if(typeof state!=='undefined'&&state.name)return String(state.name).trim()||'我'}catch{}
- try{const saved=JSON.parse(localStorage.getItem('yanyan-love-settings-v5')||'{}');if(saved.name)return String(saved.name).trim()||'我'}catch{}
- return '我';
+function appendListeningMessage(list,entry){
+ const row=document.createElement('div');row.className='listening-chat-message '+(entry.role==='user'?'is-user':'is-character');
+ const bubble=document.createElement('div');bubble.className='listening-chat-bubble';bubble.textContent=String(entry.text||'');
+ const time=document.createElement('time');time.textContent=new Date(Number(entry.time)||Date.now()).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'});
+ row.append(bubble,time);list.append(row);
 }
 function renderTogetherActive(){
  const box=$('musicTogetherActive'),buttonText=$('musicTogetherButtonText');
@@ -437,43 +473,156 @@ function renderTogetherActive(){
  const people=readPeopleForMusic(),person=people.find(p=>togetherIds.map(String).includes(p.id));
  if(!person){box.hidden=true;if(buttonText)buttonText.textContent='邀请 TA 进入听歌房间';return}
  box.hidden=false;if(buttonText)buttonText.textContent='更换一起听的对象';
+ const persona=selectedMusicPersona(),myName=getMusicUserName();
  const pair=document.createElement('div');pair.className='listening-pair';
  const you=document.createElement('div');you.className='listening-person';
- const myName=getMusicUserName();
- const youAvatar=document.createElement('span');youAvatar.className='listening-avatar listening-you';youAvatar.textContent=(myName||'我').slice(0,1);
- const youName=document.createElement('strong');youName.textContent=myName;
- you.append(youAvatar,youName);
+ const youAvatar=makeListeningAvatarButton('self',togetherConfig.selfAvatar,myName,'更换我的头像或自设');
+ const youName=document.createElement('strong');youName.textContent=myName;you.append(youAvatar,youName);
  const center=document.createElement('div');center.className='listening-heart-center';center.innerHTML='<span>♡</span><i></i>';
  const them=document.createElement('div');them.className='listening-person';
- const themAvatar=document.createElement('span');themAvatar.className='listening-avatar listening-them';
- if(person.avatar){const img=document.createElement('img');img.src=person.avatar;img.alt='';themAvatar.append(img)}else themAvatar.textContent=(person.name||'♡').slice(0,1);
- const themName=document.createElement('strong');themName.textContent=person.name;
- them.append(themAvatar,themName);pair.append(you,center,them);box.append(pair);
- const status=document.createElement('div');status.className='listening-room-status';
- status.innerHTML='<span class="listening-live-dots"><i></i><i></i><i></i></span><span>你们正在共享这段音乐时光</span>';
+ const hasContactOverride=togetherConfig.syncContactAvatar===false&&String(togetherConfig.contactAvatarForId||'')===person.id&&togetherConfig.contactAvatar;
+ const contactSrc=hasContactOverride?togetherConfig.contactAvatar:person.avatar;
+ const themAvatar=makeListeningAvatarButton('contact',contactSrc,'♡','更换 TA 的听歌房间头像');
+ const themName=document.createElement('strong');themName.textContent=person.name;them.append(themAvatar,themName);
+ pair.append(you,center,them);box.append(pair);
+ // Persona/contact reference images are fetched from the same image stores as the app's editors.
+ const selfAvatarNode=youAvatar.querySelector('.listening-avatar');
+ if(!togetherConfig.selfAvatar&&persona)readPersonaAvatar(persona).then(src=>{if(src&&selfAvatarNode?.isConnected)fillListeningAvatar(selfAvatarNode,src,myName)});
+ const contactAvatarNode=themAvatar.querySelector('.listening-avatar');
+ if(!hasContactOverride&&!person.avatar)readContactReferenceAvatar(person).then(src=>{if(src&&contactAvatarNode?.isConnected)fillListeningAvatar(contactAvatarNode,src,person.name)});
+ const status=document.createElement('div');status.className='listening-room-status';status.id='listeningRoomStatus';
+ const playing=!!(audio&&!audio.paused);
+ status.innerHTML='<span class="listening-live-dots"><i></i><i></i><i></i></span><span id="listeningRoomStatusText">'+(playing?'这首歌正在播放，你们一起听着 ♡':'房间已准备好，按下播放键开始听歌 ♡')+'</span>';
  box.append(status);
- const song=document.createElement('div');song.className='listening-room-song';
- song.textContent=current?`${current.title||'正在播放'}${current.artist?' · '+current.artist:''}`:'等待一首歌开始';
- box.append(song);
+ const song=document.createElement('div');song.className='listening-room-song';song.id='listeningRoomSong';
+ song.textContent=current?`${current.title||'正在播放'}${current.artist?' · '+current.artist:''}`:'等待一首歌开始';box.append(song);
+ const progress=document.createElement('div');progress.className='listening-room-progress';progress.innerHTML='<i id="listeningRoomProgressFill"></i>';box.append(progress);
  const actions=document.createElement('div');actions.className='listening-room-actions';
  const change=document.createElement('button');change.type='button';change.textContent='更换 TA';change.onclick=()=>openTogetherModal();
- const stop=document.createElement('button');stop.type='button';stop.textContent='结束一起听';stop.onclick=()=>{togetherIds=[];saveTogether();renderTogetherActive();toast('已结束你们的听歌时光')};
- actions.append(change,stop);box.append(actions);
+ const profile=document.createElement('button');profile.type='button';profile.textContent='自设与头像';profile.onclick=()=>openTogetherProfileModal('self');
+ const stop=document.createElement('button');stop.type='button';stop.textContent='结束一起听';stop.onclick=()=>{togetherIds=[];togetherMessages=[];saveTogether();renderTogetherActive();toast('已结束你们的听歌时光')};
+ actions.append(change,profile,stop);box.append(actions);
+ const chatPanel=document.createElement('section');chatPanel.className='listening-chat-panel';
+ const chatHeading=document.createElement('div');chatHeading.className='listening-chat-heading';
+ const chatTitle=document.createElement('strong');chatTitle.textContent='和 '+person.name+' 说说话';
+ const chatSub=document.createElement('span');chatSub.textContent='让这首歌成为你们的共同话题';chatHeading.append(chatTitle,chatSub);chatPanel.append(chatHeading);
+ const timeline=document.createElement('div');timeline.className='listening-chat-timeline';timeline.id='musicTogetherChatTimeline';
+ if(!togetherMessages.length){const empty=document.createElement('div');empty.className='listening-chat-empty';empty.textContent='点一颗心，或告诉 TA 这首歌让你想起了什么。';timeline.append(empty)}
+ else togetherMessages.slice(-24).forEach(entry=>appendListeningMessage(timeline,entry));
+ chatPanel.append(timeline);
+ const quick=document.createElement('div');quick.className='listening-quick-reactions';
+ [['♡','想你了'],['✦','抱抱我'],['♪','这首歌送给你']].forEach(([symbol,text])=>{const b=document.createElement('button');b.type='button';b.innerHTML='<span>'+symbol+'</span>'+text;b.disabled=togetherReplyBusy;b.onclick=()=>sendTogetherMessage(text);quick.append(b)});
+ chatPanel.append(quick);
+ const form=document.createElement('form');form.className='listening-chat-composer';
+ const input=document.createElement('input');input.id='musicTogetherMessageInput';input.maxLength=300;input.placeholder='写一句话给 TA…';input.autocomplete='off';input.disabled=togetherReplyBusy;
+ const send=document.createElement('button');send.type='submit';send.textContent=togetherReplyBusy?'…':'发送';send.disabled=togetherReplyBusy;
+ form.append(input,send);form.onsubmit=e=>{e.preventDefault();const text=input.value.trim();if(!text)return;input.value='';sendTogetherMessage(text)};chatPanel.append(form);
+ const notice=document.createElement('div');notice.className='listening-chat-notice';notice.textContent=togetherRoomNotice||'TA 会根据联系人设定和你们的聊天背景回应。';chatPanel.append(notice);
+ box.append(chatPanel);
+ if(timeline.scrollHeight>timeline.clientHeight)timeline.scrollTop=timeline.scrollHeight;
+ updateTogetherPlaybackStatus();
+}
+function updateTogetherPlaybackStatus(){
+ const status=$('listeningRoomStatusText');if(status)status.textContent=audio&&!audio.paused?'这首歌正在播放，你们一起听着 ♡':'房间已准备好，按下播放键开始听歌 ♡';
+ const song=$('listeningRoomSong');if(song)song.textContent=current?`${current.title||'正在播放'}${current.artist?' · '+current.artist:''}`:'等待一首歌开始';
+ const fill=$('listeningRoomProgressFill');if(fill){const ratio=audio&&Number.isFinite(audio.duration)&&audio.duration>0?audio.currentTime/audio.duration:0;fill.style.width=Math.max(0,Math.min(100,ratio*100))+'%'}
+}
+async function saveTogetherConfig(){
+ try{if(db)await req(db.transaction(META,'readwrite').objectStore(META).put({key:'togetherConfig',config:togetherConfig}))}catch(error){console.warn('[LOVE RECORD MUSIC] together profile save failed:',error)}
+}
+async function saveTogetherRoomMessages(){
+ const id=String(togetherIds[0]||'');if(!id)return;
+ togetherMessages=togetherMessages.slice(-60);
+ try{if(db)await req(db.transaction(META,'readwrite').objectStore(META).put({key:'togetherRoomMessages:'+id,messages:togetherMessages}))}catch(error){console.warn('[LOVE RECORD MUSIC] together messages save failed:',error)}
+}
+async function loadTogetherRoomMessages(id){
+ togetherMessages=[];togetherRoomNotice='';if(!id||!db)return;
+ try{const saved=await req(db.transaction(META).objectStore(META).get('togetherRoomMessages:'+String(id)));if(Array.isArray(saved?.messages))togetherMessages=saved.messages.slice(-60)}catch{}
+}
+async function compressTogetherAvatar(file){
+ if(!file||!file.type.startsWith('image/'))throw new Error('请选择图片文件');
+ const url=URL.createObjectURL(file);
+ try{return await new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>{try{const scale=Math.min(1,640/Math.max(img.naturalWidth,img.naturalHeight));const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);resolve(canvas.toDataURL('image/jpeg',.84))}catch(e){reject(e)}finally{URL.revokeObjectURL(url)}};img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('图片读取失败'))};img.src=url})}catch(error){URL.revokeObjectURL(url);throw error}
+}
+let profileDraftSelfAvatar='',profileDraftContactAvatar='',profileDraftSyncContact=true,profileContactTargetId='';
+function setProfilePreview(id,src,fallback){const box=$(id);if(!box)return;box.replaceChildren();if(src){const img=document.createElement('img');img.src=src;img.alt='头像预览';box.append(img)}else box.textContent=(fallback||'♡').slice(0,1)}
+async function profilePreviewForPersona(id){if(profileDraftSelfAvatar)return profileDraftSelfAvatar;const p=readSelfPersonasForMusic().find(x=>String(x.id)===String(id));return await readPersonaAvatar(p)}
+async function profilePreviewForContact(){if(!profileDraftSyncContact&&profileDraftContactAvatar)return profileDraftContactAvatar;const p=readPeopleForMusic().find(x=>String(x.id)===String(profileContactTargetId||togetherIds[0]||''));if(!p)return '';if(p.avatar)return p.avatar;return await readContactReferenceAvatar(p)}
+async function refreshTogetherProfilePreviews(){
+ const selfSelect=$('musicTogetherSelfPersonaSelect');const personaId=selfSelect?.value||'';
+ setProfilePreview('musicTogetherSelfAvatarPreview',await profilePreviewForPersona(personaId),readSelfPersonasForMusic().find(x=>String(x.id)===String(personaId))?.name||getMusicUserName());
+ const person=readPeopleForMusic().find(p=>String(p.id)===String(profileContactTargetId||togetherIds[0]||''));
+ setProfilePreview('musicTogetherContactAvatarPreview',await profilePreviewForContact(),person?.name||'TA');
+ const label=$('musicTogetherContactAvatarMode');if(label)label.textContent=profileDraftSyncContact?'正在同步聊天联系人头像':'使用听歌房间单独头像';
+}
+function openTogetherProfileModal(focus='self'){
+ const modal=$('musicTogetherProfileModal');if(!modal)return;
+ const selectedRadio=$('musicTogetherContacts')?.querySelector('input[name="musicTogetherPerson"]:checked');
+ profileContactTargetId=String(selectedRadio?.value||togetherIds[0]||'');
+ const select=$('musicTogetherSelfPersonaSelect');if(select){const list=readSelfPersonasForMusic();select.innerHTML='<option value="">默认自己</option>'+list.map(p=>'<option value="'+escapeHtml(String(p.id))+'">'+escapeHtml(p.name||'未命名自设')+'</option>').join('');select.value=defaultMusicPersonaId()||''}
+ profileDraftSelfAvatar=togetherConfig.selfAvatar||'';
+ const hasSavedContactAvatar=togetherConfig.syncContactAvatar===false&&String(togetherConfig.contactAvatarForId||'')===profileContactTargetId&&!!togetherConfig.contactAvatar;
+ profileDraftContactAvatar=hasSavedContactAvatar?togetherConfig.contactAvatar||'':'';profileDraftSyncContact=!hasSavedContactAvatar;
+ modal.hidden=false;document.body.classList.add('music-listening-modal-open');refreshTogetherProfilePreviews();
+ const title=$('musicTogetherProfileTitle');if(title)title.textContent=focus==='contact'?'更换 TA 的头像':'设置我的自设与头像';
+}
+function closeTogetherProfileModal(){const modal=$('musicTogetherProfileModal');if(modal)modal.hidden=true;if($('musicTogetherModal')?.hidden)document.body.classList.remove('music-listening-modal-open')}
+async function saveTogetherProfile(){
+ const selfSelect=$('musicTogetherSelfPersonaSelect');
+ togetherConfig={...togetherConfig,selfPersonaId:String(selfSelect?.value||''),selfAvatar:profileDraftSelfAvatar||'',contactAvatar:profileDraftContactAvatar||'',contactAvatarForId:profileContactTargetId||'',syncContactAvatar:!!profileDraftSyncContact};
+ await saveTogetherConfig();closeTogetherProfileModal();renderTogetherActive();renderTogetherPicker();toast('听歌房间资料已更新 ♡');
+}
+async function requestTogetherCharacterReply(person,roomHistory){
+ const host=window.LRGroupChatHost,api=host?.getApiConfig?.()||{};
+ const apiBase=String(api.apiBase||'').trim().replace(/\/+$/,''),apiKey=String(api.apiKey||'').trim(),model=String(api.apiModel||'').trim();
+ if(!apiBase||!model)throw new Error('请先在设置中填写聊天模型 API 地址和模型名称');
+ const sourcePeople=host?.getPeople?.()||[],character=sourcePeople.find(p=>String(p.id)===String(person.id))||{};
+ const persona=selectedMusicPersona();
+ const normalThreads=host?.getChatThreads?.()||{},recent=Array.isArray(normalThreads[person.id])?normalThreads[person.id].slice(-8):[];
+ const characterProfile=[character.role,character.personality||character.persona,character.appearance,character.speech,character.background,character.instructions].filter(Boolean).join('\n');
+ const selfProfile=persona?[persona.name,persona.role,persona.persona||persona.personality,persona.background].filter(Boolean).join('\n'):`用户称呼：${getMusicUserName()}`;
+ const song=current?`${current.title}${current.artist?' - '+current.artist:''}`:'暂时没有播放歌曲';
+ const system=`你正在 LOVE RECORD 的「一起听」房间里与用户聊天。请始终以联系人「${person.name}」的身份回应，不要提及 AI、模型、提示词或系统。角色设定：\n${characterProfile||'保持联系人原本的性格和说话方式'}\n用户自设：\n${selfProfile}\n当前一起听的歌曲：${song}。请贴合角色语气，用自然、有温度的中文简短回应，通常 1 至 3 句话；可以主动聊歌曲、表达情绪或关心用户，但不要擅自替用户决定行动，也不要编造现实中不存在的同步播放事实。`;
+ const messages=[{role:'system',content:system}];
+ recent.forEach(m=>{const content=String(m?.text||m?.content||'').trim();if(content)messages.push({role:m.role==='assistant'?'assistant':'user',content:content.slice(0,1200)})});
+ roomHistory.slice(-12).forEach(m=>messages.push({role:m.role==='assistant'?'assistant':'user',content:String(m.text||'').slice(0,500)}));
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);
+ try{
+  const headers={'Content-Type':'application/json','Accept':'application/json'};if(apiKey)headers.Authorization='Bearer '+apiKey;
+  const response=await fetch(apiBase+'/chat/completions',{method:'POST',headers,body:JSON.stringify({model,temperature:Number.isFinite(Number(api.temperature))?Number(api.temperature):0.8,messages,stream:false}),signal:controller.signal});
+  const raw=await response.text();let data;try{data=JSON.parse(raw)}catch{throw new Error('模型返回内容无法识别')}
+  if(!response.ok)throw new Error(data?.error?.message||data?.message||('HTTP '+response.status));
+  let content=data?.choices?.[0]?.message?.content??data?.choices?.[0]?.text??'';
+  if(Array.isArray(content))content=content.map(x=>x?.text||'').join('');
+  content=String(content||'').trim();if(!content)throw new Error('角色暂时没有生成回复，请再试一次');
+  return content.slice(0,1200);
+ }catch(error){if(error.name==='AbortError')throw new Error('角色回应超时，请稍后重试');throw error}finally{clearTimeout(timer)}
+}
+async function sendTogetherMessage(text){
+ const clean=String(text||'').trim().slice(0,300);if(!clean||togetherReplyBusy)return;
+ const person=readPeopleForMusic().find(p=>togetherIds.map(String).includes(p.id));if(!person){toast('请先邀请一位联系人进入听歌房间');return}
+ togetherMessages.push({role:'user',text:clean,time:Date.now()});togetherMessages=togetherMessages.slice(-60);await saveTogetherRoomMessages();
+ togetherReplyBusy=true;togetherRoomNotice='TA 正在听你说…';renderTogetherActive();
+ try{
+  const reply=await requestTogetherCharacterReply(person,togetherMessages);
+  togetherMessages.push({role:'assistant',text:reply,time:Date.now()});togetherRoomNotice='';await saveTogetherRoomMessages();
+ }catch(error){togetherRoomNotice='这句话已经留在房间里，但 TA 暂时没有回应：'+error.message;toast('暂时没有收到 TA 的回应')}
+ finally{togetherReplyBusy=false;renderTogetherActive()}
 }
 async function saveTogether(){
  try{localStorage.setItem('love-record-together-listen-v2',JSON.stringify(togetherIds))}catch{}
  try{if(db)await req(db.transaction(META,'readwrite').objectStore(META).put({key:'togetherListen',ids:togetherIds}))}catch{}
 }
 async function loadTogether(){
- try{
-  if(db){const x=await req(db.transaction(META).objectStore(META).get('togetherListen'));togetherIds=Array.isArray(x?.ids)?x.ids:[]}
- }catch{}
+ try{if(db){const x=await req(db.transaction(META).objectStore(META).get('togetherListen'));togetherIds=Array.isArray(x?.ids)?x.ids.map(String):[]}}catch{}
  if(!togetherIds.length){try{const x=JSON.parse(localStorage.getItem('love-record-together-listen-v2')||'[]');if(Array.isArray(x))togetherIds=x.map(String)}catch{}}
- renderTogetherActive();
+ try{if(db){const saved=await req(db.transaction(META).objectStore(META).get('togetherConfig'));if(saved?.config)togetherConfig={...togetherConfig,...saved.config}}}catch{}
+ togetherConfig.selfPersonaId=defaultMusicPersonaId();
+ await loadTogetherRoomMessages(String(togetherIds[0]||''));renderTogetherActive();
 }
 function closeTogetherModal(){
  const modal=$('musicTogetherModal');if(modal)modal.hidden=true;
- document.body.classList.remove('music-listening-modal-open');
+ if($('musicTogetherProfileModal')?.hidden!==false)document.body.classList.remove('music-listening-modal-open');
 }
 function openTogetherModal(){
  const modal=$('musicTogetherModal');if(!modal||!modal.hidden)return;
@@ -512,10 +661,10 @@ function init(){
  publishMusicState();
  window.addEventListener('pageshow',syncMusicBackground);
  window.addEventListener('focus',syncMusicBackground);
- audio.addEventListener('play',()=>{setButtons();renderLocal()});
- audio.addEventListener('pause',()=>{setButtons();renderLocal()});
- audio.addEventListener('loadedmetadata',publishMusicState);
- audio.addEventListener('timeupdate',()=>{const p=audio.duration?audio.currentTime/audio.duration*100:0;$('musicProgress').value=p;$('musicCurrentTime').textContent=fmt(audio.currentTime);$('musicDuration').textContent=fmt(audio.duration);publishMusicState();updateLyrics()});
+ audio.addEventListener('play',()=>{setButtons();renderLocal();renderTogetherActive()});
+ audio.addEventListener('pause',()=>{setButtons();renderLocal();renderTogetherActive()});
+ audio.addEventListener('loadedmetadata',()=>{publishMusicState();updateTogetherPlaybackStatus()});
+ audio.addEventListener('timeupdate',()=>{const p=audio.duration?audio.currentTime/audio.duration*100:0;$('musicProgress').value=p;$('musicCurrentTime').textContent=fmt(audio.currentTime);$('musicDuration').textContent=fmt(audio.duration);publishMusicState();updateLyrics();updateTogetherPlaybackStatus()});
  audio.addEventListener('error',()=>{
   if(!current)return;
   const code=audio.error?.code;
@@ -546,15 +695,36 @@ function init(){
  // Keep the dialog at document level: the music page has its own scrolling
  // and stacking contexts, which can otherwise trap a fixed-position sheet.
  const togetherModal=$('musicTogetherModal');if(togetherModal&&togetherModal.parentElement!==document.body)document.body.appendChild(togetherModal);
+ const profileModal=$('musicTogetherProfileModal');if(profileModal&&profileModal.parentElement!==document.body)document.body.appendChild(profileModal);
  const togetherOpen=$('musicTogetherOpen');if(togetherOpen)togetherOpen.onclick=e=>{e.preventDefault();openTogetherModal()};
+ const editProfile=$('musicTogetherEditProfile');if(editProfile)editProfile.onclick=()=>openTogetherProfileModal('self');
  document.querySelectorAll('[data-music-together-close]').forEach(el=>el.addEventListener('click',closeTogetherModal));
- document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('musicTogetherModal')?.hidden)closeTogetherModal()});
- $('musicTogetherStart').onclick=async()=>{
+ document.querySelectorAll('[data-music-together-profile-close]').forEach(el=>el.addEventListener('click',closeTogetherProfileModal));
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('musicTogetherProfileModal')?.hidden)closeTogetherProfileModal();else if(!$('musicTogetherModal')?.hidden)closeTogetherModal()}});
+ const startTogether=$('musicTogetherStart');if(startTogether)startTogether.onclick=async()=>{
   const selected=$('musicTogetherContacts')?.querySelector('input[name="musicTogetherPerson"]:checked');
   if(!selected){toast('先选择一位联系人吧 ♡');return}
-  togetherIds=[String(selected.value)];await saveTogether();renderTogetherActive();closeTogetherModal();toast('你们的专属听歌时间开始啦 ♡')
+  const nextId=String(selected.value),previousId=String(togetherIds[0]||'');
+  if(nextId!==previousId){togetherMessages=[];togetherRoomNotice='';await loadTogetherRoomMessages(nextId)}
+  togetherIds=[nextId];if(!togetherConfig.selfPersonaId)togetherConfig.selfPersonaId=defaultMusicPersonaId();
+  await saveTogether();await saveTogetherConfig();closeTogetherModal();renderTogetherActive();toast('你们的专属听歌时间开始啦 ♡')
  };
+ const selfSelect=$('musicTogetherSelfPersonaSelect');if(selfSelect)selfSelect.addEventListener('change',refreshTogetherProfilePreviews);
+ const selfAvatarFile=$('musicTogetherSelfAvatarFile');if(selfAvatarFile)selfAvatarFile.addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;try{profileDraftSelfAvatar=await compressTogetherAvatar(file);await refreshTogetherProfilePreviews()}catch(error){toast(error.message||'头像读取失败')}finally{e.target.value=''}});
+ const contactAvatarFile=$('musicTogetherContactAvatarFile');if(contactAvatarFile)contactAvatarFile.addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;try{profileDraftContactAvatar=await compressTogetherAvatar(file);profileDraftSyncContact=false;await refreshTogetherProfilePreviews()}catch(error){toast(error.message||'头像读取失败')}finally{e.target.value=''}});
+ const chooseSelfAvatar=$('musicTogetherChooseSelfAvatar');if(chooseSelfAvatar)chooseSelfAvatar.onclick=()=>$('musicTogetherSelfAvatarFile')?.click();
+ const clearSelfAvatar=$('musicTogetherClearSelfAvatar');if(clearSelfAvatar)clearSelfAvatar.onclick=async()=>{profileDraftSelfAvatar='';await refreshTogetherProfilePreviews()};
+ const chooseContactAvatar=$('musicTogetherChooseContactAvatar');if(chooseContactAvatar)chooseContactAvatar.onclick=()=>$('musicTogetherContactAvatarFile')?.click();
+ const syncContactAvatar=$('musicTogetherSyncContactAvatar');if(syncContactAvatar)syncContactAvatar.onclick=async()=>{profileDraftContactAvatar='';profileDraftSyncContact=true;await refreshTogetherProfilePreviews()};
+ const saveProfile=$('musicTogetherProfileSave');if(saveProfile)saveProfile.onclick=saveTogetherProfile;
+ const avatarLabel=$('musicTogetherSelfAvatarPreview');if(avatarLabel)avatarLabel.addEventListener('click',()=> $('musicTogetherSelfAvatarFile')?.click());
+ const contactPreview=$('musicTogetherContactAvatarPreview');if(contactPreview)contactPreview.addEventListener('click',()=> $('musicTogetherContactAvatarFile')?.click());
+ window.addEventListener('lr-contact-meta-ready',()=>{renderTogetherActive();renderTogetherPicker()});
+ window.addEventListener('lr-contact-meta-updated',()=>{renderTogetherActive();renderTogetherPicker()});
+ window.addEventListener('lr-self-personas-updated',()=>{renderTogetherActive();renderTogetherPicker()});
+ window.addEventListener('lr-chat-contacts-updated',()=>renderTogetherPicker());
  openDB().then(async()=>{
+  await Promise.all([window.__lrChatContactsReady,window.__lrChatStorageReady].filter(Boolean).map(p=>Promise.resolve(p).catch(()=>{})));
   await loadVinylCover();const saved=await loadState();await all();resolveMusicLibraryReady();await loadTogether();
   if(saved){if(saved.kind==='local'){const t=tracks.find(x=>x.id===saved.id);if(t){current={...t,kind:'local'};objectUrl=URL.createObjectURL(t.blob);audio.src=objectUrl;updateLabels(current)}}else{current={...saved,kind:'online'};const fresh=!!saved.url&&Date.now()-Number(saved.urlResolvedAt||0)<=15000;if(fresh)audio.src=saved.url;else{current.url='';current.urlResolvedAt=0}updateLabels(current)}}
  }).catch(()=>toast('音乐库初始化失败'));

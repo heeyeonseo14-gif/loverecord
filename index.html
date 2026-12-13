@@ -1035,6 +1035,66 @@ body.music-listening-modal-open{overflow:hidden!important}
 </style>
 
 
+<style id="love-record-listening-room-interaction-v4">
+.listening-avatar-button{position:relative;display:grid;place-items:center;padding:0;border:0;background:transparent;border-radius:50%;cursor:pointer;touch-action:manipulation}
+.listening-avatar-button .listening-avatar{width:68px;height:68px;transition:transform .2s,box-shadow .2s}
+.listening-avatar-button:active .listening-avatar{transform:scale(.94)}
+.listening-avatar-edit{position:absolute;right:-1px;bottom:0;width:22px;height:22px;display:grid;place-items:center;border:2px solid #fff;border-radius:50%;background:#a98bb7;color:#fff;font-size:12px;box-shadow:0 2px 7px #92759c44}
+.listening-room-progress{height:3px;width:72%;max-width:280px;margin:10px auto 0;border-radius:10px;background:rgba(170,145,184,.18);overflow:hidden}
+.listening-room-progress i{display:block;width:0;height:100%;border-radius:10px;background:linear-gradient(90deg,#c6a6d2,#8f6da0);transition:width .25s linear}
+.listening-room-actions{gap:8px!important;flex-wrap:wrap}
+.listening-room-actions button{padding:7px 10px!important;border-radius:99px!important;background:rgba(255,255,255,.5)!important;border:1px solid rgba(190,168,200,.25)!important}
+.listening-chat-panel{margin-top:15px;padding:14px 12px 12px;border:1px solid rgba(255,255,255,.86);border-radius:18px;background:rgba(255,255,255,.48);text-align:left}
+.listening-chat-heading{display:flex;flex-direction:column;gap:4px;margin:0 2px 11px}
+.listening-chat-heading strong{font:500 15px Georgia,"Noto Serif SC",serif;color:#6c5875}
+.listening-chat-heading span{font-size:10px;color:#aa9bae}
+.listening-chat-timeline{display:flex;flex-direction:column;gap:8px;max-height:190px;overflow:auto;padding:3px 2px 9px;scroll-behavior:smooth}
+.listening-chat-empty{padding:19px 8px;text-align:center;color:#ad9fb1;font:12px Georgia,"Noto Serif SC",serif;line-height:1.7}
+.listening-chat-message{display:flex;flex-direction:column;align-items:flex-start;gap:3px;max-width:88%}
+.listening-chat-message.is-user{align-self:flex-end;align-items:flex-end}
+.listening-chat-bubble{padding:9px 12px;border-radius:15px 15px 15px 5px;background:rgba(238,228,243,.9);color:#6b5c70;font-size:12px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+.listening-chat-message.is-user .listening-chat-bubble{border-radius:15px 15px 5px 15px;background:#a889b5;color:#fff}
+.listening-chat-message time{font-size:9px;color:#b5a8b9;padding:0 4px}
+.listening-quick-reactions{display:flex;gap:6px;overflow:auto;padding:2px 0 10px;scrollbar-width:none}
+.listening-quick-reactions button{flex:none;border:1px solid rgba(193,169,203,.38);border-radius:99px;background:rgba(255,255,255,.72);color:#92789e;padding:7px 10px;font-size:10px}
+.listening-quick-reactions button span{margin-right:5px;color:#b28fbe}
+.listening-quick-reactions button:disabled{opacity:.5}
+.listening-chat-composer{display:flex;gap:7px;align-items:center;padding:5px;border-radius:15px;background:rgba(255,255,255,.82);border:1px solid rgba(199,179,207,.45)}
+.listening-chat-composer input{flex:1;min-width:0;border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;padding:10px 8px!important;color:#625469;font-size:12px}
+.listening-chat-composer button{flex:none;border:0;border-radius:12px;background:#171419;color:#fff;padding:9px 14px;font-size:11px}
+.listening-chat-composer button:disabled{opacity:.45}
+.listening-chat-notice{padding:8px 3px 0;color:#ae9eb2;font-size:9px;line-height:1.55}
+.listening-self-config{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 15px;padding:10px 12px;border-radius:14px;background:rgba(242,233,246,.72);color:#8d7995;font-size:11px}
+.listening-self-config button{flex:none;border:0;background:transparent;color:#80658d;text-decoration:underline;font-size:10px;padding:5px}
+.music-together-profile-modal[hidden]{display:none!important}
+.music-together-profile-modal{position:fixed;inset:0;z-index:120010;display:flex;align-items:flex-end;justify-content:center}
+.music-together-profile-backdrop{position:absolute;inset:0;background:rgba(45,35,51,.38);backdrop-filter:blur(5px)}
+.music-together-profile-sheet{position:relative;width:min(100%,620px);max-height:88dvh;overflow:auto;padding:20px 18px calc(22px + env(safe-area-inset-bottom));border-radius:27px 27px 0 0;background:linear-gradient(160deg,#fcf9fd,#f3edf6);box-shadow:0 -14px 45px rgba(56,39,65,.18)}
+.music-together-profile-sheet>header{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:15px}
+.music-together-profile-sheet>header h3{font:500 22px Georgia,"Noto Serif SC",serif;color:#514454;margin:5px 0}
+.music-together-profile-sheet>header button{width:32px;height:32px;border:0;border-radius:50%;background:rgba(232,220,238,.72);color:#8f7c96;font-size:22px}
+.listening-profile-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.listening-profile-side{display:flex;flex-direction:column;align-items:center;min-width:0;padding:13px 10px;border:1px solid rgba(207,187,215,.55);border-radius:18px;background:rgba(255,255,255,.65);text-align:center}
+.listening-profile-side-title{font:11px Georgia,serif;letter-spacing:.12em;color:#987fa2;margin-bottom:9px}
+.listening-profile-avatar{width:76px;height:76px;margin:0 0 9px;padding:0;overflow:hidden;display:grid;place-items:center;border:3px solid #fff;border-radius:50%;background:linear-gradient(145deg,#eadfed,#c6a8d1);box-shadow:0 4px 15px rgba(123,91,139,.13);color:#fff;font:22px Georgia,serif}
+.listening-profile-avatar img{width:100%;height:100%;object-fit:cover}
+.listening-profile-action{width:100%;border:1px solid rgba(194,169,204,.48);border-radius:12px;background:rgba(245,238,248,.82);color:#80658d;padding:9px 5px;font-size:10px}
+.listening-profile-link{border:0;background:transparent;color:#987fa2;padding:8px 2px;font-size:9px;text-decoration:underline}
+.listening-profile-side label{align-self:stretch;text-align:left;margin:5px 0 6px;color:#8d7b94;font-size:10px}
+.listening-profile-side select{width:100%;min-width:0;border:1px solid rgba(194,169,204,.55);border-radius:11px;background:#fff;color:#66566e;padding:9px 8px;font:inherit;font-size:11px}
+.listening-profile-side small{display:block;margin-top:7px;color:#a698aa;font-size:9px;line-height:1.55;text-align:left}
+.listening-profile-mode{min-height:14px;color:#aa96b0;font-size:9px}
+.listening-profile-footer{display:flex;gap:8px;margin-top:15px}
+.listening-profile-footer button{flex:1;border:1px solid rgba(190,168,200,.5);border-radius:14px;padding:12px;background:#171419;color:#fff;font-size:12px}
+.listening-profile-footer button+button{background:rgba(255,255,255,.75);color:#8e7b96}
+@media(max-width:360px){.listening-profile-grid{gap:7px}.listening-profile-side{padding:11px 7px}.listening-profile-avatar{width:66px;height:66px}}
+.dark-mode .listening-chat-panel,.dark-mode .listening-profile-side{background:rgba(43,34,49,.72);border-color:rgba(255,255,255,.13)}
+.dark-mode .listening-chat-heading strong,.dark-mode .listening-profile-sheet>header h3{color:#eee4f1}
+.dark-mode .listening-chat-composer{background:rgba(45,36,51,.88);border-color:rgba(255,255,255,.16)}
+.dark-mode .listening-chat-composer input{color:#eee4f1}
+.dark-mode .music-together-profile-sheet{background:linear-gradient(160deg,#302638,#211a27)}
+</style>
+
 <style id="lr-chat-time-divider-style">.lr-chat-time-divider{display:flex;align-items:center;justify-content:center;gap:10px;margin:13px 0;color:var(--muted,#999);font-size:11px;letter-spacing:.04em}.lr-chat-time-divider:before,.lr-chat-time-divider:after{content:'';height:1px;flex:1;max-width:72px;background:rgba(140,130,145,.2)}.lr-chat-time-divider span{padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.58);border:1px solid rgba(255,255,255,.75)}</style>
 <style>
 
@@ -2077,12 +2137,51 @@ body.music-accounts-open{overflow:hidden!important}
         <span class="listening-song-disc">♫</span>
         <span><small>NOW PLAYING</small><strong>还没有选择歌曲</strong></span>
       </div>
+      <div class="listening-self-config">
+        <span id="musicTogetherSelfSummary">以「我」的身份进入听歌房间</span>
+        <button id="musicTogetherEditProfile" type="button">设置自设与头像</button>
+      </div>
       <div class="listening-choose-label">选择一位联系人</div>
       <div id="musicTogetherContacts" class="music-together-contacts"></div>
       <button id="musicTogetherStart" class="music-together-button listening-start-button" type="button">
         <span>♡</span><span>一起听这首歌</span>
       </button>
-      <p class="music-together-note">一起听状态会保存在这台设备上。跨设备实时同步需要后续接入在线同步服务。</p>
+      <p class="music-together-note">互动回应会使用 LOVE RECORD 当前配置的聊天模型；听歌房间记录保存在本设备。</p>
+    </section>
+  </div>
+
+  <div class="music-together-profile-modal" id="musicTogetherProfileModal" hidden>
+    <div class="music-together-profile-backdrop" data-music-together-profile-close></div>
+    <section class="music-together-profile-sheet" role="dialog" aria-modal="true" aria-labelledby="musicTogetherProfileTitle">
+      <header>
+        <div><span class="eyebrow">OUR LISTENING ROOM</span><h3 id="musicTogetherProfileTitle">设置我的自设与头像</h3></div>
+        <button type="button" data-music-together-profile-close aria-label="关闭">×</button>
+      </header>
+      <div class="listening-profile-grid">
+        <section class="listening-profile-side">
+          <div class="listening-profile-side-title">我的位置</div>
+          <button id="musicTogetherSelfAvatarPreview" class="listening-profile-avatar" type="button" aria-label="更换我的头像">我</button>
+          <button id="musicTogetherChooseSelfAvatar" class="listening-profile-action" type="button">上传听歌房间头像</button>
+          <button id="musicTogetherClearSelfAvatar" class="listening-profile-link" type="button">使用自设参考图 / 默认头像</button>
+          <label for="musicTogetherSelfPersonaSelect">选择你的自设</label>
+          <select id="musicTogetherSelfPersonaSelect"><option value="">默认自己</option></select>
+          <small>选择后，圆圈下方会显示自设名称；若自设有参考图，会自动同步显示。</small>
+          <input id="musicTogetherSelfAvatarFile" type="file" accept="image/*" hidden>
+        </section>
+        <section class="listening-profile-side">
+          <div class="listening-profile-side-title">TA 的位置</div>
+          <button id="musicTogetherContactAvatarPreview" class="listening-profile-avatar" type="button" aria-label="更换 TA 的头像">TA</button>
+          <button id="musicTogetherChooseContactAvatar" class="listening-profile-action" type="button">单独上传房间头像</button>
+          <button id="musicTogetherSyncContactAvatar" class="listening-profile-link" type="button">同步聊天联系人的头像</button>
+          <div id="musicTogetherContactAvatarMode" class="listening-profile-mode">正在同步聊天联系人头像</div>
+          <small>默认跟随聊天联系人头像更新；单独上传只影响一起听，不会修改聊天资料。</small>
+          <input id="musicTogetherContactAvatarFile" type="file" accept="image/*" hidden>
+        </section>
+      </div>
+      <div class="listening-profile-footer">
+        <button id="musicTogetherProfileSave" type="button">保存设置</button>
+        <button type="button" data-music-together-profile-close>取消</button>
+      </div>
     </section>
   </div>
 
@@ -4088,7 +4187,7 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPro
 $('installBtn').onclick=async()=>{if(!deferredPrompt){toast('请打开浏览器菜单 → 添加到主屏幕');return}deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;$('installBox').classList.remove('show')};
 window.addEventListener('appinstalled',()=>{$('installBox').classList.remove('show');toast('已经加入主屏幕啦')});
  
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=38',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=39',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
 
 // Explicitly selected background context provider. Only text/profile fields are exported.
 window.__LOVE_RECORD_GET_BACKGROUND_CONTEXT = async (options = {}) => {
@@ -4189,7 +4288,7 @@ if(loveIntro){
   <script src="./chat-ux-v13.js?v=100"></script>
   
   <script src="./chat-css-unify.js?v=20"></script>
-  <script src="./music.js?v=111"></script>
+  <script src="./music.js?v=112"></script>
   <script src="./music-accounts.js?v=2"></script>
 
 <script>
