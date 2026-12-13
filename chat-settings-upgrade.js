@@ -350,7 +350,13 @@
     if (!p) return;
     if (meta.blocked) { toast('这位联系人已被拉黑，请先取消拉黑'); return; }
     const threads = readChatThreads(), items = threads[id] || [];
-    items.push({role:'user', text:textValue, at:Date.now()}); threads[id] = items; writeChatThreads(threads);
+    let quoteItems=[];
+    try { quoteItems=window.LRSingleQuoteDraft?.get?.(id)||JSON.parse(input.dataset.lrQuoteDraft||'[]'); } catch (_) { quoteItems=[]; }
+    quoteItems=Array.isArray(quoteItems)?quoteItems.slice(0,8).map(q=>({messageId:String(q?.messageId||''),senderName:String(q?.senderName||'引用消息').slice(0,40),text:String(q?.text||'[消息]').replace(/\s+/g,' ').slice(0,240),kind:String(q?.kind||'text'),role:String(q?.role||'assistant')})):[];
+    items.push({id:'msg-'+Date.now()+'-'+Math.random().toString(36).slice(2,8),role:'user', text:textValue, at:Date.now(), ...(quoteItems.length?{quoteItems,quotedItems:quoteItems,quoteText:quoteItems[0].text,quoteSenderName:quoteItems[0].senderName,quoteMessageId:quoteItems[0].messageId,quotedText:quoteItems[0].text,quotedSenderName:quoteItems[0].senderName}: {})}); threads[id] = items; await writeChatThreads(threads);
+    try { window.LRSingleQuoteDraft?.clear?.(id); } catch (_) {}
+    const quotePreview=$('lrSingleQuotePreview');if(quotePreview)quotePreview.hidden=true;
+    delete input.dataset.lrQuoteDraft;delete input.dataset.lrQuoteDraftContactId;delete input.dataset.quoteText;delete input.dataset.quoteIndex;
     input.value = ''; renderChat();
     if (!state.apiBase || !state.apiKey || !state.apiModel) { toast('请先在设置中连接 API'); return; }
     const send = $('chatSend'); send.disabled = true; send.textContent = '…'; aiBusy = true;

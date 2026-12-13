@@ -2975,14 +2975,14 @@ function renderChatMessageRows(m,p,meta,messageIndex){
  if(m.kind==='voice'){
   const avatar=chatAvatarMarkup(p,true);
   const player=window.LRMiniMaxVoice?.renderVoicePlayer?.(m.voiceAudioId,m.voiceDurationMs)||'<span class="lr-voice-file-missing">语音文件不可用</span>';
-  return `<div class="chat-message-row ai lr-voice-message-row" data-lr-message-index="${Number.isInteger(messageIndex)?messageIndex:-1}"><span class="chat-message-avatar">${avatar}</span><div class="chat-bubble ai lr-voice-bubble">${player}</div></div>`;
+  return `<div class="chat-message-row ai lr-voice-message-row" data-lr-message-id="${esc(m.id||'')}" data-lr-message-index="${Number.isInteger(messageIndex)?messageIndex:-1}"><span class="chat-message-avatar">${avatar}</span><div class="chat-bubble ai lr-voice-bubble">${player}</div></div>`;
  }
  if(m.kind==='call-summary'){const c=m.callSummary||{};const type=c.mode==='video'?'视频通话':'语音通话',duration=(function(ms){const sec=Math.max(0,Math.floor((Number(ms)||0)/1000));return [Math.floor(sec/3600),Math.floor(sec%3600/60),sec%60].map(n=>String(n).padStart(2,'0')).join(':')})(c.durationMs);const title=c.status==='missed'?'未接来电':c.status==='declined'?'已拒绝':'已结束通话';return `<div class="lr-call-summary-row" data-lr-message-index="${Number.isInteger(messageIndex)?messageIndex:-1}"><article class="lr-call-summary-card"><span class="lr-call-summary-icon">${c.mode==='video'?'▣':'☎'}</span><span class="lr-call-summary-copy"><strong>${esc(title)}</strong><small>${esc(type)} · ${esc(duration)}</small></span></article></div>`;}
  const stickerPlaceholder=String(m.text||'').trim().match(/^\[\s*表情包\s*[：:]\s*([^\]]+)\]$/);
  if(m.kind==='sticker'||stickerPlaceholder){
   const role=m.role==='user'?'user':'ai';
   const label=stickerPlaceholder?stickerPlaceholder[1].trim():'表情包';
-  return `<div class="chat-message-row ${role} lr-chat-sticker-row" data-lr-message-index="${Number.isInteger(messageIndex)?messageIndex:-1}" data-lr-chat-sticker-index="${Number.isInteger(messageIndex)?messageIndex:-1}"><span class="chat-message-avatar">${role==='user'?'我':chatAvatarMarkup(p,true)}</span><div class="chat-bubble ${role} lr-chat-sticker-bubble"><span class="lr-chat-sticker-loading">正在读取表情包…</span><small class="lr-chat-sticker-label">${esc(label)}</small></div></div>`;
+  return `<div class="chat-message-row ${role} lr-chat-sticker-row" data-lr-message-id="${esc(m.id||'')}" data-lr-message-index="${Number.isInteger(messageIndex)?messageIndex:-1}" data-lr-chat-sticker-index="${Number.isInteger(messageIndex)?messageIndex:-1}"><span class="chat-message-avatar">${role==='user'?'我':chatAvatarMarkup(p,true)}</span><div class="chat-bubble ${role} lr-chat-sticker-bubble"><span class="lr-chat-sticker-loading">正在读取表情包…</span><small class="lr-chat-sticker-label">${esc(label)}</small></div></div>`;
  }
  const role=m.role==='user'?'user':'ai';const avatar=role==='user'?'我':chatAvatarMarkup(p,true);
  const avatarHtml=`<span class="chat-message-avatar">${avatar}</span>`;
@@ -2991,13 +2991,13 @@ function renderChatMessageRows(m,p,meta,messageIndex){
  return segments.map(segment=>{
   if(segment.kind==='narration'){
    if(!narrationEnabled)return '';
-   return `<div class="chat-message-row ai lr-narration-row" data-lr-message-index="${Number.isInteger(messageIndex)?messageIndex:-1}">${avatarHtml}<div class="lr-chat-narration-text">${esc(segment.text).replace(/\n/g,'<br>')}</div></div>`;
+   return `<div class="chat-message-row ai lr-narration-row" data-lr-message-id="${esc(m.id||'')}" data-lr-message-index="${Number.isInteger(messageIndex)?messageIndex:-1}">${avatarHtml}<div class="lr-chat-narration-text">${esc(segment.text).replace(/\n/g,'<br>')}</div></div>`;
   }
   const renderedContent=renderChatMessageContent(segment.text,role==='user'?'user':'assistant');
   const orderBubble=renderedContent.includes('lr-order-card-compact');
   const quoteItems=Array.isArray(m.quoteItems)?m.quoteItems:(Array.isArray(m.quotedItems)?m.quotedItems:(m.quoteText||m.quotedText?[{senderName:m.quoteSenderName||m.quotedSenderName||'引用消息',text:m.quoteText||m.quotedText}]:[]));
   const quoteMarkup=role==='user'&&quoteItems.length?`<div class="lr-single-message-quote" data-lr-quote-rendered="1">${quoteItems.slice(0,2).map(q=>`<div class="lr-single-message-quote-item"><strong>↪ ${esc(q.senderName||'引用消息')}</strong><span>${esc(String(q.text||'[消息]').slice(0,120))}</span></div>`).join('')}${quoteItems.length>2?`<small>另有 ${quoteItems.length-2} 条引用</small>`:''}</div>`:'';
-  return `<div class="chat-message-row ${role}" data-lr-message-index="${Number.isInteger(messageIndex)?messageIndex:-1}">${avatarHtml}<div class="chat-bubble ${role}${orderBubble?' lr-order-bubble-host':''}">${quoteMarkup}${renderedContent}</div></div>`;
+  return `<div class="chat-message-row ${role}" data-lr-message-id="${esc(m.id||'')}" data-lr-message-index="${Number.isInteger(messageIndex)?messageIndex:-1}">${avatarHtml}<div class="chat-bubble ${role}${orderBubble?' lr-order-bubble-host':''}">${quoteMarkup}${renderedContent}</div></div>`;
  }).join('');
 }
 async function hydrateSingleChatStickers(messages,contactId){
@@ -3288,14 +3288,14 @@ async function sendChatMessage(){
  const marketCatalogPrompt=marketOrderIntent?(window.LoveRecordLifeApps?.getCatalogPrompt?.(marketOrderKind)||marketCatalog.map(x=>x.name).join('、')):'';
  let quoteItems=[];
  try{
-  const captured=window.LRSingleQuoteDraft?.take?.(String(activeChatContactId));
-  quoteItems=Array.isArray(captured)?captured:(Array.isArray(window.LRSingleQuoteDraft?.get?.())?window.LRSingleQuoteDraft.get():JSON.parse(input.dataset.lrQuoteDraft||'[]'));
+  quoteItems=window.LRSingleQuoteDraft?.forSend?.(String(activeChatContactId),input)||[];
+  if(!quoteItems.length)quoteItems=JSON.parse(input.dataset.lrQuoteDraft||'[]');
  }catch(_){try{quoteItems=JSON.parse(input.dataset.lrQuoteDraft||'[]')}catch(__){quoteItems=[]}}
  if(!quoteItems.length&&legacyQuoteItems.length)quoteItems=legacyQuoteItems;
  if(quoteItems.length===0&&input.dataset.quoteText)quoteItems=[{senderName:'引用消息',text:String(input.dataset.quoteText).slice(0,240)}];
  quoteItems=Array.isArray(quoteItems)?quoteItems.slice(0,8).map(q=>({messageId:String(q.messageId||''),senderName:String(q.senderName||'引用消息').slice(0,40),text:String(q.text||'[消息]').replace(/\s+/g,' ').slice(0,240),kind:String(q.kind||'text')})):[];
- const outgoingUserMessage={role:'user',text:textValue,at:Date.now(),...(quoteItems.length?{quoteItems,quotedItems:quoteItems}: {})};
- items.push(outgoingUserMessage);threads[activeChatContactId]=items;writeChatThreads(threads);input.value='';window.LRSingleQuoteDraft?.clear?.(String(activeChatContactId));delete input.dataset.quoteText;delete input.dataset.quoteIndex;renderChat();
+ const outgoingUserMessage={id:'msg-'+Date.now()+'-'+Math.random().toString(36).slice(2,8),role:'user',text:textValue,at:Date.now(),...(quoteItems.length?{quoteItems,quotedItems:quoteItems,quoteText:quoteItems[0].text,quoteSenderName:quoteItems[0].senderName,quoteMessageId:quoteItems[0].messageId,quotedText:quoteItems[0].text,quotedSenderName:quoteItems[0].senderName}: {})};
+ items.push(outgoingUserMessage);threads[activeChatContactId]=items;const quoteWrite=writeChatThreads(threads);if(quoteWrite&&typeof quoteWrite.then==='function')await quoteWrite;const verifiedQuoteThread=readChatThreads()[activeChatContactId]||[];const verifiedQuoteMessage=verifiedQuoteThread.find(m=>String(m?.id||'')===String(outgoingUserMessage.id));if(quoteItems.length&&(!verifiedQuoteMessage||!Array.isArray(verifiedQuoteMessage.quoteItems)||verifiedQuoteMessage.quoteItems.length!==quoteItems.length))throw new Error('引用信息未能保存，请重试');input.value='';window.LRSingleQuoteDraft?.clear?.(String(activeChatContactId));delete input.dataset.lrQuoteDraft;delete input.dataset.lrQuoteDraftContactId;delete input.dataset.quoteText;delete input.dataset.quoteIndex;renderChat();
  // Publish independently of the chat model reply so a direct request still works if chat generation fails.
  if(window.LRMomentsHasPublishIntent?.(textValue,p.name)&&typeof window.LRMomentsPublishForCharacter==='function'){
   Promise.resolve().then(()=>window.LRMomentsPublishForCharacter({contactId:chatContactIdForMoments,context:textValue}))
@@ -4412,12 +4412,12 @@ if(loveIntro){
 
 
   <script src="./chat-storage-v6.js?v=99"></script>
-  <script src="./chat-settings-upgrade.js?v=32"></script>
+  <script src="./chat-settings-upgrade.js?v=34"></script>
   <script src="./chat-save-fix.js?v=101"></script>
-  <script src="./chat-bubble-split.js?v=18"></script>
-  <script src="./chat-interaction-v9.js?v=38"></script>
+  <script src="./chat-bubble-split.js?v=19"></script>
+  <script src="./chat-interaction-v9.js?v=42"></script>
   <script src="./chat-interaction-v11.js?v=56"></script>
-  <script src="./chat-ux-v13.js?v=102"></script>
+  <script src="./chat-ux-v13.js?v=106"></script>
   
   <script src="./chat-css-unify.js?v=20"></script>
   <script src="./music.js?v=113"></script>
@@ -4742,9 +4742,9 @@ body.lr-user-app-open{overflow:hidden}
 <script src="./life-apps.js?v=13"></script>
 <script src="./lr-store-runtime.js?v=3"></script>
 <script src="./home-fixed-layout-v1.js?v=9"></script>
-<script src="./lr-group-chat-v1.js?v=51"></script>
+<script src="./lr-group-chat-v1.js?v=55"></script>
   <script src="./lr-call-system-v1.js?v=9"></script>
-<script src="./lr-sticker-center-v1.js?v=8"></script>
+<script src="./lr-sticker-center-v1.js?v=10"></script>
 <script src="./firebase-config.js?v=9"></script>
 <script src="./lr-background-v1.js?v=17"></script>
 <script src="./lr-messaging-enhancements-v1.js?v=5"></script>

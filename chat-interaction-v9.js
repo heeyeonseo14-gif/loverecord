@@ -273,6 +273,33 @@
     return parts.length ? parts : [text];
   }
 
+  function singleStickerInsertionPlan(historyMessages, outgoingMessages, threshold, maxAutoPerTurn) {
+    const history = Array.isArray(historyMessages) ? historyMessages : [];
+    const outgoing = Array.isArray(outgoingMessages) ? outgoingMessages : [];
+    const step = Math.max(1, Number(threshold) || 8);
+    const cap = Math.max(0, Number(maxAutoPerTurn) || 0);
+    let sinceSticker = 0;
+    for (const message of history) {
+      if (message?.role === 'assistant' && message.kind === 'sticker') sinceSticker = 0;
+      else if (message?.role === 'assistant' && message.kind !== 'call-summary') sinceSticker++;
+    }
+    let inserted = 0;
+    const points = [];
+    for (let index = 0; index < outgoing.length; index++) {
+      const message = outgoing[index] || {};
+      if (message.role !== 'assistant') continue;
+      if (message.kind === 'sticker') { sinceSticker = 0; continue; }
+      if (message.kind === 'call-summary') continue;
+      sinceSticker++;
+      if (sinceSticker >= step && inserted < cap) {
+        points.push(index);
+        inserted++;
+        sinceSticker = 0;
+      }
+    }
+    return points;
+  }
+
   function normalizeNarrationReply(value, narrationEnabled) {
     let text = safe(value).replace(/\r\n?/g, '\n').trim();
     if (!narrationEnabled) {
@@ -302,27 +329,99 @@
     if (node) node.remove();
   }
 
-  function queueUserMessage() {
+  function readQuoteDraftForSend(contactId, input) {
+    const id = String(contactId || '');
+    const normalize = value => (Array.isArray(value) ? value : []).slice(0, 8).map(q => ({
+      messageId: String(q?.messageId || ''),
+      senderName: String(q?.senderName || '引用消息').slice(0, 40),
+      text: String(q?.text || '[消息]').replace(/\s+/g, ' ').slice(0, 240),
+      kind: String(q?.kind || 'text'),
+      role: String(q?.role || (q?.senderType === 'user' ? 'user' : 'assistant'))
+    }));
+    // The quote manager is the primary source. Read it without consuming it until persistence succeeds.
+    try {
+      const managed = window.LRSingleQuoteDraft?.get?.(id);
+      if (Array.isArray(managed) && managed.length) return normalize(managed);
+    } catch (error) { console.warn('[LOVE RECORD] quote manager read failed in actual send path', error); }
+    // Fall back to the active input only when the draft belongs to this contact.
+    try {
+      const draftContact = String(input?.dataset?.lrQuoteDraftContactId || '');
+      if (input?.dataset?.lrQuoteDraft && (!draftContact || draftContact === id)) {
+        const parsed = JSON.parse(input.dataset.lrQuoteDraft);
+        if (Array.isArray(parsed) && parsed.length) return normalize(parsed);
+      }
+    } catch (_) {}
+    try {
+      const parsed = JSON.parse(sessionStorage.getItem('lr-single-quote-draft-v2:' + id) || '[]');
+      if (Array.isArray(parsed) && parsed.length) return normalize(parsed);
+    } catch (_) {}
+    try {
+      const preview = $('lrSingleQuotePreview');
+      const previewContact = String(preview?.dataset?.lrQuoteDraftContactId || '');
+      if (preview && !preview.hidden && preview.dataset.lrQuoteDraft && (!previewContact || previewContact === id)) {
+        const parsed = JSON.parse(preview.dataset.lrQuoteDraft);
+        if (Array.isArray(parsed) && parsed.length) return normalize(parsed);
+      }
+    } catch (_) {}
+    return [];
+  }
+
+  async function queueUserMessage() {
     const input = $('chatInput');
     const text = input && input.value.trim();
-    const id = activeId();
+    const id = String(activeId() || '');
     if (!text || !id) return;
     const person = contactById(id);
     if (!person) return;
     const meta = currentMeta(id);
     if (meta.blocked) { toast('这位联系人已被拉黑，请先取消拉黑'); return; }
+    const quoteItems = readQuoteDraftForSend(id, input);
     const all = readChatThreads();
     const thread = Array.isArray(all[id]) ? all[id] : [];
-    thread.push({role:'user', text, at:Date.now()});
+    const outgoing = {
+      id: 'msg-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+      role: 'user', text, at: Date.now(),
+      ...(quoteItems.length ? {
+        quoteItems,
+        quotedItems: quoteItems,
+        quoteText: quoteItems[0].text,
+        quoteSenderName: quoteItems[0].senderName,
+        quoteMessageId: quoteItems[0].messageId,
+        quotedText: quoteItems[0].text,
+        quotedSenderName: quoteItems[0].senderName
+      } : {})
+    };
+    thread.push(outgoing);
     all[id] = thread;
     try {
-      writeChatThreads(all);
+      // The long-storage adapter may initialize asynchronously; wait before accepting the send.
+      if (window.__lrLongStorageReady) await window.__lrLongStorageReady;
+      const saved = writeChatThreads(all);
+      if (saved && typeof saved.then === 'function') await saved;
+      // Read back from the active store before clearing the quote preview.
+      const verifyAll = readChatThreads();
+      const verifyThread = Array.isArray(verifyAll[id]) ? verifyAll[id] : [];
+      const persisted = verifyThread.find(message => String(message?.id || '') === outgoing.id);
+      if (!persisted) throw new Error('消息写入后未能读取');
+      if (quoteItems.length && (!Array.isArray(persisted.quoteItems) || persisted.quoteItems.length !== quoteItems.length || String(persisted.quoteItems[0]?.messageId||'') !== String(quoteItems[0]?.messageId||''))) {
+        throw new Error('引用信息未能写入本条消息');
+      }
       input.value = '';
+      try { window.LRSingleQuoteDraft?.clear?.(id); } catch (_) {}
+      const quotePreview = $('lrSingleQuotePreview');
+      if (quotePreview) { quotePreview.hidden = true; delete quotePreview.dataset.lrQuoteDraft; delete quotePreview.dataset.lrQuoteDraftContactId; }
+      if (window.__LR_SINGLE_QUOTE_DRAFT_V2 && String(window.__LR_SINGLE_QUOTE_DRAFT_V2.contactId||'') === id) delete window.__LR_SINGLE_QUOTE_DRAFT_V2;
+      delete input.dataset.quoteText;
+      delete input.dataset.quoteIndex;
+      delete input.dataset.lrQuoteDraft;
+      delete input.dataset.lrQuoteDraftContactId;
+      try { sessionStorage.removeItem('lr-single-quote-draft-v2:' + id); } catch (_) {}
       selected.clear();
       renderChat();
       input.focus();
     } catch (error) {
-      toast('消息未能保存：本地储存空间可能不足');
+      console.error('[LOVE RECORD] single chat send persistence failed', error);
+      toast('消息未能保存：' + (error?.message || '请检查本机储存空间'));
     }
   }
 
@@ -467,7 +566,7 @@
       const stickerFrequency = window.LRStickerCenter?.getAiStickerFrequency?.() || 'low';
       const stickerListText = savedStickers.map(x => `${x.id}（分类：${(Array.isArray(x.categories)&&x.categories.length?x.categories:[x.category||'自定义']).join('、')}${x.name ? '；名称：' + x.name : ''}）`).join('；');
       const stickerPrompt = !stickerSyncOn ? '用户已关闭 AI 表情包同步，不要发送表情包。' : savedStickers.length
-        ? `用户真实收藏的表情包如下：${stickerListText}。当前自动发送频率为${stickerFrequency==='high'?'活跃（约每2条角色消息）':stickerFrequency==='normal'?'正常（约每5条角色消息）':'偶尔（约每8条角色消息）'}。程序会在达到频率条件时从真实收藏中挑选一张合适的表情包并插入消息序列；你只需保持角色语气自然，不要把图片描述写成文字，也不要假装已发送。用户明确要求测试或发送表情包时，必须选择一张。`
+        ? `用户真实收藏的表情包如下：${stickerListText}。当前自动发送频率为${stickerFrequency==='high'?'活跃（每条角色消息都可发送）':stickerFrequency==='normal'?'正常（约每5条角色消息）':'偶尔（约每8条角色消息）'}。程序会在达到频率条件时从真实收藏中挑选一张合适的表情包并插入消息序列；你只需保持角色语气自然，不要把图片描述写成文字，也不要假装已发送。用户明确要求测试或发送表情包时，必须选择一张。`
         : '当前没有可用的已收藏表情包，不要编造图片或文件名。';
       const system = `你正在 LOVE RECORD 中扮演联系人「${person.name}」。身份：${person.role || ''}。性格：${person.personality || ''}。外貌：${person.appearance || ''}。说话方式：${person.speech || ''}。背景：${person.background || ''}。角色规则：${person.instructions || '保持人物一致，自然聊天，不要替用户决定行动或情绪。'}。${meta.narrationEnabled===false?'【旁白模式：关闭】这是硬性规则：只允许角色直接说出口的台词。严禁输出任何动作、表情、心理、环境、第三人称叙述、括号内容或舞台提示。':'【旁白模式：开启】允许更充分地写动作、神态、语气、环境和细微反应；在适合的轮次通常写 1 段约 25–90 个汉字的有画面感旁白，重要场景可写 2 段，但不要为了凑数强加。每段旁白必须单独用 [[NARRATION]]...[[/NARRATION]] 包裹，界面会将其显示为独立、无气泡的旁白行；角色台词放在标记外。旁白不得替用户决定行动、台词或情绪，避免重复动作和过度小说式铺陈。'}。${personaText}${worldText}${longMemoryText}${stickerPrompt}${currentChatClock()} 历史消息前的【消息时间】只是内部上下文，绝对不能在回复中原样输出或生成类似标签。请严格遵守时间与日期：每条历史消息前的【消息时间】是真实发送时刻；必须按每条消息自己的时间戳理解“今天、昨天、明天、前天、上周”等说法，不能把旧消息里的“昨天”按现在重新计算，也不能把昨天的事情说成今天发生。当前时钟只用于判断现在的时段和当前时间，不得覆盖历史消息时间。除非用户明确说时间已过去，或真实消息时间戳确实显示时间变化，否则不要擅自跳过数小时或数天；若日期/时间不确定，先自然询问，不要编造。聊天风格要求：把这段互动当作真实、持续发生的私人聊天，而不是问答客服或剧情任务。先自然接住用户这句话里最重要的情绪、事实或话题，不要复述整句话来证明你听见了；不要每轮都用‘我理解’‘听起来’‘你现在感觉怎么样’等模板开头，也不要习惯性在结尾抛问题。不要把普通聊天变成健康科普、人生建议或心理分析，除非用户明确在求助。回复长度跟随情境：日常闲聊可以短，值得展开时再多说；允许自然的语气变化、玩笑、轻微吐槽、停顿和主动分享，但不能凭空编造共同经历。参考最近多轮对话，不要只盯着最后一句；避免重复之前已经说过的安慰或建议。不要强行推进剧情，也不要替用户决定行动、台词或感受。如果用户引用了此前消息，请结合引用原文及对应上下文回答；如果引用的是图片，只有在图片数据随请求提供时才描述画面。不得假装看过未成功加载的图片。不要输出 JSON。消息气泡规则：气泡数量完全跟随当下对话节奏，不要固定每轮发三条，也不要为了凑数拆句。简短回应只发一个气泡；有自然停顿、补充、不同话题或动作与对白时才用独占一行的 ||| 分隔成多个气泡，通常1到5条即可，必要时更多或更少。每个气泡像手机即时聊天，避免连续堆砌长段落。旁白开启时只把旁白放进 [[NARRATION]]...[[/NARRATION]] 标记内，台词保持普通文本。旁白关闭时绝不输出旁白标记、括号动作或叙述。不要输出编号或说明。引用规则：当你想引用聊天中你或用户之前发过的文字时，用 [[LRQUOTE]]原文[[/LRQUOTE]] 包住被引用的原文，再继续写你的回应；引用图片时使用 [[LRQUOTE_IMAGE]]图片[[/LRQUOTE_IMAGE]]，并且只引用本轮上下文中确实出现过的图片，不得猜测图片内容。转账规则：只有你确实决定给用户转账时，单独输出一行 [[LR_TRANSFER amount=金额 currency=￥ note=备注]]，金额必须是正数，备注简短；所有转账卡统一使用人民币符号￥，不要输出RM。订单规则：当用户明确让你点外卖或购物并且你决定照做时，在回复末尾单独输出机器指令 [[LR_AI_ORDER:food|商品关键词]] 或 [[LR_AI_ORDER:shop|商品关键词]]；关键词应是具体菜品或商品名称。该指令用于创建本地模拟订单，不要声称已真实付款或配送。聊天气泡规则：回复要像即时聊天，避免一大段长文；有自然停顿时用 ||| 分隔气泡，通常每个气泡1至3句，不要为了分段而切断句子。回复条数上限：本次最多生成 ${clampReplyCount(meta.replyCount || 4)} 条独立消息；请按自然聊天节奏使用 ||| 分隔，绝不可超过该数量，也不要为了凑数拆句。`;
       const response = await fetchTimeout(
@@ -503,7 +602,7 @@
           const stem = filename[1].replace(/\.(?:png|jpe?g|gif|webp|bmp)$/i, '').toLowerCase();
           chosenSticker = savedStickers.find(x => String(x.name || '').toLowerCase() === stem || String(x.name || '').toLowerCase().includes(stem)) || null;
         }
-        if (!chosenSticker && (explicitStickerRequest || stickerAutoAllowed)) {
+        if (!chosenSticker && explicitStickerRequest) {
           const categoryPool = wantedCategory ? savedStickers.filter(x => (Array.isArray(x.categories)&&x.categories.length?x.categories:[x.category||'']).includes(wantedCategory)) : [];
           const pool = categoryPool.length ? categoryPool : savedStickers;
           const lastStickerId = [...thread].reverse().find(x => x && x.kind === 'sticker')?.stickerId;
@@ -557,19 +656,71 @@
         }
         return {role:'assistant', text:part, at:now + index, turnId:'ai-' + now};
       });
-      current.splice(Math.min(requestBoundary, current.length), 0, ...newMessages);
-      if (chosenSticker) {
-        let preparedSticker = null;
-        try { preparedSticker = await window.LRStickerCenter?.prepareAiSticker?.(chosenSticker.id); } catch (error) { console.warn('[LOVE RECORD] actual reply sticker preparation failed', error); }
-        const sticker = preparedSticker || chosenSticker;
-        if (sticker.attachmentId != null || /^https:\/\//i.test(String(sticker.remoteUrl || ''))) {
-          current.splice(Math.min(requestBoundary + newMessages.length, current.length), 0, {
-            role:'assistant', kind:'sticker', attachmentId:sticker.attachmentId ?? null, remoteUrl:sticker.remoteUrl || '',
-            stickerId:String(sticker.id), stickerCategory:String(sticker.category || sticker.categories?.[0] || '未分类'), stickerCategories:Array.isArray(sticker.categories)?sticker.categories.slice():[String(sticker.category||'未分类')], stickerPackageId:String(sticker.packageId||''), stickerDisplayMode:sticker.stickerDisplayMode||'bubble',
-            text:'[表情包：'+(Array.isArray(sticker.categories)?sticker.categories.join(' / '):String(sticker.category || '未分类'))+']', at:now + newMessages.length, turnId:'ai-'+now
-          });
+      // The real ✦ reply path schedules stickers from the saved frequency setting.
+      // It does not wait for the model to remember a special marker.
+      const stickerFrequencyLive = window.LRStickerCenter?.getAiStickerFrequency?.() || stickerFrequency || 'low';
+      const stickerThresholdLive = Number(window.LRStickerCenter?.getAiStickerFrequencyThreshold?.()) || ({low:8,normal:5,high:1}[String(stickerFrequencyLive)] || 8);
+      const stickerCapLive = stickerFrequencyLive === 'high' ? 3 : 1;
+      const stickerInsertions = [];
+      if (stickerSyncOn && savedStickers.length && !marketOrderIntent) {
+        if (chosenSticker) {
+          if (newMessages.length) stickerInsertions.push({index:newMessages.length - 1, item:chosenSticker});
+          else stickerInsertions.push({index:-1, item:chosenSticker});
+        }
+        // In active mode, fill the remaining per-turn sticker allowance even if the model
+        // already returned one explicit sticker marker. The model must not suppress the
+        // deterministic frequency scheduler by choosing a single image itself.
+        const explicitOnly = explicitStickerRequest;
+        const remainingStickerSlots = Math.max(0, stickerCapLive - (chosenSticker ? 1 : 0));
+        if (!explicitOnly && remainingStickerSlots > 0) {
+          const plannedIndexes = singleStickerInsertionPlan(thread, newMessages, stickerThresholdLive, remainingStickerSlots);
+          let previousStickerId = String(chosenSticker?.id || [...thread].reverse().find(message => message?.role === 'assistant' && message.kind === 'sticker')?.stickerId || '');
+          const categoryHints = {
+            '开心':['开心','高兴','快乐','兴奋','欢呼','喜悦','happy','joy'], '伤心':['伤心','难过','哭','委屈','眼泪','sad','cry'],
+            '生气':['生气','愤怒','恼火','angry','mad'], '平静':['平静','淡定','无表情','冷静','祥和','无聊','bored','calm','neutral'],
+            '可爱':['可爱','萌','猫','小猫','狗','小狗','cute'], '搞笑':['搞笑','哈哈','笑死','好笑','meme','funny','lol'],
+            '委屈':['委屈','难受','不开心','可怜','心酸'], '爱意':['爱你','喜欢你','想你','亲爱的','心动','love','heart'],
+            '撒娇':['撒娇','求抱抱','贴贴'], '害羞':['害羞','脸红','不好意思'], '亲亲':['亲亲','亲吻','kiss'],
+            '疑惑':['疑惑','问号','困惑'], '无奈':['无奈','无语','叹气'], '晚安':['晚安','睡觉','困了']
+          };
+          for (const index of plannedIndexes) {
+            const textForCategory = String(newMessages[index]?.text || '').toLowerCase();
+            const category = Object.keys(categoryHints).find(name => textForCategory.includes(name.toLowerCase()) || categoryHints[name].some(word => textForCategory.includes(word.toLowerCase())));
+            const categoryPool = category ? savedStickers.filter(item => (Array.isArray(item.categories) && item.categories.length ? item.categories : [item.category || '']).includes(category)) : [];
+            const pool = categoryPool.length ? categoryPool : savedStickers;
+            const item = pool.find(candidate => String(candidate.id) !== previousStickerId) || pool[0];
+            if (item) { stickerInsertions.push({index, item}); previousStickerId = String(item.id); }
+          }
         }
       }
+      const expandedMessages = [];
+      const appendSticker = async (item, index) => {
+        let preparedSticker = null;
+        try { preparedSticker = await window.LRStickerCenter?.prepareAiSticker?.(item.id); }
+        catch (error) { console.warn('[LOVE RECORD] scheduled single-chat sticker preparation failed', error); }
+        const sticker = preparedSticker || item;
+        if (!(sticker.attachmentId != null || /^https?:\/\//i.test(String(sticker.remoteUrl || '')))) return;
+        const tags = Array.isArray(sticker.categories) && sticker.categories.length ? sticker.categories : [sticker.category || '未分类'];
+        expandedMessages.push({
+          id:'sticker-' + now + '-' + index + '-' + Math.random().toString(36).slice(2,6),
+          role:'assistant', kind:'sticker', attachmentId:sticker.attachmentId ?? null, remoteUrl:sticker.remoteUrl || '',
+          stickerId:String(sticker.id), stickerCategory:String(sticker.category || tags[0] || '未分类'), stickerCategories:tags.slice(),
+          stickerPackageId:String(sticker.packageId || ''), stickerDisplayMode:sticker.stickerDisplayMode || 'bubble',
+          text:'[表情包：' + tags.join(' / ') + ']', at:now + Math.max(0,index) + expandedMessages.length + 1, turnId:'ai-' + now
+        });
+      };
+      const byIndex = new Map();
+      for (const entry of stickerInsertions) {
+        const key = Number(entry.index);
+        if (!byIndex.has(key)) byIndex.set(key, []);
+        byIndex.get(key).push(entry.item);
+      }
+      if (byIndex.has(-1)) for (const item of byIndex.get(-1)) await appendSticker(item, -1);
+      for (let index = 0; index < newMessages.length; index++) {
+        expandedMessages.push(newMessages[index]);
+        if (byIndex.has(index)) for (const item of byIndex.get(index)) await appendSticker(item, index);
+      }
+      current.splice(Math.min(requestBoundary, current.length), 0, ...expandedMessages);
       latest[id] = current;
       writeChatThreads(latest);
       renderChat();
