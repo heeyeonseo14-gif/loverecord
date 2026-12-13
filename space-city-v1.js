@@ -16,16 +16,17 @@
   let selectedCatalogId = null;
   let selectedPlacementUid = null;
   let movingUid = null;
-  let avatarTab = 'face'; // 'face' | 'color' | 'outfit'
+  let avatarTab = 'face'; // 'face' | 'color' | 'outfit' | 'preset'
   let dirObserver = null;
 
   const tempObjectUrls = [];
 
   function defaultState() {
     return {
-      layout: null, // null => hydrate from catalog.defaultLayout
+      layout: null,
       avatar: {
-        expressions: { happy: 0, relaxed: 0, surprised: 0, sad: 0, aa: 0, ih: 0, ou: 0 },
+        presetId: 'alicia',
+        expressions: { happy: 0.25, relaxed: 0, surprised: 0, sad: 0, aa: 0, ih: 0, ou: 0 },
         colors: { hair: '', eye: '', skin: '' },
         hiddenMeshes: []
       }
@@ -39,6 +40,7 @@
       return {
         layout: Array.isArray(raw.layout) ? raw.layout : null,
         avatar: {
+          presetId: raw.avatar?.presetId || 'alicia',
           expressions: Object.assign(defaultState().avatar.expressions, raw.avatar?.expressions || {}),
           colors: Object.assign(defaultState().avatar.colors, raw.avatar?.colors || {}),
           hiddenMeshes: Array.isArray(raw.avatar?.hiddenMeshes) ? raw.avatar.hiddenMeshes : []
@@ -76,17 +78,20 @@
         cellSize: 2.2,
         avatars: {
           playerDefault: './assets/city/avatars/player.vrm',
+          playerFallbackUrl: 'https://cdn.jsdelivr.net/gh/vrm-c/UniVRM@master/Tests/Models/Alicia_vrm-0.51/AliciaSolid_vrm-0.51.vrm',
           charDefault: './assets/city/avatars/char_default.vrm',
+          charFallbackUrl: 'https://cdn.jsdelivr.net/gh/vrm-c/vrm-specification@master/samples/Seed-san/vrm/Seed-san.vrm',
+          presets: [],
           charOverrides: {}
         },
-        buildings: [
-          { id: 'home_villa', name: '我的小屋', category: 'building', modelUrl: './assets/city/models/home_villa.glb', scale: 1, footprint: [2, 2], interactType: 'wardrobe', description: '回到温暖的小屋，换装与休息。', accentColor: '#c9a6d6' },
-          { id: 'cafe_shop', name: '街角咖啡馆', category: 'building', modelUrl: './assets/city/models/cafe_shop.glb', scale: 1, footprint: [2, 2], interactType: 'chat', description: '和 CHAR 聊聊今天发生的事。', accentColor: '#d9a97c' }
-        ],
-        defaultLayout: [
-          { uid: 'b_home_1', typeId: 'home_villa', gx: 3, gz: 3, rot: 0 },
-          { uid: 'b_cafe_1', typeId: 'cafe_shop', gx: 8, gz: 3, rot: 0 }
-        ]
+        townBackdrop: {
+          name: '微缩东京街区',
+          modelUrl: './assets/city/models/town_backdrop.glb',
+          fallbackUrl: 'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/models/gltf/LittlestTokyo.glb',
+          targetSpan: 18
+        },
+        buildings: [],
+        defaultLayout: []
       };
     }
     if (!Array.isArray(cityState.layout)) {
@@ -123,7 +128,7 @@
         <div class="lr-city-hub-mark">🏙️</div>
       </div>
       <div class="lr-city-hub-meta">
-        <span class="lr-city-pill">🧱 自由建造街区</span>
+        <span class="lr-city-pill">🧱 3D 微缩街区</span>
         <span class="lr-city-pill">✨ VRM 捏脸换装</span>
         <span class="lr-city-pill">🚶 ${contactsCount} 位 CHAR 已就绪</span>
       </div>
@@ -273,6 +278,23 @@
     }
   }
 
+  function autoGroundAndScale(obj, targetSpan) {
+    const { THREE } = mods;
+    const box = new THREE.Box3().setFromObject(obj);
+    const size = new THREE.Vector3();
+    box.getSize(size);
+    const maxDim = Math.max(size.x, size.z, 0.001);
+    const s = targetSpan / maxDim;
+    obj.scale.multiplyScalar(s);
+    obj.updateMatrixWorld(true);
+    const scaledBox = new THREE.Box3().setFromObject(obj);
+    const center = new THREE.Vector3();
+    scaledBox.getCenter(center);
+    obj.position.x -= center.x;
+    obj.position.z -= center.z;
+    obj.position.y -= scaledBox.min.y;
+  }
+
   /* =========================================================
    * 5. 3D Engine Initialization & Scene Graph
    * ========================================================= */
@@ -293,10 +315,10 @@
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0xe6eff8);
-    scene.fog = new THREE.Fog(0xe6eff8, 28, 70);
+    scene.fog = new THREE.Fog(0xe6eff8, 32, 80);
 
-    const camera = new THREE.PerspectiveCamera(44, width / height, 0.1, 160);
-    camera.position.set(14, 13, 16);
+    const camera = new THREE.PerspectiveCamera(44, width / height, 0.1, 180);
+    camera.position.set(13, 10, 17);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -311,22 +333,21 @@
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
     controls.maxPolarAngle = Math.PI * 0.46;
-    controls.minDistance = 2.2;
-    controls.maxDistance = 38;
-    controls.target.set(0, 0.8, 0);
+    controls.minDistance = 1.8;
+    controls.maxDistance = 42;
+    controls.target.set(0, 1.2, 0);
     controls.update();
 
-    // Lighting
-    const hemi = new THREE.HemisphereLight(0xfff7f2, 0xb8c6b8, 1.05);
+    const hemi = new THREE.HemisphereLight(0xfff8f2, 0xbfd0c2, 1.25);
     scene.add(hemi);
 
-    const sun = new THREE.DirectionalLight(0xfff3e0, 1.45);
-    sun.position.set(14, 22, 12);
+    const sun = new THREE.DirectionalLight(0xfff4e2, 1.5);
+    sun.position.set(14, 24, 14);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
     sun.shadow.camera.near = 2;
-    sun.shadow.camera.far = 60;
-    const d = 18;
+    sun.shadow.camera.far = 65;
+    const d = 20;
     sun.shadow.camera.left = -d;
     sun.shadow.camera.right = d;
     sun.shadow.camera.top = d;
@@ -334,9 +355,8 @@
     sun.shadow.bias = -0.0005;
     scene.add(sun);
 
-    // City Base Ground & Cross Roads
     const totalSize = (catalog.gridSize || 12) * (catalog.cellSize || 2.2);
-    const groundGeo = new THREE.PlaneGeometry(totalSize + 10, totalSize + 10);
+    const groundGeo = new THREE.PlaneGeometry(totalSize + 14, totalSize + 14);
     const groundMat = new THREE.MeshStandardMaterial({ color: 0xd9e4cf, roughness: 0.94 });
     const ground = new THREE.Mesh(groundGeo, groundMat);
     ground.rotation.x = -Math.PI / 2;
@@ -344,30 +364,15 @@
     ground.userData.isGround = true;
     scene.add(ground);
 
-    // Subtle paved road crossways (surface decals, not geometric buildings)
-    const roadMat = new THREE.MeshStandardMaterial({ color: 0xc9c2cc, roughness: 0.9 });
-    const roadH = new THREE.Mesh(new THREE.PlaneGeometry(totalSize + 2, 2.4), roadMat);
-    roadH.rotation.x = -Math.PI / 2;
-    roadH.position.y = 0.01;
-    roadH.receiveShadow = true;
-    roadH.userData.isGround = true;
-    scene.add(roadH);
-
-    const roadV = new THREE.Mesh(new THREE.PlaneGeometry(2.4, totalSize + 2), roadMat);
-    roadV.rotation.x = -Math.PI / 2;
-    roadV.position.y = 0.012;
-    roadV.receiveShadow = true;
-    roadV.userData.isGround = true;
-    scene.add(roadV);
-
     const gridHelper = new THREE.GridHelper(totalSize, catalog.gridSize || 12, 0x8b6e94, 0xb8a7be);
     gridHelper.position.y = 0.025;
     gridHelper.visible = false;
     scene.add(gridHelper);
 
+    const backdropGroup = new THREE.Group();
     const buildingsGroup = new THREE.Group();
     const actorsGroup = new THREE.Group();
-    scene.add(buildingsGroup, actorsGroup);
+    scene.add(backdropGroup, buildingsGroup, actorsGroup);
 
     engine = {
       scene,
@@ -376,31 +381,37 @@
       controls,
       ground,
       gridHelper,
+      backdropGroup,
       buildingsGroup,
       actorsGroup,
-      buildingInstances: new Map(), // uid -> { placement, group, meta, isPlaceholder }
-      player: null, // { group, vrm, targetPos, isPlaceholder, labelEl, meshes }
-      npcs: [], // [{ id, name, group, vrm, targetPos, waitTimer, isPlaceholder, labelEl }]
+      mixers: [],
+      buildingInstances: new Map(),
+      player: null,
+      npcs: [],
       raycaster: new THREE.Raycaster(),
       clock: new THREE.Clock(),
-      modelCache: new Map(),
-      missingAssetCount: 0
+      modelCache: new Map()
     };
 
     bindCanvasPointer(renderer.domElement);
     window.addEventListener('resize', onResize);
 
-    await rebuildBuildings();
-    await spawnPlayer(catalog.avatars?.playerDefault);
-    await syncContactsAsNpcs();
-
-    if (engine.missingAssetCount > 0) {
-      setStatusBanner('当前使用占位锚点：将 .glb / .vrm 放入 assets/city/ 或点下方导入本地模型即可渲染真实 3D');
-    } else {
-      setStatusBanner('');
-    }
-
+    setStatusBanner('正在加载 3D 街区与 VRM 角色模型…');
+    await Promise.all([
+      loadTownBackdrop(),
+      rebuildBuildings(),
+      spawnPlayer(resolvePlayerAvatarUrl()),
+      syncContactsAsNpcs()
+    ]);
+    setStatusBanner('');
     startLoop();
+  }
+
+  function resolvePlayerAvatarUrl() {
+    const presets = catalog?.avatars?.presets || [];
+    const matched = presets.find(p => p.id === cityState.avatar?.presetId);
+    if (matched?.url) return matched.url;
+    return catalog?.avatars?.playerDefault || catalog?.avatars?.playerFallbackUrl;
   }
 
   function onResize() {
@@ -415,31 +426,51 @@
   }
 
   /* =========================================================
-   * 6. Building Loader (.glb with graceful anchor fallback)
+   * 6. Town Backdrop & Building Loader
    * ========================================================= */
+  async function loadTownBackdrop() {
+    if (!engine || !catalog?.townBackdrop) return;
+    const { modelUrl, fallbackUrl, targetSpan } = catalog.townBackdrop;
+    const loader = createGltfLoader(false);
+    let gltf = null;
+    for (const url of [modelUrl, fallbackUrl].filter(Boolean)) {
+      try {
+        gltf = await loader.loadAsync(url);
+        break;
+      } catch (_) {}
+    }
+    if (!gltf) return;
+
+    const root = gltf.scene;
+    root.traverse(obj => {
+      if (obj.isMesh) {
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+      }
+    });
+    autoGroundAndScale(root, targetSpan || 18);
+    root.position.z -= 2.5;
+    engine.backdropGroup.add(root);
+
+    if (gltf.animations?.length) {
+      const mixer = new mods.THREE.AnimationMixer(root);
+      mixer.clipAction(gltf.animations[0]).play();
+      engine.mixers.push(mixer);
+    }
+  }
+
   function createPlaceholderAnchor(labelText, colorHex = '#b79bc7', footprint = [1, 1]) {
     const { THREE } = mods;
     const g = new THREE.Group();
-    const w = (footprint[0] || 1) * (catalog.cellSize || 2.2) * 0.78;
-    const d = (footprint[1] || 1) * (catalog.cellSize || 2.2) * 0.78;
+    const w = (footprint[0] || 1) * (catalog.cellSize || 2.2) * 0.72;
+    const d = (footprint[1] || 1) * (catalog.cellSize || 2.2) * 0.72;
     const pad = new THREE.Mesh(
       new THREE.PlaneGeometry(w, d),
-      new THREE.MeshBasicMaterial({ color: new THREE.Color(colorHex), transparent: true, opacity: 0.34, side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(colorHex), transparent: true, opacity: 0.28, side: THREE.DoubleSide })
     );
     pad.rotation.x = -Math.PI / 2;
     pad.position.y = 0.03;
     g.add(pad);
-
-    const ring = new THREE.Mesh(
-      new THREE.RingGeometry(0.28, 0.38, 24),
-      new THREE.MeshBasicMaterial({ color: new THREE.Color(colorHex), side: THREE.DoubleSide })
-    );
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.04;
-    g.add(ring);
-
-    g.userData.labelOffsetY = 0.9;
-    g.userData.labelText = labelText;
     return g;
   }
 
@@ -464,7 +495,6 @@
       engine.buildingsGroup.remove(engine.buildingsGroup.children[0]);
     }
     engine.buildingInstances.clear();
-    engine.missingAssetCount = 0;
 
     const defs = new Map((catalog.buildings || []).map(b => [b.id, b]));
     for (const item of cityState.layout || []) {
@@ -479,12 +509,10 @@
       try {
         const tpl = await loadGlbTemplate(def.modelUrl);
         const clone = tpl.clone(true);
-        const s = def.scale || 1;
-        clone.scale.setScalar(s);
+        autoGroundAndScale(clone, (def.footprint?.[0] || 1) * (catalog.cellSize || 2.2) * 0.9);
         holder.add(clone);
       } catch (_) {
         isPlaceholder = true;
-        engine.missingAssetCount += 1;
         holder.add(createPlaceholderAnchor(def.name, def.accentColor, def.footprint));
       }
 
@@ -496,39 +524,41 @@
   /* =========================================================
    * 7. VRM Avatar Loader, 捏脸 & 换装
    * ========================================================= */
-  function createAvatarAnchor(name, isPlayer = false) {
+  function createAvatarAnchor() {
     const { THREE } = mods;
     const g = new THREE.Group();
-    const color = isPlayer ? 0x7b568a : 0x5c8499;
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(0.24, 0.34, 24),
-      new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ color: 0x7b568a, side: THREE.DoubleSide })
     );
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.04;
     g.add(ring);
-    g.userData.labelOffsetY = 1.45;
-    g.userData.labelText = name;
     return g;
   }
 
-  async function loadVrmInstance(url) {
+  async function loadVrmWithFallback(primaryUrl, fallbackUrl) {
     const loader = createGltfLoader(true);
-    const gltf = await loader.loadAsync(url);
-    const vrm = gltf.userData.vrm;
-    if (!vrm) throw new Error('非有效 VRM 模型');
-    if (mods.VRMUtils?.removeUnnecessaryVertices) {
-      try { mods.VRMUtils.removeUnnecessaryVertices(gltf.scene); } catch (_) {}
+    for (const url of [primaryUrl, fallbackUrl].filter(Boolean)) {
+      try {
+        const gltf = await loader.loadAsync(url);
+        const vrm = gltf.userData.vrm;
+        if (!vrm) continue;
+        if (mods.VRMUtils?.removeUnnecessaryVertices) {
+          try { mods.VRMUtils.removeUnnecessaryVertices(gltf.scene); } catch (_) {}
+        }
+        vrm.scene.traverse(obj => {
+          if (obj.isMesh) {
+            obj.castShadow = true;
+            obj.receiveShadow = true;
+            obj.frustumCulled = false;
+          }
+        });
+        vrm.scene.rotation.y = Math.PI;
+        return vrm;
+      } catch (_) {}
     }
-    vrm.scene.traverse(obj => {
-      if (obj.isMesh) {
-        obj.castShadow = true;
-        obj.receiveShadow = true;
-        obj.frustumCulled = false;
-      }
-    });
-    vrm.scene.rotation.y = Math.PI; // VRM0/1 forward alignment
-    return vrm;
+    throw new Error('VRM 模型加载失败');
   }
 
   function applySavedAvatarCustomization(vrm) {
@@ -544,8 +574,7 @@
     const hiddenSet = new Set(cityState.avatar?.hiddenMeshes || []);
     vrm.scene.traverse(obj => {
       if (!obj.isMesh) return;
-      if (obj.name && hiddenSet.has(obj.name)) obj.visible = false;
-      else obj.visible = true;
+      obj.visible = !(obj.name && hiddenSet.has(obj.name));
 
       const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
       mats.forEach(m => {
@@ -564,12 +593,11 @@
 
   async function spawnPlayer(url) {
     if (!engine) return;
-    const { THREE } = mods;
     if (engine.player?.group) {
       engine.actorsGroup.remove(engine.player.group);
     }
-    const start = gridToWorld(5, 6);
-    const group = new THREE.Group();
+    const start = gridToWorld(5, 8);
+    const group = new mods.THREE.Group();
     group.position.set(start.x, 0, start.z);
     group.userData.actorType = 'player';
 
@@ -577,7 +605,7 @@
     let isPlaceholder = false;
     const meshes = [];
     try {
-      vrm = await loadVrmInstance(url);
+      vrm = await loadVrmWithFallback(url, catalog?.avatars?.playerFallbackUrl);
       group.add(vrm.scene);
       applySavedAvatarCustomization(vrm);
       vrm.scene.traverse(obj => {
@@ -585,8 +613,7 @@
       });
     } catch (_) {
       isPlaceholder = true;
-      engine.missingAssetCount += 1;
-      group.add(createAvatarAnchor('我（待导入 .vrm）', true));
+      group.add(createAvatarAnchor());
     }
 
     engine.actorsGroup.add(group);
@@ -601,7 +628,6 @@
 
   async function syncContactsAsNpcs() {
     if (!engine) return;
-    const { THREE } = mods;
     engine.npcs.forEach(npc => engine.actorsGroup.remove(npc.group));
     engine.npcs = [];
 
@@ -609,9 +635,9 @@
     for (let i = 0; i < contacts.length; i++) {
       const person = contacts[i];
       const gx = 2 + ((i * 3) % 8);
-      const gz = 2 + ((i * 2 + 1) % 8);
+      const gz = 7 + (i % 3);
       const pos = gridToWorld(gx, gz);
-      const group = new THREE.Group();
+      const group = new mods.THREE.Group();
       group.position.set(pos.x, 0, pos.z);
       group.userData.npcId = person.id;
 
@@ -619,11 +645,11 @@
       let vrm = null;
       let isPlaceholder = false;
       try {
-        vrm = await loadVrmInstance(customUrl);
+        vrm = await loadVrmWithFallback(customUrl, catalog.avatars?.charFallbackUrl);
         group.add(vrm.scene);
       } catch (_) {
         isPlaceholder = true;
-        group.add(createAvatarAnchor(person.name, false));
+        group.add(createAvatarAnchor());
       }
 
       engine.actorsGroup.add(group);
@@ -634,7 +660,7 @@
         group,
         vrm,
         isPlaceholder,
-        targetPos: new THREE.Vector3(pos.x, 0, pos.z),
+        targetPos: new mods.THREE.Vector3(pos.x, 0, pos.z),
         waitTimer: 1 + Math.random() * 3
       });
     }
@@ -667,7 +693,6 @@
     );
     engine.raycaster.setFromCamera(ndc, engine.camera);
 
-    // 1. Check NPCs
     const npcHits = engine.raycaster.intersectObjects(engine.npcs.map(n => n.group), true);
     if (npcHits.length && !buildMode) {
       let obj = npcHits[0].object;
@@ -679,7 +704,6 @@
       }
     }
 
-    // 2. Check Buildings
     const bHits = engine.raycaster.intersectObjects(engine.buildingsGroup.children, true);
     if (bHits.length) {
       let obj = bHits[0].object;
@@ -697,7 +721,6 @@
       }
     }
 
-    // 3. Ground hit -> Place/Move building in Build Mode, or Walk in Explore Mode
     const groundHits = engine.raycaster.intersectObject(engine.ground, false);
     if (groundHits.length) {
       const pt = groundHits[0].point;
@@ -745,7 +768,8 @@
       const dt = Math.min(engine.clock.getDelta(), 0.05);
       const elapsed = engine.clock.elapsedTime;
 
-      // Player movement
+      for (const m of engine.mixers) m.update(dt);
+
       if (engine.player) {
         const p = engine.player;
         if (p.targetPos) {
@@ -766,14 +790,13 @@
         if (p.vrm) p.vrm.update(dt);
       }
 
-      // CHAR NPCs autonomous wandering
       for (const npc of engine.npcs) {
         if (npc.waitTimer > 0) {
           npc.waitTimer -= dt;
           npc.group.position.y = 0;
           if (npc.waitTimer <= 0) {
             const gx = 1 + Math.floor(Math.random() * ((catalog.gridSize || 12) - 2));
-            const gz = 1 + Math.floor(Math.random() * ((catalog.gridSize || 12) - 2));
+            const gz = 6 + Math.floor(Math.random() * 5);
             const next = gridToWorld(gx, gz);
             npc.targetPos.set(next.x, 0, next.z);
           }
@@ -803,7 +826,6 @@
   function updateProjectedLabels() {
     const layer = $('lrSpaceCityLabels');
     if (!layer || !engine) return;
-    const { THREE } = mods;
     const w = layer.clientWidth;
     const h = layer.clientHeight;
     const tags = [];
@@ -819,13 +841,13 @@
 
     if (engine.player) {
       const pPos = engine.player.group.position.clone();
-      pPos.y += engine.player.isPlaceholder ? 1.15 : 1.75;
+      pPos.y += engine.player.isPlaceholder ? 1.15 : 1.72;
       project(pPos, '我', 'is-player');
     }
 
     for (const npc of engine.npcs) {
       const nPos = npc.group.position.clone();
-      nPos.y += npc.isPlaceholder ? 1.15 : 1.75;
+      nPos.y += npc.isPlaceholder ? 1.15 : 1.72;
       project(nPos, npc.name, '');
     }
 
@@ -875,11 +897,11 @@
     if (!engine || !engine.player) return;
     const p = engine.player.group.position;
     if (closeUp) {
-      engine.controls.target.set(p.x, 1.15, p.z);
-      engine.camera.position.set(p.x, 1.35, p.z + 2.4);
+      engine.controls.target.set(p.x, 1.18, p.z);
+      engine.camera.position.set(p.x, 1.38, p.z + 2.15);
     } else {
-      engine.controls.target.set(0, 0.8, 0);
-      engine.camera.position.set(14, 13, 16);
+      engine.controls.target.set(0, 1.2, 0);
+      engine.camera.position.set(13, 10, 17);
     }
     engine.controls.update();
   }
@@ -971,7 +993,7 @@
           <input type="range" min="0" max="1" step="0.05" value="${exps[k] ?? 0}" data-city-exp="${k}">
           <span>${Math.round((exps[k] ?? 0) * 100)}%</span>
         </div>
-      `).join('') + (vrm ? '' : '<p class="lr-city-muted">当前尚未加载 .vrm 文件，点击下方「导入本地 .vrm 角色」即可实时调节五官表情。</p>');
+      `).join('') + (vrm ? '' : '<p class="lr-city-muted">模型加载中，请稍候…</p>');
     } else if (avatarTab === 'color') {
       const hairColors = ['#2b262d', '#6e473b', '#d9b382', '#f2d4df', '#9fb8d8', '#b89ed4'];
       const eyeColors = ['#3b2e3c', '#5b7ea6', '#8a6aa8', '#7d9b6f', '#c98863', '#d67c95'];
@@ -988,7 +1010,7 @@
       const meshes = engine?.player?.meshes || [];
       const hidden = new Set(cityState.avatar.hiddenMeshes || []);
       if (!meshes.length) {
-        bodyHtml = '<p class="lr-city-muted">请先放入或导入带有多套服装/发型部件的 .vrm 模型，系统会自动识别可切换的部件网格。</p>';
+        bodyHtml = '<p class="lr-city-muted">当前模型没有可拆分的部件网格，或正在加载中。</p>';
       } else {
         bodyHtml = `<div class="lr-city-grid-list">` + meshes.map(name => `
           <button type="button" class="lr-city-item-card ${hidden.has(name) ? '' : 'is-active'}" data-city-toggle-mesh="${escapeHtml(name)}">
@@ -997,6 +1019,14 @@
           </button>
         `).join('') + `</div>`;
       }
+    } else if (avatarTab === 'preset') {
+      const presets = catalog?.avatars?.presets || [];
+      bodyHtml = `<div class="lr-city-grid-list">` + presets.map(p => `
+        <button type="button" class="lr-city-item-card ${cityState.avatar.presetId === p.id ? 'is-active' : ''}" data-city-pick-preset="${escapeHtml(p.id)}">
+          <b>${escapeHtml(p.name)}</b>
+          <small>${cityState.avatar.presetId === p.id ? '当前使用' : '点击切换'}</small>
+        </button>
+      `).join('') + `</div>`;
     }
 
     panel.innerHTML = `
@@ -1008,6 +1038,7 @@
         <button type="button" class="lr-city-tab ${avatarTab === 'face' ? 'is-active' : ''}" data-city-avatar-tab="face">五官表情</button>
         <button type="button" class="lr-city-tab ${avatarTab === 'color' ? 'is-active' : ''}" data-city-avatar-tab="color">发色/瞳色/肤色</button>
         <button type="button" class="lr-city-tab ${avatarTab === 'outfit' ? 'is-active' : ''}" data-city-avatar-tab="outfit">服装部件</button>
+        <button type="button" class="lr-city-tab ${avatarTab === 'preset' ? 'is-active' : ''}" data-city-avatar-tab="preset">切换角色</button>
       </div>
       ${bodyHtml}
     `;
@@ -1041,7 +1072,7 @@
   }
 
   document.addEventListener('click', async e => {
-    const target = e.target.closest('[data-city-action],[data-city-pick-cat],[data-city-avatar-tab],[data-city-color-role],[data-city-toggle-mesh]');
+    const target = e.target.closest('[data-city-action],[data-city-pick-cat],[data-city-avatar-tab],[data-city-color-role],[data-city-toggle-mesh],[data-city-pick-preset]');
     if (!target) return;
 
     const action = target.dataset.cityAction;
@@ -1150,6 +1181,18 @@
       cityState.avatar.hiddenMeshes = [...set];
       saveState();
       if (engine?.player?.vrm) applySavedAvatarCustomization(engine.player.vrm);
+      renderAvatarPanel();
+      return;
+    }
+
+    if (target.dataset.cityPickPreset) {
+      const presetId = target.dataset.cityPickPreset;
+      cityState.avatar.presetId = presetId;
+      cityState.avatar.hiddenMeshes = [];
+      saveState();
+      setStatusBanner('正在切换 VRM 角色模型…');
+      await spawnPlayer(resolvePlayerAvatarUrl());
+      setStatusBanner('');
       renderAvatarPanel();
     }
   });
