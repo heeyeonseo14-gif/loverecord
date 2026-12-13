@@ -5,7 +5,7 @@ const SOURCES=['netease','joox','bilibili'];
 const MUSIC_API='https://music-api.gdstudio.xyz/api.php';
 // Shared LOVE RECORD music proxy. Change this single constant only when the developer migrates the service.
 const MUSIC_PROXY_API='https://love-record-music-proxy.vercel.app/api/music';
-let db,audio,tracks=[],current=null,queue=[],history=[],objectUrl=null,onlineResults=[],coverData='',lyricsLines=[],activeLyricIndex=-1,togetherIds=[],togetherConfig={selfPersonaId:'',selfAvatar:'',contactAvatar:'',contactAvatarForId:'',syncContactAvatar:true},togetherMessages=[],togetherReplyBusy=false,togetherRoomNotice='',playRequestId=0,fallbackNoticeShown=false;
+let db,audio,tracks=[],current=null,queue=[],history=[],objectUrl=null,onlineResults=[],coverData='',lyricsLines=[],activeLyricIndex=-1,togetherIds=[],togetherConfig={selfPersonaId:'',selfAvatar:'',contactAvatar:'',contactAvatarForId:'',syncContactAvatar:true},togetherMessages=[],togetherReplyBusy=false,togetherRoomNotice='',togetherRetryMessageId='',togetherQuickCategory='甜蜜',playRequestId=0,fallbackNoticeShown=false;
 let resolveMusicLibraryReady;const musicLibraryReady=new Promise(resolve=>{resolveMusicLibraryReady=resolve});
 const $=id=>document.getElementById(id);
 function req(r){return new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
@@ -510,14 +510,29 @@ function renderTogetherActive(){
  if(!togetherMessages.length){const empty=document.createElement('div');empty.className='listening-chat-empty';empty.textContent='点一颗心，或告诉 TA 这首歌让你想起了什么。';timeline.append(empty)}
  else togetherMessages.slice(-24).forEach(entry=>appendListeningMessage(timeline,entry));
  chatPanel.append(timeline);
- const quick=document.createElement('div');quick.className='listening-quick-reactions';
- [['♡','想你了'],['✦','抱抱我'],['♪','这首歌送给你']].forEach(([symbol,text])=>{const b=document.createElement('button');b.type='button';b.innerHTML='<span>'+symbol+'</span>'+text;b.disabled=togetherReplyBusy;b.onclick=()=>sendTogetherMessage(text);quick.append(b)});
- chatPanel.append(quick);
+ const quickWrap=document.createElement('div');quickWrap.className='listening-quick-wrap';
+ const quickLabel=document.createElement('div');quickLabel.className='listening-quick-label';quickLabel.textContent='一键互动 · 选一句告诉 TA';quickWrap.append(quickLabel);
+ const quickGroups=[
+  {name:'甜蜜',icon:'♡',phrases:['想你了','抱抱我','亲亲我','牵一下手','让我靠一会儿']},
+  {name:'分享',icon:'♪',phrases:['这首歌送给你','这句歌词好像我们','今天有件事想告诉你','猜猜我想到谁了','你最喜欢哪一句？']},
+  {name:'关心',icon:'✦',phrases:['今天累不累？','今天辛苦啦','记得好好休息','现在心情怎么样？','想听你说说今天']},
+  {name:'浪漫',icon:'☾',phrases:['陪我听完整首歌','想和你一起看日落','给我一句晚安','如果现在见面就好了','说说你最喜欢我的地方']}
+ ];
+ const categoryBar=document.createElement('div');categoryBar.className='listening-quick-categories';
+ quickGroups.forEach(group=>{const tab=document.createElement('button');tab.type='button';tab.className='listening-quick-category'+(togetherQuickCategory===group.name?' is-active':'');tab.textContent=group.icon+' '+group.name;tab.setAttribute('aria-pressed',String(togetherQuickCategory===group.name));tab.onclick=()=>{togetherQuickCategory=group.name;renderTogetherActive()};categoryBar.append(tab)});
+ quickWrap.append(categoryBar);
+ const phraseRow=document.createElement('div');phraseRow.className='listening-quick-phrases';
+ const activeGroup=quickGroups.find(group=>group.name===togetherQuickCategory)||quickGroups[0];
+ activeGroup.phrases.forEach(text=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.disabled=togetherReplyBusy;b.onclick=()=>sendTogetherMessage(text);phraseRow.append(b)});
+ quickWrap.append(phraseRow);chatPanel.append(quickWrap);
  const form=document.createElement('form');form.className='listening-chat-composer';
  const input=document.createElement('input');input.id='musicTogetherMessageInput';input.maxLength=300;input.placeholder='写一句话给 TA…';input.autocomplete='off';input.disabled=togetherReplyBusy;
  const send=document.createElement('button');send.type='submit';send.textContent=togetherReplyBusy?'…':'发送';send.disabled=togetherReplyBusy;
  form.append(input,send);form.onsubmit=e=>{e.preventDefault();const text=input.value.trim();if(!text)return;input.value='';sendTogetherMessage(text)};chatPanel.append(form);
- const notice=document.createElement('div');notice.className='listening-chat-notice';notice.textContent=togetherRoomNotice||'TA 会根据联系人设定和你们的聊天背景回应。';chatPanel.append(notice);
+ const notice=document.createElement('div');notice.className='listening-chat-notice';
+ const noticeText=document.createElement('span');noticeText.textContent=togetherRoomNotice||'TA 会根据联系人设定和你们的聊天背景回应。';notice.append(noticeText);
+ if(togetherRetryMessageId&&!togetherReplyBusy){const retry=document.createElement('button');retry.type='button';retry.className='listening-chat-retry';retry.textContent='重试上一句';retry.onclick=retryTogetherReply;notice.append(retry)}
+ chatPanel.append(notice);
  box.append(chatPanel);
  if(timeline.scrollHeight>timeline.clientHeight)timeline.scrollTop=timeline.scrollHeight;
  updateTogetherPlaybackStatus();
@@ -536,8 +551,10 @@ async function saveTogetherRoomMessages(){
  try{if(db)await req(db.transaction(META,'readwrite').objectStore(META).put({key:'togetherRoomMessages:'+id,messages:togetherMessages}))}catch(error){console.warn('[LOVE RECORD MUSIC] together messages save failed:',error)}
 }
 async function loadTogetherRoomMessages(id){
- togetherMessages=[];togetherRoomNotice='';if(!id||!db)return;
+ togetherMessages=[];togetherRoomNotice='';togetherRetryMessageId='';if(!id||!db)return;
  try{const saved=await req(db.transaction(META).objectStore(META).get('togetherRoomMessages:'+String(id)));if(Array.isArray(saved?.messages))togetherMessages=saved.messages.slice(-60)}catch{}
+ const last=togetherMessages[togetherMessages.length-1];
+ if(last?.role==='user'){if(!last.id)last.id='listening-retry-'+String(last.time||Date.now());togetherRetryMessageId=String(last.id)}
 }
 async function compressTogetherAvatar(file){
  if(!file||!file.type.startsWith('image/'))throw new Error('请选择图片文件');
@@ -572,10 +589,32 @@ async function saveTogetherProfile(){
  togetherConfig={...togetherConfig,selfPersonaId:String(selfSelect?.value||''),selfAvatar:profileDraftSelfAvatar||'',contactAvatar:profileDraftContactAvatar||'',contactAvatarForId:profileContactTargetId||'',syncContactAvatar:!!profileDraftSyncContact};
  await saveTogetherConfig();closeTogetherProfileModal();renderTogetherActive();renderTogetherPicker();toast('听歌房间资料已更新 ♡');
 }
+function formatListeningWait(seconds){
+ const value=Math.max(0,Math.round(Number(seconds)||0));if(!value)return '';
+ if(value>=3600){const hours=Math.floor(value/3600),minutes=Math.floor((value%3600)/60);return `约 ${hours} 小时${minutes?` ${minutes} 分钟`:''}后可再试`}
+ if(value>=60)return `约 ${Math.ceil(value/60)} 分钟后可再试`;
+ return `约 ${value} 秒后可再试`;
+}
+function describeListeningApiError(status,data,raw){
+ const nested=data?.error;
+ const message=String((typeof nested==='string'?nested:nested?.message)||data?.message||data?.error_description||raw||`HTTP ${status}`).trim();
+ const details=[message,raw];try{details.push(JSON.stringify(data||{}))}catch{}
+ const searchable=details.join(' '),lower=searchable.toLowerCase();
+ const waitMatch=searchable.match(/(?:try again in|retry(?:\s+after|\s+in)?|retryDelay["']?\s*[:=]\s*["']?)\s*(\d+(?:\.\d+)?)\s*s(?:ec(?:ond)?s?)?/i);
+ const waitHint=waitMatch?formatListeningWait(waitMatch[1]):'';
+ if(status===429||/resource_exhausted|quota|rate.?limit|too many requests|exceeded.{0,30}(?:limit|quota)|requests per minute|tokens per minute/i.test(lower)){
+  return `AI 服务商提示：当前模型的额度或请求频率已达到上限。${waitHint?`服务方提示${waitHint}。`:''}这不是一起听房间故障。请检查 API 配额/限流，或切换到有可用额度的模型或 Key；恢复后可点击「重试上一句」。`;
+ }
+ if(status===401)return 'API Key 未通过验证（HTTP 401）。请到 LOVE RECORD 的 API 设置检查 Key 是否正确、是否仍有效。';
+ if(status===403)return '当前 API Key 没有访问这个模型的权限（HTTP 403）。请检查模型权限或更换可用模型。';
+ if(status===404)return '找不到 API 接口或模型（HTTP 404）。请检查 API 地址末尾和模型名称。';
+ if(status>=500)return `AI 服务商暂时发生故障（HTTP ${status}）。请稍后重试；原消息已保留。`;
+ return message.length>260?message.slice(0,260)+'…':message;
+}
 async function requestTogetherCharacterReply(person,roomHistory){
  const host=window.LRGroupChatHost,api=host?.getApiConfig?.()||{};
  const apiBase=String(api.apiBase||'').trim().replace(/\/+$/,''),apiKey=String(api.apiKey||'').trim(),model=String(api.apiModel||'').trim();
- if(!apiBase||!model)throw new Error('请先在设置中填写聊天模型 API 地址和模型名称');
+ if(!apiBase||!model)throw new Error('请先在 LOVE RECORD 的 API 设置中填写 API 地址和模型名称');
  const sourcePeople=host?.getPeople?.()||[],character=sourcePeople.find(p=>String(p.id)===String(person.id))||{};
  const persona=selectedMusicPersona();
  const normalThreads=host?.getChatThreads?.()||{},recent=Array.isArray(normalThreads[person.id])?normalThreads[person.id].slice(-8):[];
@@ -586,26 +625,41 @@ async function requestTogetherCharacterReply(person,roomHistory){
  const messages=[{role:'system',content:system}];
  recent.forEach(m=>{const content=String(m?.text||m?.content||'').trim();if(content)messages.push({role:m.role==='assistant'?'assistant':'user',content:content.slice(0,1200)})});
  roomHistory.slice(-12).forEach(m=>messages.push({role:m.role==='assistant'?'assistant':'user',content:String(m.text||'').slice(0,500)}));
- const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),45000);
  try{
   const headers={'Content-Type':'application/json','Accept':'application/json'};if(apiKey)headers.Authorization='Bearer '+apiKey;
   const response=await fetch(apiBase+'/chat/completions',{method:'POST',headers,body:JSON.stringify({model,temperature:Number.isFinite(Number(api.temperature))?Number(api.temperature):0.8,messages,stream:false}),signal:controller.signal});
-  const raw=await response.text();let data;try{data=JSON.parse(raw)}catch{throw new Error('模型返回内容无法识别')}
-  if(!response.ok)throw new Error(data?.error?.message||data?.message||('HTTP '+response.status));
+  const raw=await response.text();let data=null;try{data=JSON.parse(raw)}catch{}
+  if(!response.ok||data?.error)throw new Error(describeListeningApiError(response.status,data,raw));
+  if(!data)throw new Error('模型返回内容无法识别，请检查 API 服务的返回格式');
   let content=data?.choices?.[0]?.message?.content??data?.choices?.[0]?.text??'';
   if(Array.isArray(content))content=content.map(x=>x?.text||'').join('');
   content=String(content||'').trim();if(!content)throw new Error('角色暂时没有生成回复，请再试一次');
   return content.slice(0,1200);
- }catch(error){if(error.name==='AbortError')throw new Error('角色回应超时，请稍后重试');throw error}finally{clearTimeout(timer)}
+ }catch(error){if(error.name==='AbortError')throw new Error('角色回应超时，请检查网络后重试');throw error}finally{clearTimeout(timer)}
+}
+async function retryTogetherReply(){
+ if(togetherReplyBusy||!togetherRetryMessageId)return;
+ const index=togetherMessages.findIndex(m=>String(m.id||'')===String(togetherRetryMessageId));
+ const pending=index>=0?togetherMessages[index]:togetherMessages[togetherMessages.length-1];
+ if(!pending||pending.role!=='user'){togetherRetryMessageId='';togetherRoomNotice='没有找到待重试的消息，请重新发送。';renderTogetherActive();return}
+ const person=readPeopleForMusic().find(p=>togetherIds.map(String).includes(p.id));if(!person){toast('请先邀请一位联系人进入听歌房间');return}
+ togetherReplyBusy=true;togetherRoomNotice='正在重新联系 TA…';renderTogetherActive();
+ try{
+  const reply=await requestTogetherCharacterReply(person,togetherMessages.slice(0,index>=0?index+1:undefined));
+  togetherMessages.push({role:'assistant',text:reply,time:Date.now()});togetherRetryMessageId='';togetherRoomNotice='';await saveTogetherRoomMessages();
+ }catch(error){togetherRoomNotice='这句话已经保留。TA 仍未能回复：'+error.message}
+ finally{togetherReplyBusy=false;renderTogetherActive()}
 }
 async function sendTogetherMessage(text){
  const clean=String(text||'').trim().slice(0,300);if(!clean||togetherReplyBusy)return;
  const person=readPeopleForMusic().find(p=>togetherIds.map(String).includes(p.id));if(!person){toast('请先邀请一位联系人进入听歌房间');return}
- togetherMessages.push({role:'user',text:clean,time:Date.now()});togetherMessages=togetherMessages.slice(-60);await saveTogetherRoomMessages();
+ const entry={id:'listening-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),role:'user',text:clean,time:Date.now()};
+ togetherMessages.push(entry);togetherMessages=togetherMessages.slice(-60);togetherRetryMessageId=entry.id;await saveTogetherRoomMessages();
  togetherReplyBusy=true;togetherRoomNotice='TA 正在听你说…';renderTogetherActive();
  try{
   const reply=await requestTogetherCharacterReply(person,togetherMessages);
-  togetherMessages.push({role:'assistant',text:reply,time:Date.now()});togetherRoomNotice='';await saveTogetherRoomMessages();
+  togetherMessages.push({role:'assistant',text:reply,time:Date.now()});togetherRetryMessageId='';togetherRoomNotice='';await saveTogetherRoomMessages();
  }catch(error){togetherRoomNotice='这句话已经留在房间里，但 TA 暂时没有回应：'+error.message;toast('暂时没有收到 TA 的回应')}
  finally{togetherReplyBusy=false;renderTogetherActive()}
 }

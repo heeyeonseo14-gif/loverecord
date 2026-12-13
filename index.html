@@ -1751,6 +1751,21 @@ body.music-accounts-open{overflow:hidden!important}
 
 </style>
 
+
+<style id="love-record-listening-room-interaction-v5">
+.listening-quick-wrap{display:grid;gap:8px;margin:2px 0 10px}
+.listening-quick-label{font-size:10px;letter-spacing:.08em;color:#a696aa;padding:0 3px}
+.listening-quick-categories{display:flex;gap:6px;overflow-x:auto;padding:1px 0 3px;scrollbar-width:none}
+.listening-quick-categories::-webkit-scrollbar,.listening-quick-phrases::-webkit-scrollbar{display:none}
+.listening-quick-category{flex:none;border:1px solid rgba(190,168,200,.35);border-radius:99px;background:rgba(255,255,255,.55);color:#9a87a1;padding:6px 11px;font-size:10px;white-space:nowrap}
+.listening-quick-category.is-active{background:#a889b5;color:#fff;border-color:#a889b5;box-shadow:0 3px 9px rgba(168,137,181,.18)}
+.listening-quick-phrases{display:flex;gap:7px;overflow-x:auto;padding:1px 0 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.listening-quick-phrases button{flex:none;border:1px solid rgba(193,169,203,.42);border-radius:99px;background:rgba(255,255,255,.78);color:#887391;padding:8px 12px;font-size:10px;white-space:nowrap}
+.listening-quick-phrases button:disabled{opacity:.45}
+.listening-chat-notice{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;font-size:10px!important;line-height:1.65!important;color:#a18fa6!important;margin:10px 3px 0!important}
+.listening-chat-notice>span{flex:1 1 100%;overflow-wrap:anywhere}
+.listening-chat-retry{flex:none;border:1px solid rgba(172,143,185,.48);border-radius:99px;background:rgba(255,255,255,.78);color:#896e96;padding:6px 12px;font-size:10px}
+</style>
 </head>
 <body class="launcher-open">
 <div id="lrLockScreen" aria-hidden="true">
@@ -4288,7 +4303,7 @@ if(loveIntro){
   <script src="./chat-ux-v13.js?v=100"></script>
   
   <script src="./chat-css-unify.js?v=20"></script>
-  <script src="./music.js?v=112"></script>
+  <script src="./music.js?v=113"></script>
   <script src="./music-accounts.js?v=2"></script>
 
 <script>
