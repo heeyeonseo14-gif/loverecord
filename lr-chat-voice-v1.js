@@ -11,6 +11,7 @@
   const STORE = 'config';
   const RECORD_KEY = 'minimax';
   const FALLBACK_STORAGE_KEY = 'lr-minimax-voice-config-v1:fallback';
+  const SINGLE_CHAT_PERMISSION_KEY = 'lr-single-chat-voice-permissions-v1';
   const SAVED_KEY_MASK = '••••••••••••••••';
   const DEFAULTS = {
     apiKey: '',
@@ -382,12 +383,47 @@
       if (button) { button.disabled = false; button.textContent = '试听并测试连接'; }
     }
   }
+  function readSingleChatPermissions() {
+    try {
+      const raw = localStorage.getItem(SINGLE_CHAT_PERMISSION_KEY);
+      const value = raw ? JSON.parse(raw) : {};
+      return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+    } catch (error) {
+      console.warn('[LOVE RECORD voice] single-chat permission read failed', error);
+      return {};
+    }
+  }
+  function singleChatVoiceAllowed(contactId) {
+    const id = String(contactId || '');
+    if (!id) return false;
+    const permissions = readSingleChatPermissions();
+    if (Object.prototype.hasOwnProperty.call(permissions, id)) return permissions[id] === true;
+    const bridge = window.LRGroupChatHost;
+    return bridge?.getChatMeta?.(id)?.allowVoiceMessages === true;
+  }
+  function setChatVoicePermission(contactId, allowed) {
+    const id = String(contactId || '');
+    if (!id) throw new Error('没有选择聊天联系人');
+    const permissions = readSingleChatPermissions();
+    permissions[id] = allowed === true;
+    try {
+      localStorage.setItem(SINGLE_CHAT_PERMISSION_KEY, JSON.stringify(permissions));
+    } catch (error) {
+      // The full contact metadata record is also persisted by chat settings.
+      // Clear an older mirror entry so it cannot override the verified metadata value.
+      try { localStorage.removeItem(SINGLE_CHAT_PERMISSION_KEY); } catch (_) {}
+      console.warn('[LOVE RECORD voice] single-chat permission mirror save failed; metadata remains the fallback', error);
+    }
+    decorateAssistantMessages();
+    return permissions[id];
+  }
+
   function decorateAssistantMessages() {
     const root = $('chatMessages');
     if (!root) return;
     const bridge = window.LRGroupChatHost;
-    const contactId = String(bridge?.getActiveChatContactId?.() || '');
-    const allowed = !!contactId && bridge?.getChatMeta?.(contactId)?.allowVoiceMessages === true;
+    const contactId = String(window.__lrGetActiveChatContactId?.() || bridge?.getActiveChatContactId?.() || '');
+    const allowed = singleChatVoiceAllowed(contactId);
     if (!allowed) { root.querySelectorAll('.lr-chat-tts-button').forEach(button => button.remove()); return; }
     const seen = new Set();
     root.querySelectorAll('.chat-message-row.ai[data-lr-message-index]').forEach(row => {
@@ -464,7 +500,7 @@
     const style = document.createElement('style'); style.id = 'lrChatVoiceStyles';
     style.textContent = `
       #settingsAI #apiCard{padding:0!important;overflow:hidden}
-      #chatSettingsScreen .lr-chat-voice-setting-card{padding:15px 16px;border:1px solid var(--line,rgba(160,145,168,.2));border-radius:18px;background:var(--card,rgba(255,255,255,.82))}
+      #chatSettingsScreen .lr-settings-accordion-body>.lr-chat-voice-setting-card{margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
       #chatSettingsScreen .lr-chat-voice-setting-toggle{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0!important;color:var(--ink,#574b60)}
       #chatSettingsScreen .lr-chat-voice-setting-toggle span{display:grid;gap:5px;flex:1;min-width:0}
       #chatSettingsScreen .lr-chat-voice-setting-toggle strong{font-size:13px;font-weight:600}
@@ -533,6 +569,8 @@
     injectStyles(); setupSettingsAccordions(); bindSettings(); configReady = readConfig();
     const messages = $('chatMessages');
     if (messages && window.MutationObserver) new MutationObserver(decorateAssistantMessages).observe(messages, { childList:true, subtree:true });
+    window.addEventListener('lr-single-chat-rendered', decorateAssistantMessages);
+    window.addEventListener('lr-contact-meta-updated', decorateAssistantMessages);
     const groupMessages = $('lrGroupMessages');
     if (groupMessages && window.MutationObserver) new MutationObserver(decorateGroupMessages).observe(groupMessages, { childList:true, subtree:true });
     decorateAssistantMessages(); decorateGroupMessages();
@@ -565,6 +603,8 @@
   else init();
   window.LRMiniMaxVoice = {
     getStatus: () => ({ configured: !!config.apiKey, model: config.ttsModel }),
+    setChatVoicePermission,
+    decorateChatMessages: decorateAssistantMessages,
     stop: stopPlayback,
     playText: async (text, contactId) => playBlob(await synthesize(text, contactId || ''), null)
   };

@@ -136,6 +136,7 @@
     const avatar = screen.querySelector(':scope > .chat-settings-avatar');
     const avatarActions = avatar?.nextElementSibling;
     const remarkCard = Array.from(screen.children).find(node => node.classList?.contains('card') && node.querySelector('#chatRemarkInput'));
+    const voiceCard = Array.from(screen.children).find(node => node.classList?.contains('card') && node.querySelector('#chatAllowVoiceMessages'));
     const backgroundCard = Array.from(screen.children).find(node => node.classList?.contains('card') && node.querySelector('#chatChooseBackground, #chatClearBackground, .chat-bg-options'));
     if (avatar && avatarActions) {
       avatarActions.classList.add('chat-settings-avatar-actions');
@@ -148,6 +149,9 @@
       const body = wrapper?.querySelector('.lr-settings-accordion-body');
       body?.querySelector('.sub')?.classList.add('lr-accordion-description');
     }
+    // The role-voice permission is a normal single-chat setting accordion,
+    // visually matching profile / remark / background instead of floating as a card.
+    if (voiceCard) wrapCard(voiceCard, '角色语音', 'single-role-voice');
     if (backgroundCard) wrapCard(backgroundCard, '聊天背景', 'single-background');
     screen.dataset.lrBaseAccordions = '1';
   }
