@@ -1,11 +1,36 @@
 {
-  "version": 1,
+  "version": 2,
   "gridSize": 12,
   "cellSize": 2.2,
   "avatars": {
     "playerDefault": "./assets/city/avatars/player.vrm",
+    "playerFallbackUrl": "https://cdn.jsdelivr.net/gh/vrm-c/UniVRM@master/Tests/Models/Alicia_vrm-0.51/AliciaSolid_vrm-0.51.vrm",
     "charDefault": "./assets/city/avatars/char_default.vrm",
+    "charFallbackUrl": "https://cdn.jsdelivr.net/gh/vrm-c/vrm-specification@master/samples/Seed-san/vrm/Seed-san.vrm",
+    "presets": [
+      {
+        "id": "alicia",
+        "name": "Alicia（日系少女）",
+        "url": "https://cdn.jsdelivr.net/gh/vrm-c/UniVRM@master/Tests/Models/Alicia_vrm-0.51/AliciaSolid_vrm-0.51.vrm"
+      },
+      {
+        "id": "seedsan",
+        "name": "Seed-san（元气看板娘）",
+        "url": "https://cdn.jsdelivr.net/gh/vrm-c/vrm-specification@master/samples/Seed-san/vrm/Seed-san.vrm"
+      },
+      {
+        "id": "vrm_sample",
+        "name": "Sample（基础素体）",
+        "url": "https://cdn.jsdelivr.net/gh/pixiv/three-vrm@dev/packages/three-vrm/examples/models/VRM1_Constraint_Twist_Sample.vrm"
+      }
+    ],
     "charOverrides": {}
+  },
+  "townBackdrop": {
+    "name": "微缩东京街区",
+    "modelUrl": "./assets/city/models/town_backdrop.glb",
+    "fallbackUrl": "https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/models/gltf/LittlestTokyo.glb",
+    "targetSpan": 18
   },
   "buildings": [
     {
@@ -76,13 +101,7 @@
     }
   ],
   "defaultLayout": [
-    { "uid": "b_home_1", "typeId": "home_villa", "gx": 3, "gz": 3, "rot": 0 },
-    { "uid": "b_cafe_1", "typeId": "cafe_shop", "gx": 8, "gz": 3, "rot": 0 },
-    { "uid": "b_fountain_1", "typeId": "park_fountain", "gx": 6, "gz": 6, "rot": 0 },
-    { "uid": "b_boutique_1", "typeId": "boutique_shop", "gx": 3, "gz": 8, "rot": 90 },
-    { "uid": "b_tree_1", "typeId": "sakura_tree", "gx": 5, "gz": 3, "rot": 0 },
-    { "uid": "b_tree_2", "typeId": "sakura_tree", "gx": 8, "gz": 8, "rot": 0 },
-    { "uid": "b_lamp_1", "typeId": "street_lamp", "gx": 5, "gz": 5, "rot": 0 },
-    { "uid": "b_lamp_2", "typeId": "street_lamp", "gx": 7, "gz": 7, "rot": 0 }
+    { "uid": "b_home_1", "typeId": "home_villa", "gx": 2, "gz": 10, "rot": 0 },
+    { "uid": "b_cafe_1", "typeId": "cafe_shop", "gx": 9, "gz": 10, "rot": 0 }
   ]
 }
