@@ -1169,6 +1169,20 @@ body.chat-directory-open #systemAppbar{background:rgba(255,252,255,.62)!importan
 body.launcher-open #launcher .launcher-welcome{ text-shadow:0 1px 12px rgba(255,255,255,.45); }
 @media (prefers-reduced-motion:reduce){#lr-home-background-fix-layer{transition:none}}
 </style>
+<style id="lr-space-page-isolation-fix-v1">
+/* SPACE must be a separate screen: never show its story shell on HOME/SETTINGS,
+   and never let the launcher wallpaper bleed through the bottom of its viewport. */
+#space.page:not(.active){display:none!important;visibility:hidden!important}
+body.lr-space-standalone .page:not(#space){display:none!important}
+body.lr-space-standalone #lr-home-background-fix-layer{opacity:0!important;visibility:hidden!important}
+body.lr-space-standalone #space.active{
+  display:block!important;visibility:visible!important;isolation:isolate;
+  width:100%!important;max-width:none!important;min-height:calc(100dvh - 52px)!important;
+  margin:0!important;box-sizing:border-box!important;
+  background-color:var(--space-page-bg,#f7f1f8)!important;background-image:none!important;
+}
+body.lr-space-standalone .app{position:relative;z-index:1;background:transparent!important}
+</style>
 
 <script>try{if(sessionStorage.getItem('lr-skip-intro-once')==='1'){sessionStorage.removeItem('lr-skip-intro-once');const p=JSON.parse(localStorage.getItem('lr-launch-preferences-v1')||'{}');const l=JSON.parse(localStorage.getItem('lr-lock-screen-settings-v1')||'null');const lockOn=!!(l&&(l.lockEnabled===true||(l.lockEnabled!==false&&l.enabled&&l.salt&&l.hash)));const shouldPlayAfterLock=lockOn&&p.enabled!==false;if(!shouldPlayAfterLock){document.documentElement.classList.add('lr-skip-intro-once');document.write('<style>.love-intro{display:none!important}</style>')}}}catch(e){}</script>
 <script id="lr-launch-lock-flags">try{const p=JSON.parse(localStorage.getItem('lr-launch-preferences-v1')||'{}');if(p.enabled===false)document.documentElement.classList.add('lr-intro-disabled');const l=JSON.parse(localStorage.getItem('lr-lock-screen-settings-v1')||'null');const lockOn=!!(l&&(l.lockEnabled===true||(l.lockEnabled!==false&&l.enabled&&l.salt&&l.hash)));if(lockOn)document.documentElement.classList.add('lr-lock-active');}catch(e){}</script>
@@ -3336,6 +3350,17 @@ function applyLanguage(){
 }
 
 function nav(page){
+  // SPACE story mode owns its own page lifecycle. Always leave it cleanly before
+  // switching to another screen so an old active root cannot leak below the dock.
+  if(page==='space' && typeof window.openLoveRecordSpaceV2==='function'){
+    window.openLoveRecordSpaceV2();
+    return;
+  }
+  const spaceRoot=$('space');
+  if(page!=='space'){
+    document.body.classList.remove('lr-space-standalone');
+    if(spaceRoot){spaceRoot.classList.remove('active');spaceRoot.setAttribute('aria-hidden','true');spaceRoot.inert=true;}
+  }
   const dock=document.querySelector('.nav');
   if(page==='space'){
     document.body.classList.add('lr-space-standalone');
@@ -3348,7 +3373,15 @@ function nav(page){
       if(page==='music')dock.style.setProperty('display','none','important');
     }
   }
-  document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.page').forEach(x=>{
+    const isTarget=x.id===page;
+    x.classList.toggle('active',isTarget);
+    if(x.id==='space'){
+      x.inert=!isTarget;
+      if(isTarget)x.removeAttribute('aria-hidden');
+      else x.setAttribute('aria-hidden','true');
+    }
+  });
   const target=$(page);if(!target)return;
   target.classList.add('active');
   document.body.classList.toggle('music-open',page==='music');
@@ -4055,7 +4088,7 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPro
 $('installBtn').onclick=async()=>{if(!deferredPrompt){toast('请打开浏览器菜单 → 添加到主屏幕');return}deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;$('installBox').classList.remove('show')};
 window.addEventListener('appinstalled',()=>{$('installBox').classList.remove('show');toast('已经加入主屏幕啦')});
  
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=37',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=38',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
 
 // Explicitly selected background context provider. Only text/profile fields are exported.
 window.__LOVE_RECORD_GET_BACKGROUND_CONTEXT = async (options = {}) => {
@@ -4212,7 +4245,7 @@ if(loveIntro){
 </script>
 
 
-<script src="./space-v2.js?v=65"></script>
+<script src="./space-v2.js?v=66"></script>
 <script src="./space-story-v1.js?v=20"></script>
 <script src="./games-v1.js?v=100"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>

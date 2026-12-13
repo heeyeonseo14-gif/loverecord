@@ -112,7 +112,23 @@
   };
   function openSpaceStoryHome(){
     const root=$('space');if(!root)return;
+    // Clear stale screen modes before activating SPACE. This matters when the
+    // entry is opened from a launcher/settings state restored by mobile browsers.
+    document.body.classList.remove('launcher-open','settings-open','chat-directory-open','music-open','chat-conversation-open');
+    document.querySelectorAll('.page').forEach(page=>{
+      const active=page===root;
+      page.classList.toggle('active',active);
+      if(page.id==='space'){
+        page.inert=false;
+        page.removeAttribute('aria-hidden');
+      }
+    });
     root.className='page active lr-space-v2';
+    root.style.backgroundImage='none';
+    root.style.backgroundColor='var(--space-page-bg, #f7f1f8)';
+    root.style.minHeight='calc(100dvh - 52px)';
+    root.inert=false;
+    root.removeAttribute('aria-hidden');
     root.innerHTML=`
       <div id="lrSpaceV2Directory" class="lr-space-v2-screen">
         <header class="lr-space-v2-head">
@@ -123,8 +139,14 @@
           </div>
         </header>
       </div>`;
-    document.querySelectorAll('.page').forEach(page=>page.classList.toggle('active',page.id==='space'));
-    document.body.classList.remove('launcher-open');
+    document.querySelectorAll('.page').forEach(page=>{
+      const active=page.id==='space';
+      page.classList.toggle('active',active);
+      if(page.id==='space'){
+        page.inert=false;
+        page.removeAttribute('aria-hidden');
+      }
+    });
     document.body.classList.add('lr-space-standalone');
     const nav=document.querySelector('.nav');if(nav){nav.style.setProperty('display','none','important');nav.style.setProperty('visibility','hidden','important');nav.style.setProperty('pointer-events','none','important');nav.setAttribute('aria-hidden','true');}
     $('systemAppbar')?.classList.add('show');
