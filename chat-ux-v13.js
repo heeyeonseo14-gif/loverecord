@@ -45,16 +45,32 @@ function ensureSingleQuotePreview(){
  bar.querySelector('button').addEventListener('click',clearSingleQuoteDraft);
  return bar;
 }
-function getSingleQuoteDraft(){const input=$('chatInput');if(!input)return [];try{const v=JSON.parse(input.dataset.lrQuoteDraft||'[]');return Array.isArray(v)?v.slice(0,8):[]}catch(_){return []}}
+const quoteDraftStorageKey=id=>'lr-single-quote-draft-v2:'+String(id||'');
+function readQuoteDraftState(id=active()){
+ const current=window.__LR_SINGLE_QUOTE_DRAFT_V2;
+ if(current&&String(current.contactId||'')===String(id||'')&&Array.isArray(current.items))return current.items.slice(0,8);
+ const input=$('chatInput');if(input?.dataset.lrQuoteDraft&&(!input.dataset.lrQuoteDraftContactId||String(input.dataset.lrQuoteDraftContactId)===String(id||''))){try{const v=JSON.parse(input.dataset.lrQuoteDraft);if(Array.isArray(v)&&v.length)return v.slice(0,8)}catch(_){}}
+ try{const v=JSON.parse(sessionStorage.getItem(quoteDraftStorageKey(id))||'[]');return Array.isArray(v)?v.slice(0,8):[]}catch(_){return []}
+}
+function getSingleQuoteDraft(){return readQuoteDraftState(active())}
 function setSingleQuoteDraft(items){
  const input=$('chatInput');if(!input)return;
  const clean=(Array.isArray(items)?items:[]).slice(0,8).map(x=>({messageId:String(x.messageId||''),senderName:String(x.senderName||'引用消息').slice(0,40),text:String(x.text||'[消息]').replace(/\s+/g,' ').slice(0,240),kind:String(x.kind||'text'),role:String(x.role||'assistant')}));
  if(!clean.length)return clearSingleQuoteDraft();
- input.dataset.lrQuoteDraft=JSON.stringify(clean);input.focus();
+ const contactId=active();window.__LR_SINGLE_QUOTE_DRAFT_V2={contactId,items:clean,createdAt:Date.now()};
+ input.dataset.lrQuoteDraft=JSON.stringify(clean);input.dataset.lrQuoteDraftContactId=String(contactId);try{sessionStorage.setItem(quoteDraftStorageKey(contactId),JSON.stringify(clean))}catch(_){}input.focus();
  const bar=ensureSingleQuotePreview();if(bar){bar.hidden=false;bar.querySelector('strong').textContent=clean.length>1?`引用 ${clean.length} 条消息`:`回复 ${clean[0].senderName}`;bar.querySelector('span').textContent=clean.length>1?clean.map(x=>`${x.senderName}：${x.text}`).slice(0,2).join(' / ')+(clean.length>2?` 等 ${clean.length} 条`:''):`${clean[0].text}`;}
 }
-function clearSingleQuoteDraft(){const input=$('chatInput');if(input)delete input.dataset.lrQuoteDraft;const bar=$('lrSingleQuotePreview');if(bar)bar.hidden=true;}
-window.LRSingleQuoteDraft={set:setSingleQuoteDraft,get:getSingleQuoteDraft,clear:clearSingleQuoteDraft};
+function clearSingleQuoteDraft(contactId=active()){
+ const input=$('chatInput');if(input&&(!input.dataset.lrQuoteDraftContactId||String(input.dataset.lrQuoteDraftContactId)===String(contactId||''))){delete input.dataset.lrQuoteDraft;delete input.dataset.lrQuoteDraftContactId;}
+ if(window.__LR_SINGLE_QUOTE_DRAFT_V2&&String(window.__LR_SINGLE_QUOTE_DRAFT_V2.contactId||'')===String(contactId||''))delete window.__LR_SINGLE_QUOTE_DRAFT_V2;
+ try{sessionStorage.removeItem(quoteDraftStorageKey(contactId))}catch(_){}
+ const bar=$('lrSingleQuotePreview');if(bar){bar.hidden=true;const copy=bar.querySelector('span');if(copy)copy.textContent=''}
+}
+function takeSingleQuoteDraft(contactId=active()){
+ const items=readQuoteDraftState(contactId);clearSingleQuoteDraft(contactId);return items;
+}
+window.LRSingleQuoteDraft={set:setSingleQuoteDraft,get:getSingleQuoteDraft,take:takeSingleQuoteDraft,clear:clearSingleQuoteDraft};
 function clearMenu(){document.querySelector('.lr-message-menu')?.remove()}
 function showMenu(row){
  clearMenu();const menu=document.createElement('div');menu.className='lr-message-menu';
@@ -98,7 +114,7 @@ function patchSend(){
  const input=$('chatInput'),send=$('chatSend');if(!input||!send)return;
  if(input.dataset.lrQuoteLegacyBound!=='1'){input.dataset.lrQuoteLegacyBound='1';input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&input.dataset.quoteText){setSingleQuoteDraft([{senderName:'引用消息',text:String(input.dataset.quoteText||'').slice(0,240),kind:'text'}]);delete input.dataset.quoteText;delete input.dataset.quoteIndex;}},true)}
  if(send.dataset.lrQuoteBound)return;send.dataset.lrQuoteBound='1';
- send.addEventListener('click',()=>{if(input.dataset.quoteText){setSingleQuoteDraft([{senderName:'引用消息',text:String(input.dataset.quoteText||'').slice(0,240),kind:'text'}]);delete input.dataset.quoteText;delete input.dataset.quoteIndex;}},{capture:true});
+ send.addEventListener('click',()=>{if(!getSingleQuoteDraft().length&&input.dataset.quoteText){setSingleQuoteDraft([{senderName:'引用消息',text:String(input.dataset.quoteText||'').slice(0,240),kind:'text'}]);delete input.dataset.quoteText;delete input.dataset.quoteIndex;}},{capture:true});
  if(input.dataset.lrQuoteDraft) setSingleQuoteDraft(getSingleQuoteDraft());
 }
 async function initCssPresets(){
@@ -118,7 +134,7 @@ function installStyle(){
 .lr-message-menu button{border:0;background:transparent;color:#66546e;padding:9px 15px;font:inherit;font-size:13px;white-space:nowrap}
 .lr-message-menu button+button{border-left:1px solid #eee5f0;color:#a05c69}
 .lr-quote-preview{padding:7px 10px;margin-bottom:7px;border-left:3px solid #b99ac8;background:rgba(120,90,140,.09);border-radius:0 8px 8px 0;color:#8d7b96;font-size:12px;line-height:1.5;white-space:pre-wrap}
-.lr-single-message-quote{display:grid;gap:2px;margin:0 0 7px;padding:6px 9px;border-left:3px solid #b99ac8;border-radius:0 8px 8px 0;background:rgba(120,90,140,.09);color:#8d7b96;font-size:10px;line-height:1.45;max-width:100%;min-width:0}.lr-single-message-quote span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.lr-single-message-quote strong{font-weight:600}.lr-single-quote-preview{display:flex;align-items:center;gap:9px;margin:0 0 7px;padding:8px 11px;border:1px solid rgba(185,155,200,.28);border-left:3px solid #b99ac8;border-radius:12px;background:rgba(255,255,255,.82);color:#8d7b96;font-size:11px;max-width:100%;box-sizing:border-box}.lr-single-quote-preview[hidden]{display:none!important}.lr-single-quote-copy{display:grid;gap:3px;min-width:0;flex:1}.lr-single-quote-copy strong{font-weight:600}.lr-single-quote-copy span{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.lr-single-quote-preview button{flex:none;width:26px;height:26px;border:0;border-radius:50%;background:rgba(185,155,200,.15);color:#8d7b96;font-size:18px}
+.lr-single-message-quote{display:grid;gap:3px;box-sizing:border-box;width:100%;max-width:100%;min-width:0;max-height:66px;overflow:hidden;margin:0 0 8px;padding:7px 9px;border-left:3px solid #b99ac8;border-radius:0 9px 9px 0;background:rgba(120,90,140,.10);color:#8d7b96;font-size:10px;line-height:1.35}.lr-single-message-quote-item{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px;min-width:0;align-items:baseline}.lr-single-message-quote-item strong{font-weight:600;white-space:nowrap}.lr-single-message-quote-item span{display:-webkit-box;min-width:0;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.lr-single-message-quote>small{font-size:9px;opacity:.75}.lr-single-quote-preview{display:flex;align-items:center;gap:9px;margin:0 0 7px;padding:8px 11px;border:1px solid rgba(185,155,200,.28);border-left:3px solid #b99ac8;border-radius:12px;background:rgba(255,255,255,.82);color:#8d7b96;font-size:11px;max-width:100%;box-sizing:border-box}.lr-single-quote-preview[hidden]{display:none!important}.lr-single-quote-copy{display:grid;gap:3px;min-width:0;flex:1}.lr-single-quote-copy strong{font-weight:600}.lr-single-quote-copy span{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.lr-single-quote-preview button{flex:none;width:26px;height:26px;border:0;border-radius:50%;background:rgba(185,155,200,.15);color:#8d7b96;font-size:18px}
 .lr-message-body{white-space:pre-wrap}.lr-narration-label{display:flex!important;align-items:center;gap:9px;margin-top:15px}
 
 `;document.head.appendChild(st);

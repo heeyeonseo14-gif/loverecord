@@ -267,7 +267,7 @@
         <header class="lrsc-head"><div><div class="lrsc-kicker">LOVE RECORD · STICKER CENTER</div><h2>表情包中心</h2><p id="lrscSummary">整理你喜欢的每一张表情</p></div><button type="button" class="lrsc-close" data-lrsc="close" aria-label="关闭">完成</button></header>
         <div class="lrsc-toolbar"><button type="button" class="lrsc-primary" data-lrsc="zip">＋ 导入 ZIP</button><button type="button" data-lrsc="docx">＋ 导入 DOCX</button><button type="button" data-lrsc="manage">管理</button></div>
         <div class="lrsc-ai-sync"><span><b>AI 自动使用表情包</b><small id="lrscAiSyncHint">开启后，角色可根据聊天语境自主发送收藏表情</small></span><button type="button" data-lrsc="ai-sync" id="lrscAiSyncToggle">已开启</button></div>
-        <div class="lrsc-ai-frequency"><label for="lrscAiStickerFrequency"><b>角色发送频率</b><small>默认偶尔发送；明确要求发送时不受频率限制</small></label><select id="lrscAiStickerFrequency"><option value="low">偶尔 · 低频（约每 8 条角色消息）</option><option value="normal">正常（约每 5 条角色消息）</option><option value="high">活跃（约每 3 条角色消息）</option></select></div>
+        <div class="lrsc-ai-frequency"><label for="lrscAiStickerFrequency"><b>角色发送频率</b><small>默认偶尔发送；明确要求发送时不受频率限制</small></label><select id="lrscAiStickerFrequency"><option value="low">偶尔 · 低频（约每 8 条角色消息）</option><option value="normal">正常（约每 5 条角色消息）</option><option value="high">活跃（约每 2 条角色消息）</option></select></div>
         <nav class="lrsc-tabs"><button type="button" data-lrsc-tab="stickers" class="active">全部表情</button><button type="button" data-lrsc-tab="packs">表情包包</button></nav>
         <div id="lrscCategoryBar" class="lrsc-categories"></div>
         <div id="lrscPackageBar" class="lrsc-package-bar" hidden></div>
@@ -313,12 +313,13 @@
   }
   function stickerSyncEnabled() { try { const value = localStorage.getItem('love-record-ai-sticker-sync-v1'); return value === null || value === '1'; } catch (_) { return true; } }
   function getAiStickerFrequency() { try { const value=localStorage.getItem('love-record-ai-sticker-frequency-v1'); return ['low','normal','high'].includes(value)?value:'low'; } catch (_) { return 'low'; } }
-  function getAiStickerFrequencyThreshold() { return ({low:8,normal:5,high:3})[getAiStickerFrequency()]||8; }
+  function getAiStickerFrequencyThreshold() { return ({low:8,normal:5,high:2})[getAiStickerFrequency()]||8; }
   function shouldAutoSendAiSticker(messages, mode='single') {
     const list=Array.isArray(messages)?messages:[];let lastSticker=-1;
     for(let i=0;i<list.length;i++){const m=list[i]||{};const isAi=mode==='group'?m.senderType==='character':(m.role==='assistant'||m.senderType==='character');if(isAi&&m.kind==='sticker')lastSticker=i;}
     let count=0;for(let i=lastSticker+1;i<list.length;i++){const m=list[i]||{};const isAi=mode==='group'?m.senderType==='character':(m.role==='assistant'||m.senderType==='character');if(isAi&&m.kind!=='sticker'&&m.kind!=='call-summary')count++;}
-    return count>=getAiStickerFrequencyThreshold();
+    // The current model reply has not been appended to history yet. Include it to avoid a one-turn delay.
+    return count+1>=getAiStickerFrequencyThreshold();
   }
   function updateAiSyncControl() { const button = $('lrscAiSyncToggle'), hint = $('lrscAiSyncHint'); if (button) { const on = stickerSyncEnabled(); button.textContent = on ? '已开启' : '已关闭'; button.classList.toggle('off', !on); button.setAttribute('aria-pressed', on ? 'true' : 'false'); if (hint) hint.textContent = on ? '开启后，角色可根据聊天语境自主发送收藏表情' : '已关闭自动同步；你仍可手动发送表情包'; } const frequency=$('lrscAiStickerFrequency');if(frequency)frequency.value=getAiStickerFrequency(); }
   function setStatus(message) { const el = $('lrscStatus'); if (el) el.textContent = String(message || ''); }
