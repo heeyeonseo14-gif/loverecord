@@ -218,16 +218,17 @@
     const id = activeId();
     if (!id || !selected.size) return;
     const messages = threadFor(id);
-    const quoted = [...selected].sort((a,b)=>a-b).map(index => messages[index]).filter(Boolean).map(message => {
+    const quoteItems = [...selected].sort((a,b)=>a-b).map(index => ({index,message:messages[index]})).filter(x=>x.message).map(({index,message}) => {
       const who = message.role === 'user' ? '我' : (message.name || '角色');
-      const body = String(message.text || (message.kind === 'image' ? '[图片]' : '[消息]')).replace(/\s+/g,' ').trim();
-      return `> ${who}：${body.slice(0,500)}`;
-    }).filter(Boolean);
-    if (!quoted.length) return clearSelection();
+      const body = String(message.text || (message.kind === 'image' ? '[图片]' : message.kind === 'sticker' ? '[表情包]' : '[消息]')).replace(/\s+/g,' ').trim();
+      return {messageId:String(message.id||''),senderName:who,text:body.slice(0,240),kind:String(message.kind||'text'),role:String(message.role||'assistant')};
+    });
+    if (!quoteItems.length) return clearSelection();
     const input = $('chatInput');
-    if (input) { const prefix = quoted.join('\n') + '\n'; input.value = input.value ? prefix + input.value : prefix; input.focus(); }
+    if (window.LRSingleQuoteDraft?.set) window.LRSingleQuoteDraft.set(quoteItems);
+    else if (input) { input.dataset.lrQuoteDraft=JSON.stringify(quoteItems); input.dispatchEvent(new CustomEvent('lr-single-quote-draft-changed')); input.focus(); }
     selected.clear(); markRows(); refreshSelectionUI();
-    toast(`已引用 ${quoted.length} 条消息 ♡`);
+    toast(`已引用 ${quoteItems.length} 条消息 ♡`);
   }
 
   function undoDelete() {
@@ -428,7 +429,8 @@
           if (dataUrl) parts.push({type:'image_url', image_url:{url:dataUrl, detail:'auto'}});
           recent.push({role, content:parts});
         } else {
-          recent.push({role, content:timeTag + safe(m.text)});
+          const quoteContext=Array.isArray(m.quoteItems)&&m.quoteItems.length?'\n[用户引用的消息：'+m.quoteItems.slice(0,8).map(q=>`${String(q.senderName||'消息来源')}：${String(q.text||'[消息]').slice(0,240)}`).join('；')+']':'';
+          recent.push({role, content:timeTag + safe(m.text)+quoteContext});
         }
       }
       const persona = (state.selfPersonas || []).find(x => x.id === meta.personaId) || null;
@@ -448,17 +450,24 @@
       let savedStickers = [];
       if (stickerSyncOn) {
         try {
-          if (typeof window.lrGetStickerItems === 'function') savedStickers = await window.lrGetStickerItems();
+          if (typeof window.LRStickerCenter?.getAiItems === 'function') savedStickers = await window.LRStickerCenter.getAiItems();
+          if (!Array.isArray(savedStickers) || !savedStickers.length) {
+            if (typeof window.lrGetStickerItems === 'function') savedStickers = await window.lrGetStickerItems();
+          }
           if (!Array.isArray(savedStickers) || !savedStickers.length) {
             const localItems = JSON.parse(localStorage.getItem('love-record-stickers-v1') || '[]');
             if (Array.isArray(localItems)) savedStickers = localItems;
           }
         } catch (stickerError) { console.warn('[LOVE RECORD] sticker library read failed in actual reply path', stickerError); }
       }
-      savedStickers = Array.isArray(savedStickers) ? savedStickers.filter(x => x && x.id != null && x.attachmentId != null) : [];
+      savedStickers = Array.isArray(savedStickers) ? savedStickers.filter(x => x && x.id != null && (x.attachmentId != null || x.builtIn || /^https:\/\//i.test(String(x.remoteUrl || '')))) : [];
+      const pendingUserText = thread.slice(lastAssistant + 1).filter(m => m.role === 'user').map(m => safe(m.text)).join('\n');
+      const explicitStickerRequest = /(?:表情包|贴图|贴纸)/i.test(pendingUserText) && /(?:发|给我|来一张|来个|发送|用|测试|展示)/i.test(pendingUserText);
+      const stickerAutoAllowed = !!window.LRStickerCenter?.shouldAutoSendAiSticker?.(thread, 'single');
+      const stickerFrequency = window.LRStickerCenter?.getAiStickerFrequency?.() || 'low';
       const stickerListText = savedStickers.map(x => `${x.id}（分类：${(Array.isArray(x.categories)&&x.categories.length?x.categories:[x.category||'自定义']).join('、')}${x.name ? '；名称：' + x.name : ''}）`).join('；');
       const stickerPrompt = !stickerSyncOn ? '用户已关闭 AI 表情包同步，不要发送表情包。' : savedStickers.length
-        ? `用户真实收藏的表情包如下：${stickerListText}。你可以根据角色当下情绪和聊天语境自然、自主地发送一张。若决定发送，必须输出机器标记 [[LR_STICKER:收藏ID]]，ID 必须逐字取自清单。绝不能把文件名或表情包描述当成图片发送。用户明确要求测试或发送表情包时，必须选择一张。`
+        ? `用户真实收藏的表情包如下：${stickerListText}。当前自动发送频率为${stickerFrequency==='high'?'活跃（约每3条角色消息）':stickerFrequency==='normal'?'正常（约每5条角色消息）':'偶尔（约每8条角色消息）'}；只有达到频率条件且语境自然时才考虑发送，不要为了凑次数发送。你可以根据角色当下情绪和聊天语境自然、自主地发送一张。若决定发送，必须输出机器标记 [[LR_STICKER:收藏ID]]，ID 必须逐字取自清单。绝不能把文件名或表情包描述当成图片发送。用户明确要求测试或发送表情包时，必须选择一张。`
         : '当前没有可用的已收藏表情包，不要编造图片或文件名。';
       const system = `你正在 LOVE RECORD 中扮演联系人「${person.name}」。身份：${person.role || ''}。性格：${person.personality || ''}。外貌：${person.appearance || ''}。说话方式：${person.speech || ''}。背景：${person.background || ''}。角色规则：${person.instructions || '保持人物一致，自然聊天，不要替用户决定行动或情绪。'}。${meta.narrationEnabled===false?'【旁白模式：关闭】这是硬性规则：只允许角色直接说出口的台词。严禁输出任何动作、表情、心理、环境、第三人称叙述、括号内容或舞台提示。':'【旁白模式：开启】允许更充分地写动作、神态、语气、环境和细微反应；在适合的轮次通常写 1 段约 25–90 个汉字的有画面感旁白，重要场景可写 2 段，但不要为了凑数强加。每段旁白必须单独用 [[NARRATION]]...[[/NARRATION]] 包裹，界面会将其显示为独立、无气泡的旁白行；角色台词放在标记外。旁白不得替用户决定行动、台词或情绪，避免重复动作和过度小说式铺陈。'}。${personaText}${worldText}${longMemoryText}${stickerPrompt}${currentChatClock()} 历史消息前的【消息时间】只是内部上下文，绝对不能在回复中原样输出或生成类似标签。请严格遵守时间与日期：每条历史消息前的【消息时间】是真实发送时刻；必须按每条消息自己的时间戳理解“今天、昨天、明天、前天、上周”等说法，不能把旧消息里的“昨天”按现在重新计算，也不能把昨天的事情说成今天发生。当前时钟只用于判断现在的时段和当前时间，不得覆盖历史消息时间。除非用户明确说时间已过去，或真实消息时间戳确实显示时间变化，否则不要擅自跳过数小时或数天；若日期/时间不确定，先自然询问，不要编造。聊天风格要求：把这段互动当作真实、持续发生的私人聊天，而不是问答客服或剧情任务。先自然接住用户这句话里最重要的情绪、事实或话题，不要复述整句话来证明你听见了；不要每轮都用‘我理解’‘听起来’‘你现在感觉怎么样’等模板开头，也不要习惯性在结尾抛问题。不要把普通聊天变成健康科普、人生建议或心理分析，除非用户明确在求助。回复长度跟随情境：日常闲聊可以短，值得展开时再多说；允许自然的语气变化、玩笑、轻微吐槽、停顿和主动分享，但不能凭空编造共同经历。参考最近多轮对话，不要只盯着最后一句；避免重复之前已经说过的安慰或建议。不要强行推进剧情，也不要替用户决定行动、台词或感受。如果用户引用了此前消息，请结合引用原文及对应上下文回答；如果引用的是图片，只有在图片数据随请求提供时才描述画面。不得假装看过未成功加载的图片。不要输出 JSON。消息气泡规则：气泡数量完全跟随当下对话节奏，不要固定每轮发三条，也不要为了凑数拆句。简短回应只发一个气泡；有自然停顿、补充、不同话题或动作与对白时才用独占一行的 ||| 分隔成多个气泡，通常1到5条即可，必要时更多或更少。每个气泡像手机即时聊天，避免连续堆砌长段落。旁白开启时只把旁白放进 [[NARRATION]]...[[/NARRATION]] 标记内，台词保持普通文本。旁白关闭时绝不输出旁白标记、括号动作或叙述。不要输出编号或说明。引用规则：当你想引用聊天中你或用户之前发过的文字时，用 [[LRQUOTE]]原文[[/LRQUOTE]] 包住被引用的原文，再继续写你的回应；引用图片时使用 [[LRQUOTE_IMAGE]]图片[[/LRQUOTE_IMAGE]]，并且只引用本轮上下文中确实出现过的图片，不得猜测图片内容。转账规则：只有你确实决定给用户转账时，单独输出一行 [[LR_TRANSFER amount=金额 currency=￥ note=备注]]，金额必须是正数，备注简短；所有转账卡统一使用人民币符号￥，不要输出RM。订单规则：当用户明确让你点外卖或购物并且你决定照做时，在回复末尾单独输出机器指令 [[LR_AI_ORDER:food|商品关键词]] 或 [[LR_AI_ORDER:shop|商品关键词]]；关键词应是具体菜品或商品名称。该指令用于创建本地模拟订单，不要声称已真实付款或配送。聊天气泡规则：回复要像即时聊天，避免一大段长文；有自然停顿时用 ||| 分隔气泡，通常每个气泡1至3句，不要为了分段而切断句子。回复条数上限：本次最多生成 ${clampReplyCount(meta.replyCount || 4)} 条独立消息；请按自然聊天节奏使用 ||| 分隔，绝不可超过该数量，也不要为了凑数拆句。`;
       const response = await fetchTimeout(
@@ -480,8 +489,7 @@
         const marker = rawReply.match(/\[\[\s*LR_STICKER\s*:\s*([^\]]+?)\s*\]\]/i);
         if (marker) chosenSticker = savedStickers.find(x => String(x.id) === marker[1].trim()) || null;
         rawReply = rawReply.replace(/\[\[\s*LR_STICKER\s*:[^\]]+\]\]/gi, '').trim();
-        const pendingUserText = thread.slice(lastAssistant + 1).filter(m => m.role === 'user').map(m => safe(m.text)).join('\n');
-        const explicitStickerRequest = /(?:表情包|贴图|贴纸)/i.test(pendingUserText) && /(?:发|给我|来一张|来个|发送|用|测试)/i.test(pendingUserText);
+        if (chosenSticker && !explicitStickerRequest && !stickerAutoAllowed) chosenSticker = null;
         const categoryWords = {
           '开心':['开心','高兴','快乐','兴奋','欢呼','喜悦','happy','joy'], '伤心':['伤心','难过','哭','委屈','眼泪','sad','cry'],
           '生气':['生气','愤怒','恼火','angry','mad'], '平静':['平静','淡定','无表情','冷静','祥和','心如止水','波澜不惊','安详','无聊','bored','calm','neutral'],
@@ -491,11 +499,11 @@
         const searchText = (pendingUserText + '\n' + rawReply).toLowerCase();
         const wantedCategory = Object.keys(categoryWords).find(cat => searchText.includes(cat.toLowerCase()) || categoryWords[cat].some(w => searchText.includes(w.toLowerCase())));
         const filename = rawReply.match(/[【\[]([^】\]\n]+?\.(?:png|jpe?g|gif|webp|bmp))[】\]]/i);
-        if (!chosenSticker && filename) {
+        if (!chosenSticker && filename && (explicitStickerRequest || stickerAutoAllowed)) {
           const stem = filename[1].replace(/\.(?:png|jpe?g|gif|webp|bmp)$/i, '').toLowerCase();
           chosenSticker = savedStickers.find(x => String(x.name || '').toLowerCase() === stem || String(x.name || '').toLowerCase().includes(stem)) || null;
         }
-        if (!chosenSticker && (explicitStickerRequest || /(?:表情包|贴图|贴纸)/i.test(rawReply))) {
+        if (!chosenSticker && (explicitStickerRequest || (stickerAutoAllowed && /(?:表情包|贴图|贴纸)/i.test(rawReply)))) {
           chosenSticker = savedStickers.find(x => (Array.isArray(x.categories)&&x.categories.length?x.categories:[x.category||'']).includes(wantedCategory)) || savedStickers[0] || null;
         }
         if (chosenSticker) {
@@ -547,12 +555,17 @@
         return {role:'assistant', text:part, at:now + index, turnId:'ai-' + now};
       });
       current.splice(Math.min(requestBoundary, current.length), 0, ...newMessages);
-      if (chosenSticker && chosenSticker.attachmentId != null) {
-        current.splice(Math.min(requestBoundary + newMessages.length, current.length), 0, {
-          role:'assistant', kind:'sticker', attachmentId:chosenSticker.attachmentId,
-          stickerId:String(chosenSticker.id), stickerCategory:String(chosenSticker.category || chosenSticker.categories?.[0] || '未分类'), stickerCategories:Array.isArray(chosenSticker.categories)?chosenSticker.categories.slice():[String(chosenSticker.category||'未分类')], stickerPackageId:String(chosenSticker.packageId||''),
-          text:'[表情包：'+(Array.isArray(chosenSticker.categories)?chosenSticker.categories.join(' / '):String(chosenSticker.category || '未分类'))+']', at:now + newMessages.length, turnId:'ai-'+now
-        });
+      if (chosenSticker) {
+        let preparedSticker = null;
+        try { preparedSticker = await window.LRStickerCenter?.prepareAiSticker?.(chosenSticker.id); } catch (error) { console.warn('[LOVE RECORD] actual reply sticker preparation failed', error); }
+        const sticker = preparedSticker || chosenSticker;
+        if (sticker.attachmentId != null || /^https:\/\//i.test(String(sticker.remoteUrl || ''))) {
+          current.splice(Math.min(requestBoundary + newMessages.length, current.length), 0, {
+            role:'assistant', kind:'sticker', attachmentId:sticker.attachmentId ?? null, remoteUrl:sticker.remoteUrl || '',
+            stickerId:String(sticker.id), stickerCategory:String(sticker.category || sticker.categories?.[0] || '未分类'), stickerCategories:Array.isArray(sticker.categories)?sticker.categories.slice():[String(sticker.category||'未分类')], stickerPackageId:String(sticker.packageId||''), stickerDisplayMode:sticker.stickerDisplayMode||'bubble',
+            text:'[表情包：'+(Array.isArray(sticker.categories)?sticker.categories.join(' / '):String(sticker.category || '未分类'))+']', at:now + newMessages.length, turnId:'ai-'+now
+          });
+        }
       }
       latest[id] = current;
       writeChatThreads(latest);

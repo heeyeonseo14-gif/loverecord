@@ -267,6 +267,7 @@
         <header class="lrsc-head"><div><div class="lrsc-kicker">LOVE RECORD · STICKER CENTER</div><h2>表情包中心</h2><p id="lrscSummary">整理你喜欢的每一张表情</p></div><button type="button" class="lrsc-close" data-lrsc="close" aria-label="关闭">完成</button></header>
         <div class="lrsc-toolbar"><button type="button" class="lrsc-primary" data-lrsc="zip">＋ 导入 ZIP</button><button type="button" data-lrsc="docx">＋ 导入 DOCX</button><button type="button" data-lrsc="manage">管理</button></div>
         <div class="lrsc-ai-sync"><span><b>AI 自动使用表情包</b><small id="lrscAiSyncHint">开启后，角色可根据聊天语境自主发送收藏表情</small></span><button type="button" data-lrsc="ai-sync" id="lrscAiSyncToggle">已开启</button></div>
+        <div class="lrsc-ai-frequency"><label for="lrscAiStickerFrequency"><b>角色发送频率</b><small>默认偶尔发送；明确要求发送时不受频率限制</small></label><select id="lrscAiStickerFrequency"><option value="low">偶尔 · 低频（约每 8 条角色消息）</option><option value="normal">正常（约每 5 条角色消息）</option><option value="high">活跃（约每 3 条角色消息）</option></select></div>
         <nav class="lrsc-tabs"><button type="button" data-lrsc-tab="stickers" class="active">全部表情</button><button type="button" data-lrsc-tab="packs">表情包包</button></nav>
         <div id="lrscCategoryBar" class="lrsc-categories"></div>
         <div id="lrscPackageBar" class="lrsc-package-bar" hidden></div>
@@ -283,6 +284,8 @@
     $('lrscZipInput').addEventListener('change', onZipSelected);
     $('lrscDocxInput').addEventListener('change', onDocxSelected);
     $('lrscImageInput').addEventListener('change', onImagesSelected);
+    $('lrscAiStickerFrequency')?.addEventListener('change', event => { try { localStorage.setItem('love-record-ai-sticker-frequency-v1', ['low','normal','high'].includes(event.target.value) ? event.target.value : 'low'); } catch (_) { notify('频率设置保存失败，请检查浏览器储存空间'); } });
+    updateAiSyncControl();
   }
   function addStyles() {
     if ($('lrsc-styles')) return;
@@ -292,7 +295,7 @@
       #lrStickerModal[hidden]{display:none!important}
       #lrStickerModal .lrsc-sheet{position:relative;box-sizing:border-box;width:min(100%,480px);max-height:88dvh;overflow:auto;padding:20px;border:1px solid rgba(255,255,255,.92);border-radius:27px;background:linear-gradient(145deg,rgba(255,255,255,.97),rgba(242,234,247,.95));box-shadow:0 22px 70px rgba(66,44,76,.22);color:#51445a}
       .lrsc-head,.lrsc-toolbar,.lrsc-editor-head,.lrsc-editor-actions{display:flex;align-items:center;justify-content:space-between;gap:9px}
-      .lrsc-ai-sync{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:11px;padding:11px 12px;border:1px solid rgba(185,155,200,.36);border-radius:15px;background:rgba(255,255,255,.6)}.lrsc-ai-sync span{display:grid;gap:4px}.lrsc-ai-sync b{font-size:11px;font-weight:500;color:#66596e}.lrsc-ai-sync small{font-size:10px;color:#9b8da2}.lrsc-ai-sync button{flex:none;border:0;border-radius:99px;padding:8px 13px;background:#b99bc8;color:#fff;font:inherit;font-size:10px}.lrsc-ai-sync button.off{background:#eee7f1;color:#8c7a94}
+      .lrsc-ai-sync{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:11px;padding:11px 12px;border:1px solid rgba(185,155,200,.36);border-radius:15px;background:rgba(255,255,255,.6)}.lrsc-ai-sync span{display:grid;gap:4px}.lrsc-ai-sync b{font-size:11px;font-weight:500;color:#66596e}.lrsc-ai-sync small{font-size:10px;color:#9b8da2}.lrsc-ai-sync button{flex:none;border:0;border-radius:99px;padding:8px 13px;background:#b99bc8;color:#fff;font:inherit;font-size:10px}.lrsc-ai-sync button.off{background:#eee7f1;color:#8c7a94}.lrsc-ai-frequency{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;margin-top:9px;padding:11px 12px;border:1px solid rgba(185,155,200,.28);border-radius:15px;background:rgba(255,255,255,.48)}.lrsc-ai-frequency label{display:grid;gap:4px}.lrsc-ai-frequency b{font-size:11px;font-weight:500;color:#66596e}.lrsc-ai-frequency small{font-size:10px;color:#9b8da2}.lrsc-ai-frequency select{width:100%;box-sizing:border-box;border:1px solid #e6dce9;border-radius:12px;background:#fff;padding:10px 12px;color:#76677e;font:inherit;font-size:11px}
       .lrsc-kicker{font-size:9px;letter-spacing:2px;color:#a18cae}.lrsc-head h2{margin:5px 0 3px;font-size:22px;font-weight:500}.lrsc-head p{margin:0;color:#9b8da2;font-size:11px}.lrsc-close,.lrsc-toolbar button,.lrsc-editor button{border:1px solid #e7dcea;border-radius:13px;background:rgba(255,255,255,.85);padding:9px 12px;color:#806b8b;font:inherit;font-size:12px;cursor:pointer}.lrsc-toolbar{justify-content:flex-start;margin-top:16px}.lrsc-toolbar .lrsc-primary,.lrsc-primary{border-color:transparent;background:linear-gradient(135deg,#b99bc8,#9878aa);color:#fff}
       .lrsc-tabs{display:flex;gap:7px;margin-top:15px;padding-bottom:10px;border-bottom:1px solid #eee6f1}.lrsc-tabs button{border:0;border-radius:99px;background:#f4eef6;padding:9px 15px;color:#8d7c94;font:inherit;font-size:12px}.lrsc-tabs button.active{background:#b99bc8;color:#fff}
       .lrsc-categories{display:flex;gap:7px;overflow:auto;padding:12px 0;scrollbar-width:none}.lrsc-categories button{flex:none;border:1px solid #e8ddec;border-radius:99px;background:rgba(255,255,255,.82);padding:7px 11px;color:#85728e;font:inherit;font-size:11px}.lrsc-categories button.active{background:#b99bc8;color:#fff;border-color:#b99bc8}.lrsc-categories button .x{margin-left:5px;opacity:.75}
@@ -309,7 +312,15 @@
     document.head.appendChild(style);
   }
   function stickerSyncEnabled() { try { const value = localStorage.getItem('love-record-ai-sticker-sync-v1'); return value === null || value === '1'; } catch (_) { return true; } }
-  function updateAiSyncControl() { const button = $('lrscAiSyncToggle'), hint = $('lrscAiSyncHint'); if (!button) return; const on = stickerSyncEnabled(); button.textContent = on ? '已开启' : '已关闭'; button.classList.toggle('off', !on); button.setAttribute('aria-pressed', on ? 'true' : 'false'); if (hint) hint.textContent = on ? '开启后，角色可根据聊天语境自主发送收藏表情' : '已关闭自动同步；你仍可手动发送表情包'; }
+  function getAiStickerFrequency() { try { const value=localStorage.getItem('love-record-ai-sticker-frequency-v1'); return ['low','normal','high'].includes(value)?value:'low'; } catch (_) { return 'low'; } }
+  function getAiStickerFrequencyThreshold() { return ({low:8,normal:5,high:3})[getAiStickerFrequency()]||8; }
+  function shouldAutoSendAiSticker(messages, mode='single') {
+    const list=Array.isArray(messages)?messages:[];let lastSticker=-1;
+    for(let i=0;i<list.length;i++){const m=list[i]||{};const isAi=mode==='group'?m.senderType==='character':(m.role==='assistant'||m.senderType==='character');if(isAi&&m.kind==='sticker')lastSticker=i;}
+    let count=0;for(let i=lastSticker+1;i<list.length;i++){const m=list[i]||{};const isAi=mode==='group'?m.senderType==='character':(m.role==='assistant'||m.senderType==='character');if(isAi&&m.kind!=='sticker'&&m.kind!=='call-summary')count++;}
+    return count>=getAiStickerFrequencyThreshold();
+  }
+  function updateAiSyncControl() { const button = $('lrscAiSyncToggle'), hint = $('lrscAiSyncHint'); if (button) { const on = stickerSyncEnabled(); button.textContent = on ? '已开启' : '已关闭'; button.classList.toggle('off', !on); button.setAttribute('aria-pressed', on ? 'true' : 'false'); if (hint) hint.textContent = on ? '开启后，角色可根据聊天语境自主发送收藏表情' : '已关闭自动同步；你仍可手动发送表情包'; } const frequency=$('lrscAiStickerFrequency');if(frequency)frequency.value=getAiStickerFrequency(); }
   function setStatus(message) { const el = $('lrscStatus'); if (el) el.textContent = String(message || ''); }
   function onModalClick(event) {
     const btn = event.target.closest('[data-lrsc],[data-lrsc-tab],[data-lrsc-category],[data-lrsc-package]');
@@ -896,5 +907,5 @@
       stickerDisplayMode: mode
     };
   }
-  window.LRStickerCenter = { open, reload: loadLibrary, getAiItems, prepareAiSticker };
+  window.LRStickerCenter = { open, reload: loadLibrary, getAiItems, prepareAiSticker, getAiStickerFrequency, getAiStickerFrequencyThreshold, shouldAutoSendAiSticker };
 })();

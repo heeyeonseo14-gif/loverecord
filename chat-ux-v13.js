@@ -31,7 +31,30 @@ function meta(id=active()){return id&&typeof window.chatMeta==='function'?window
 function saveMetaFor(id,v){if(!id)throw new Error('没有选择联系人');if(typeof window.saveChatMetaSafely==='function')return window.saveChatMetaSafely(String(id),v);window.writeChatMeta(String(id),v);return Promise.resolve()}
 function escape(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function toast(s){if(typeof window.toast==='function')window.toast(s);else alert(s)}
-function quoteText(row){const b=row.querySelector('.chat-bubble');if(b?.querySelector('.lr-chat-image'))return '【引用图片：请结合这张聊天图片理解】';return (b?.innerText||'').trim().slice(0,240)}
+function quoteText(row,message){
+ if(message?.kind==='image'||row.querySelector('.lr-chat-image'))return '【引用图片：请结合这张聊天图片理解】';
+ if(message?.kind==='sticker')return '[表情包]';
+ return String(message?.text??row.querySelector('.chat-bubble')?.innerText??'').trim().slice(0,240)||'[消息]';
+}
+function ensureSingleQuotePreview(){
+ let bar=$('lrSingleQuotePreview');if(bar)return bar;
+ const composer=document.querySelector('#chat .chat-compose');if(!composer)return null;
+ bar=document.createElement('div');bar.id='lrSingleQuotePreview';bar.className='lr-single-quote-preview';bar.hidden=true;
+ bar.innerHTML='<div class="lr-single-quote-copy"><strong>引用消息</strong><span></span></div><button type="button" aria-label="取消引用">×</button>';
+ composer.parentNode.insertBefore(bar,composer);
+ bar.querySelector('button').addEventListener('click',clearSingleQuoteDraft);
+ return bar;
+}
+function getSingleQuoteDraft(){const input=$('chatInput');if(!input)return [];try{const v=JSON.parse(input.dataset.lrQuoteDraft||'[]');return Array.isArray(v)?v.slice(0,8):[]}catch(_){return []}}
+function setSingleQuoteDraft(items){
+ const input=$('chatInput');if(!input)return;
+ const clean=(Array.isArray(items)?items:[]).slice(0,8).map(x=>({messageId:String(x.messageId||''),senderName:String(x.senderName||'引用消息').slice(0,40),text:String(x.text||'[消息]').replace(/\s+/g,' ').slice(0,240),kind:String(x.kind||'text'),role:String(x.role||'assistant')}));
+ if(!clean.length)return clearSingleQuoteDraft();
+ input.dataset.lrQuoteDraft=JSON.stringify(clean);input.focus();
+ const bar=ensureSingleQuotePreview();if(bar){bar.hidden=false;bar.querySelector('strong').textContent=clean.length>1?`引用 ${clean.length} 条消息`:`回复 ${clean[0].senderName}`;bar.querySelector('span').textContent=clean.length>1?clean.map(x=>`${x.senderName}：${x.text}`).slice(0,2).join(' / ')+(clean.length>2?` 等 ${clean.length} 条`:''):`${clean[0].text}`;}
+}
+function clearSingleQuoteDraft(){const input=$('chatInput');if(input)delete input.dataset.lrQuoteDraft;const bar=$('lrSingleQuotePreview');if(bar)bar.hidden=true;}
+window.LRSingleQuoteDraft={set:setSingleQuoteDraft,get:getSingleQuoteDraft,clear:clearSingleQuoteDraft};
 function clearMenu(){document.querySelector('.lr-message-menu')?.remove()}
 function showMenu(row){
  clearMenu();const menu=document.createElement('div');menu.className='lr-message-menu';
@@ -39,9 +62,9 @@ function showMenu(row){
  document.body.appendChild(menu);
  const r=row.getBoundingClientRect(),w=Math.min(190,window.innerWidth-24);
  menu.style.cssText='position:fixed;z-index:99999;left:'+Math.max(12,Math.min(window.innerWidth-w-12,r.left))+'px;top:'+Math.max(12,Math.min(window.innerHeight-60,r.top-54))+'px;width:'+w+'px';
- menu.onclick=async e=>{const act=e.target.closest('button')?.dataset.do;if(!act)return;const text=quoteText(row),index=Number(row.dataset.messageIndex);clearMenu();
-  const threads=window.readChatThreads(),list=threads[active()]||[];
-  if(act==='quote'){const input=$('chatInput');if(input){input.dataset.quoteText=text;input.dataset.quoteIndex=String(index);input.focus();input.placeholder='回复引用内容……';input.dispatchEvent(new Event('input',{bubbles:true}));}}
+ menu.onclick=async e=>{const act=e.target.closest('button')?.dataset.do;if(!act)return;const index=Number(row.dataset.messageIndex);clearMenu();
+  const threads=window.readChatThreads(),list=threads[active()]||[],message=list[index];
+  if(act==='quote'){setSingleQuoteDraft([{messageId:String(message?.id||''),senderName:message?.role==='user'?'我':String(message?.name||'角色'),text:quoteText(row,message),kind:String(message?.kind||'text'),role:String(message?.role||'assistant')}]);}
   if(act==='delete'){if(!confirm('确定删除这条消息吗？'))return;if(Number.isInteger(index)&&index>=0&&index<list.length){list.splice(index,1);threads[active()]=list;window.writeChatThreads(threads);window.renderChat?.();}}
  };
 }
@@ -72,8 +95,11 @@ function patchRender(){
  const old=window.renderChat;const fn=function(){const out=old.apply(this,arguments);decorateRows();bindLongPress();return out};fn.__lrV13=true;window.renderChat=fn;
 }
 function patchSend(){
- const input=$('chatInput'),send=$('chatSend');if(!input||!send||send.dataset.lrQuoteBound)return;send.dataset.lrQuoteBound='1';
- send.addEventListener('click',()=>{const q=input.dataset.quoteText;if(!q)return;const body=input.value.trim();input.value='[[LRQUOTE]]'+q+'[[/LRQUOTE]]\n'+body;delete input.dataset.quoteText;delete input.dataset.quoteIndex;input.placeholder='发送一条消息……';},{capture:true});
+ const input=$('chatInput'),send=$('chatSend');if(!input||!send)return;
+ if(input.dataset.lrQuoteLegacyBound!=='1'){input.dataset.lrQuoteLegacyBound='1';input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&input.dataset.quoteText){setSingleQuoteDraft([{senderName:'引用消息',text:String(input.dataset.quoteText||'').slice(0,240),kind:'text'}]);delete input.dataset.quoteText;delete input.dataset.quoteIndex;}},true)}
+ if(send.dataset.lrQuoteBound)return;send.dataset.lrQuoteBound='1';
+ send.addEventListener('click',()=>{if(input.dataset.quoteText){setSingleQuoteDraft([{senderName:'引用消息',text:String(input.dataset.quoteText||'').slice(0,240),kind:'text'}]);delete input.dataset.quoteText;delete input.dataset.quoteIndex;}},{capture:true});
+ if(input.dataset.lrQuoteDraft) setSingleQuoteDraft(getSingleQuoteDraft());
 }
 async function initCssPresets(){
  const area=$('lrCssPresetManager');if(!area||area.dataset.lrIdb==='1')return;area.dataset.lrIdb='1';
@@ -92,6 +118,7 @@ function installStyle(){
 .lr-message-menu button{border:0;background:transparent;color:#66546e;padding:9px 15px;font:inherit;font-size:13px;white-space:nowrap}
 .lr-message-menu button+button{border-left:1px solid #eee5f0;color:#a05c69}
 .lr-quote-preview{padding:7px 10px;margin-bottom:7px;border-left:3px solid #b99ac8;background:rgba(120,90,140,.09);border-radius:0 8px 8px 0;color:#8d7b96;font-size:12px;line-height:1.5;white-space:pre-wrap}
+.lr-single-message-quote{display:grid;gap:2px;margin:0 0 7px;padding:6px 9px;border-left:3px solid #b99ac8;border-radius:0 8px 8px 0;background:rgba(120,90,140,.09);color:#8d7b96;font-size:10px;line-height:1.45;max-width:100%;min-width:0}.lr-single-message-quote span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.lr-single-message-quote strong{font-weight:600}.lr-single-quote-preview{display:flex;align-items:center;gap:9px;margin:0 0 7px;padding:8px 11px;border:1px solid rgba(185,155,200,.28);border-left:3px solid #b99ac8;border-radius:12px;background:rgba(255,255,255,.82);color:#8d7b96;font-size:11px;max-width:100%;box-sizing:border-box}.lr-single-quote-preview[hidden]{display:none!important}.lr-single-quote-copy{display:grid;gap:3px;min-width:0;flex:1}.lr-single-quote-copy strong{font-weight:600}.lr-single-quote-copy span{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.lr-single-quote-preview button{flex:none;width:26px;height:26px;border:0;border-radius:50%;background:rgba(185,155,200,.15);color:#8d7b96;font-size:18px}
 .lr-message-body{white-space:pre-wrap}.lr-narration-label{display:flex!important;align-items:center;gap:9px;margin-top:15px}
 
 `;document.head.appendChild(st);

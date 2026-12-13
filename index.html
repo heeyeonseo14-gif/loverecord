@@ -2995,7 +2995,9 @@ function renderChatMessageRows(m,p,meta,messageIndex){
   }
   const renderedContent=renderChatMessageContent(segment.text,role==='user'?'user':'assistant');
   const orderBubble=renderedContent.includes('lr-order-card-compact');
-  return `<div class="chat-message-row ${role}" data-lr-message-index="${Number.isInteger(messageIndex)?messageIndex:-1}">${avatarHtml}<div class="chat-bubble ${role}${orderBubble?' lr-order-bubble-host':''}">${renderedContent}</div></div>`;
+  const quoteItems=Array.isArray(m.quoteItems)?m.quoteItems:(m.quoteText?[{senderName:m.quoteSenderName||'引用消息',text:m.quoteText}]:[]);
+  const quoteMarkup=role==='user'&&quoteItems.length?`<div class="lr-single-message-quote">${quoteItems.slice(0,2).map(q=>`<strong>↪ ${esc(q.senderName||'引用消息')}</strong><span>${esc(String(q.text||'[消息]').slice(0,180))}</span>`).join('')}${quoteItems.length>2?`<span>另有 ${quoteItems.length-2} 条引用</span>`:''}</div>`:'';
+  return `<div class="chat-message-row ${role}" data-lr-message-index="${Number.isInteger(messageIndex)?messageIndex:-1}">${avatarHtml}<div class="chat-bubble ${role}${orderBubble?' lr-order-bubble-host':''}">${quoteMarkup}${renderedContent}</div></div>`;
  }).join('');
 }
 async function hydrateSingleChatStickers(messages,contactId){
@@ -3228,7 +3230,8 @@ async function buildSingleChatApiHistory(items){
  let imageCount=0,hasImages=false;
  for(const message of selected){
   const role=message.role==='assistant'?'assistant':'user';
-  const baseText=String(message.kind==='voice'?'[角色语音消息] '+String(message.voiceText||''):message.text||'');
+  const quoteContext=Array.isArray(message.quoteItems)&&message.quoteItems.length?'\n[用户引用的消息：'+message.quoteItems.slice(0,8).map(q=>`${String(q.senderName||'消息来源')}：${String(q.text||'[消息]').slice(0,240)}`).join('；')+']':'';
+  const baseText=String(message.kind==='voice'?'[角色语音消息] '+String(message.voiceText||''):message.text||'')+quoteContext;
   const isUserImage=role==='user'&&(message.kind==='image'||message.kind==='sticker');
   const fallbackDescription=message.kind==='sticker'
    ?`用户发来了一张表情包${(message.stickerCategories||message.stickerCategory)?'，标签：'+(Array.isArray(message.stickerCategories)?message.stickerCategories.join('、'):message.stickerCategory):''}${message.stickerId?'，表情 ID：'+message.stickerId:''}。`
@@ -3262,7 +3265,18 @@ function imageInputUnsupported(status,body){
  return [400,413,415,422].includes(Number(status))&&/(image_url|image input|image content|vision|multimodal|unsupported.*image|does not support.*image|not support.*image|invalid.*image)/i.test(String(body||''));
 }
 async function sendChatMessage(){
- const input=$('chatInput'),textValue=input.value.trim();if(!textValue||!activeChatContactId)return;
+ const input=$('chatInput');let textValue=String(input?.value||'').trim();
+ // Compatibility repair: older quote handlers inserted a visible '> name: quote' block into the textarea.
+ // Convert that legacy prefix to quote metadata before persisting/sending the user's actual text.
+ let legacyQuoteItems=[];
+ if(textValue.startsWith('>')){
+  const legacy=textValue.match(/^>\s*([^\n]{1,280}?)(?:\n{1,2})([\s\S]+)$/);
+  if(legacy){
+   if(!window.LRSingleQuoteDraft?.get?.().length){const head=legacy[1].trim();const named=head.match(/^([^：:]{1,32})[：:]\s*([\s\S]*)$/);legacyQuoteItems=[{senderName:named?.[1]?.trim()||'引用消息',text:(named?.[2]||head).trim().slice(0,240),kind:'text'}];}
+   textValue=legacy[2].trim();input.value=textValue;
+  }
+ }
+ if(!textValue||!activeChatContactId)return;
  const p=contactById(activeChatContactId);if(!p)return;
  const chatContactIdForMoments=String(activeChatContactId);
  const threads=readChatThreads(),items=threads[activeChatContactId]||[];
@@ -3272,7 +3286,11 @@ async function sendChatMessage(){
  const marketOrderKind=pendingMarketOffer?.kind||(window.LoveRecordLifeApps?.inferOrderKind?window.LoveRecordLifeApps.inferOrderKind(textValue):(/购物|买东西|商品/.test(textValue)?'shop':'food'));
  const marketCatalog=marketOrderIntent?(window.LoveRecordLifeApps?.getCatalog?.(marketOrderKind)||[]):[];
  const marketCatalogPrompt=marketOrderIntent?(window.LoveRecordLifeApps?.getCatalogPrompt?.(marketOrderKind)||marketCatalog.map(x=>x.name).join('、')):'';
- items.push({role:'user',text:textValue,at:Date.now()});threads[activeChatContactId]=items;writeChatThreads(threads);input.value='';renderChat();
+ let quoteItems=[];try{quoteItems=Array.isArray(window.LRSingleQuoteDraft?.get?.())?window.LRSingleQuoteDraft.get():JSON.parse(input.dataset.lrQuoteDraft||'[]')}catch(_){quoteItems=[]}
+ if(!quoteItems.length&&legacyQuoteItems.length)quoteItems=legacyQuoteItems;
+ if(quoteItems.length===0&&input.dataset.quoteText)quoteItems=[{senderName:'引用消息',text:String(input.dataset.quoteText).slice(0,240)}];
+ quoteItems=Array.isArray(quoteItems)?quoteItems.slice(0,8):[];
+ items.push({role:'user',text:textValue,at:Date.now(),...(quoteItems.length?{quoteItems}: {})});threads[activeChatContactId]=items;writeChatThreads(threads);input.value='';window.LRSingleQuoteDraft?.clear?.();delete input.dataset.quoteText;delete input.dataset.quoteIndex;renderChat();
  // Publish independently of the chat model reply so a direct request still works if chat generation fails.
  if(window.LRMomentsHasPublishIntent?.(textValue,p.name)&&typeof window.LRMomentsPublishForCharacter==='function'){
   Promise.resolve().then(()=>window.LRMomentsPublishForCharacter({contactId:chatContactIdForMoments,context:textValue}))
@@ -3308,7 +3326,10 @@ async function sendChatMessage(){
   if(!Array.isArray(savedStickers)) savedStickers=[];
   const stickerTags=x=>[...new Set([...(Array.isArray(x?.categories)?x.categories:[]),x?.category].map(v=>String(v||'').trim()).filter(Boolean))];
   const stickerPrompt=turnStickerEnabled?savedStickers.map(x=>`${x.id}（分类：${stickerTags(x).join('、')||'未分类'}${x.name?'；名称：'+x.name:''}）`).join('；'):'';
-  const marketOrderRule=marketOrderIntent?'\n【本轮生活集市订单模式】用户明确要求点单，或正在接受你刚刚提出的点单邀请。你必须先读取下面的真实商品目录，只能选择目录中存在的商品；商品名称、价格、分类和介绍均以目录为准。\n当前可用商品目录：\n'+marketCatalogPrompt+'\n规则：1）只可选择目录中的完整商品名称，最多 1–2 项；不得编造菜单、价格、商家或不存在的商品。2）如果用户点名的商品不在目录，必须明确告诉用户暂时没有，并列出真实可选项；不要擅自替换，也不要输出订单指令。3）若用户只表示“可以/都行/你决定”，可从目录里挑选最合适的真实商品。4）只有确定商品在目录中时，才在回复末尾另起一行输出 [[LR_AI_ORDER:'+marketOrderKind+'|商品完整名称]]。5）本订单是 char 请客的模拟安排，user 不需要付款；前端只会弹出收货人、地址确认页，确认后再模拟配送。6）本轮绝对禁止表情包、贴图和 sticker 标记。':'\n只有用户明确提出点单或购物请求，且商品确实存在于生活集市目录时，才允许输出订单指令。';const worldBookPrompt=getWorldBookPromptContext(p.id);const imageReadingRule=recentContext.hasImages?'\n用户最近发送了真实图片或表情包，图片已随消息附上。你必须先观察图像内容，再结合聊天语境回应；不要把图片只当作文本标签。若图片不可见或模型不支持图像输入，必须诚实说明，不要编造画面细节。':'';const system='你正在 LOVE RECORD 中扮演联系人「'+p.name+'」。身份：'+(p.role||'')+'。性格：'+(p.personality||'')+'。外貌：'+(p.appearance||'')+'。说话方式：'+(p.speech||'')+'。背景：'+(p.background||'')+'。角色规则：'+(p.instructions||'保持人物一致，自然聊天，不要替用户决定行动或情绪。')+'。请遵守下面世界书中的设定；当设定与一般默认知识冲突时，以用户的世界书为准。世界书内容：\n'+(worldBookPrompt||'暂无已保存世界书条目')+'。\n请像真实聊天对象一样自然回复，不要输出 JSON。若用户明确要求你替 TA 点外卖或买东西，且你愿意主动安排，请在回复末尾另起一行输出机器指令 [[LR_AI_ORDER:food|菜品关键词]] 或 [[LR_AI_ORDER:shop|商品关键词]]；关键词必须是你建议的具体商品名称。不要在未被要求或未明确表达下单意愿时输出指令。订单只是本地模拟、需用户确认地址，不要声称已真实付款或配送。\n用户上传的真实表情包库（只能使用以下 ID）：'+(turnStickerEnabled?(stickerPrompt||'目前没有可用表情包'):(marketOrderIntent?'本轮是订单处理，不使用表情包':'当前用户已关闭 AI 表情包同步'))+'。'+(turnStickerEnabled?'你可以像真实聊天一样自主决定是否发送表情包，但必须按当下情绪和语境选择；如要发送，必须在回复中输出独立机器标记 [[LR_STICKER:准确ID]]，ID 必须逐字来自上述清单。一次最多发一张。绝对不要输出「[表情包：…]」「发了一个表情包」等文字来代替标记，也不要编造清单外的表情包；若没有合适的，就不发。前端会把有效标记转换成用户上传的原图消息。':'不要发送或引用表情包。');
+  const stickerFrequency=window.LRStickerCenter?.getAiStickerFrequency?.()||'low';
+  const stickerFrequencyLabel=stickerFrequency==='high'?'活跃（约每 3 条角色消息最多考虑一次）':stickerFrequency==='normal'?'正常（约每 5 条角色消息最多考虑一次）':'偶尔（约每 8 条角色消息最多考虑一次）';
+  const stickerAutoAllowed=!!window.LRStickerCenter?.shouldAutoSendAiSticker?.(items,'single');
+  const marketOrderRule=marketOrderIntent?'\n【本轮生活集市订单模式】用户明确要求点单，或正在接受你刚刚提出的点单邀请。你必须先读取下面的真实商品目录，只能选择目录中存在的商品；商品名称、价格、分类和介绍均以目录为准。\n当前可用商品目录：\n'+marketCatalogPrompt+'\n规则：1）只可选择目录中的完整商品名称，最多 1–2 项；不得编造菜单、价格、商家或不存在的商品。2）如果用户点名的商品不在目录，必须明确告诉用户暂时没有，并列出真实可选项；不要擅自替换，也不要输出订单指令。3）若用户只表示“可以/都行/你决定”，可从目录里挑选最合适的真实商品。4）只有确定商品在目录中时，才在回复末尾另起一行输出 [[LR_AI_ORDER:'+marketOrderKind+'|商品完整名称]]。5）本订单是 char 请客的模拟安排，user 不需要付款；前端只会弹出收货人、地址确认页，确认后再模拟配送。6）本轮绝对禁止表情包、贴图和 sticker 标记。':'\n只有用户明确提出点单或购物请求，且商品确实存在于生活集市目录时，才允许输出订单指令。';const worldBookPrompt=getWorldBookPromptContext(p.id);const imageReadingRule=recentContext.hasImages?'\n用户最近发送了真实图片或表情包，图片已随消息附上。你必须先观察图像内容，再结合聊天语境回应；不要把图片只当作文本标签。若图片不可见或模型不支持图像输入，必须诚实说明，不要编造画面细节。':'';const system='你正在 LOVE RECORD 中扮演联系人「'+p.name+'」。身份：'+(p.role||'')+'。性格：'+(p.personality||'')+'。外貌：'+(p.appearance||'')+'。说话方式：'+(p.speech||'')+'。背景：'+(p.background||'')+'。角色规则：'+(p.instructions||'保持人物一致，自然聊天，不要替用户决定行动或情绪。')+'。请遵守下面世界书中的设定；当设定与一般默认知识冲突时，以用户的世界书为准。世界书内容：\n'+(worldBookPrompt||'暂无已保存世界书条目')+'。\n请像真实聊天对象一样自然回复，不要输出 JSON。若用户明确要求你替 TA 点外卖或买东西，且你愿意主动安排，请在回复末尾另起一行输出机器指令 [[LR_AI_ORDER:food|菜品关键词]] 或 [[LR_AI_ORDER:shop|商品关键词]]；关键词必须是你建议的具体商品名称。不要在未被要求或未明确表达下单意愿时输出指令。订单只是本地模拟、需用户确认地址，不要声称已真实付款或配送。\n用户上传的真实表情包库（只能使用以下 ID）：'+(turnStickerEnabled?(stickerPrompt||'目前没有可用表情包'):(marketOrderIntent?'本轮是订单处理，不使用表情包':'当前用户已关闭 AI 表情包同步'))+'。'+(turnStickerEnabled?'当前自动发送频率为'+stickerFrequencyLabel+'。你可以像真实聊天一样自主决定是否发送表情包，但必须按当下情绪和语境选择；如要发送，必须在回复中输出独立机器标记 [[LR_STICKER:准确ID]]，ID 必须逐字来自上述清单。一次最多发一张。未达到频率条件时即使想发也不要发送标记；频率只是上限，不是要求凑次数。明确用户要求发图时不受频率限制。绝对不要输出「[表情包：…]」「发了一个表情包」等文字来代替标记，也不要编造清单外的表情包；若没有合适的，就不发。前端会把有效标记转换成用户上传的原图消息。':'不要发送或引用表情包。');
   let requestMessages=[{role:'system',content:system+imageReadingRule+marketOrderRule+voicePromptRule},...recent];
   let r=await fetchTimeout(state.apiBase.replace(/\/+$/,'')+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+state.apiKey,'Accept':'application/json'},body:JSON.stringify({model:state.apiModel,messages:requestMessages,temperature:getModelTemperature(),stream:false})},60000);
   let raw=await r.text();
@@ -3352,7 +3373,8 @@ async function sendChatMessage(){
   const filenameMatch=reply.match(/[【\[]([^】\]]+\.(?:png|jpe?g|gif|webp|bmp))】?\]/i)||reply.match(/【([^】]+\.(?:png|jpe?g|gif|webp|bmp))】/i);
   const naturalStickerMention=/(?:表情包|贴图|贴纸)/i.test(reply);
   const cueText=[textValue,reply,filenameMatch?filenameMatch[1]:''].join('\n');
-  if(turnStickerEnabled&&!stickerMatches.length&&savedStickers.length&&(userAskedSticker||naturalStickerMention||/\[表情包[：:]/i.test(reply))){
+  if(stickerMatches.length&&!userAskedSticker&&!stickerAutoAllowed)stickerMatches.length=0;
+  if(turnStickerEnabled&&!stickerMatches.length&&savedStickers.length&&(userAskedSticker||(stickerAutoAllowed&&(naturalStickerMention||/\[表情包[：:]/i.test(reply))))){
     let category=findCategory(textValue);
     if(!category)category=findCategory(reply);
     if(!category&&filenameMatch){
@@ -4292,7 +4314,7 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPro
 $('installBtn').onclick=async()=>{if(!deferredPrompt){toast('请打开浏览器菜单 → 添加到主屏幕');return}deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;$('installBox').classList.remove('show')};
 window.addEventListener('appinstalled',()=>{$('installBox').classList.remove('show');toast('已经加入主屏幕啦')});
  
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=40',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=41',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
 
 // Explicitly selected background context provider. Only text/profile fields are exported.
 window.__LOVE_RECORD_GET_BACKGROUND_CONTEXT = async (options = {}) => {
@@ -4388,9 +4410,9 @@ if(loveIntro){
   <script src="./chat-settings-upgrade.js?v=32"></script>
   <script src="./chat-save-fix.js?v=101"></script>
   <script src="./chat-bubble-split.js?v=18"></script>
-  <script src="./chat-interaction-v9.js?v=36"></script>
+  <script src="./chat-interaction-v9.js?v=37"></script>
   <script src="./chat-interaction-v11.js?v=56"></script>
-  <script src="./chat-ux-v13.js?v=100"></script>
+  <script src="./chat-ux-v13.js?v=101"></script>
   
   <script src="./chat-css-unify.js?v=20"></script>
   <script src="./music.js?v=113"></script>
@@ -4715,9 +4737,9 @@ body.lr-user-app-open{overflow:hidden}
 <script src="./life-apps.js?v=13"></script>
 <script src="./lr-store-runtime.js?v=3"></script>
 <script src="./home-fixed-layout-v1.js?v=9"></script>
-<script src="./lr-group-chat-v1.js?v=49"></script>
+<script src="./lr-group-chat-v1.js?v=50"></script>
   <script src="./lr-call-system-v1.js?v=9"></script>
-<script src="./lr-sticker-center-v1.js?v=6"></script>
+<script src="./lr-sticker-center-v1.js?v=7"></script>
 <script src="./firebase-config.js?v=9"></script>
 <script src="./lr-background-v1.js?v=17"></script>
 <script src="./lr-messaging-enhancements-v1.js?v=5"></script>
