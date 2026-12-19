@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#eee7dc"><title>查岗 · CHECK IN</title>
+<meta name="theme-color" content="#211813"><title>查岗 · CHECK IN</title>
 <style>
 :root{--bg:#eee8de;--paper:#f8f4ed;--card:rgba(255,252,246,.78);--line:rgba(119,96,70,.14);--ink:#514538;--muted:#9a8976;--brown:#806b54;--accent:#b49a79;--shadow:0 16px 42px rgba(92,72,48,.10)}
 *{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:radial-gradient(ellipse at 12% 0%,#fffaf1 0,transparent 42%),linear-gradient(145deg,#eee8de,#e7dfd3 58%,#f4eee5);-webkit-font-smoothing:antialiased}
@@ -34,7 +34,108 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}button:focus-visible{o
 .chat-thread-body{overflow:auto;padding:18px;display:flex;flex-direction:column;gap:10px}.chat-bubble-row{display:flex;justify-content:flex-start}.chat-bubble-row.mine{justify-content:flex-end}.chat-bubble{max-width:82%;padding:11px 14px;border-radius:17px 17px 17px 5px;background:#fff;color:#5d5040;line-height:1.65;font-size:13px;box-shadow:0 3px 12px #77634a12}.chat-bubble-row.mine .chat-bubble{background:#dfd1bc;border-radius:17px 17px 5px 17px}
 .message-thread{width:100%;border:0;text-align:left;background:transparent;cursor:pointer}.thread-arrow{color:#a28f78;font-size:22px}.browser-entry,.xhs-entry{padding:15px 16px;margin-bottom:10px;border-radius:20px;background:rgba(255,252,246,.78);border:1px solid rgba(255,255,255,.9)}.browser-entry p,.xhs-entry p{color:#8d7d69;line-height:1.7;font-size:12px}.browser-entry small,.xhs-tags{color:#a18e78;font-size:10px}.xhs-entry h3{font:18px Georgia,serif;color:#5c4d3d;margin:8px 0}
 </style>
-<style>.app-icon svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}</style></head>
+<style>.app-icon svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}</style>
+<style id="checkin-walnut-theme">
+:root{
+ --bg:#17110d;--paper:#211813;--card:rgba(51,38,29,.92);--line:rgba(190,157,116,.20);
+ --ink:#eee4d5;--muted:#b9a58f;--brown:#d0b48a;--accent:#b99568;
+ --shadow:0 18px 48px rgba(0,0,0,.28);
+ color-scheme:dark;
+}
+html,body{
+ background:radial-gradient(ellipse at 12% 0%,rgba(126,86,54,.24),transparent 38%),
+ radial-gradient(ellipse at 92% 35%,rgba(91,61,39,.18),transparent 34%),
+ linear-gradient(145deg,#120d0a 0%,#1c140f 48%,#241911 100%)!important;
+ color:#eee4d5!important;
+}
+body{background-attachment:fixed!important}
+.topbar{color:#e6d7c3}
+.brand{color:#c4a77e!important;letter-spacing:.24em;font-weight:600}
+.icon-btn{background:linear-gradient(145deg,#3d2d21,#2b1f17)!important;border:1px solid rgba(198,163,119,.32)!important;color:#dec49d!important;box-shadow:0 5px 16px rgba(0,0,0,.22)}
+.phone{
+ background:linear-gradient(155deg,rgba(45,33,24,.98),rgba(31,23,17,.98))!important;
+ border:1px solid rgba(198,163,119,.25)!important;
+ box-shadow:0 28px 90px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,235,208,.07)!important;
+}
+.status{color:#b69d7d!important}.screen{color:#eee4d5!important}
+.eyebrow,.tiny-label{color:#b99b73!important;letter-spacing:.19em}
+.hello h1,.view-title,.section-head h2{color:#f0e5d5!important}
+.hello p,.subline,.date{color:#b7a48e!important}
+.avatar{
+ background:linear-gradient(145deg,#594330,#34251b)!important;color:#e2c79d!important;
+ border:1px solid rgba(202,166,119,.34)!important;box-shadow:0 8px 22px rgba(0,0,0,.28)!important;
+}
+.glass,.side-card,.browser-entry,.xhs-entry{
+ background:linear-gradient(145deg,rgba(61,45,33,.96),rgba(43,32,24,.96))!important;
+ border:1px solid rgba(190,157,116,.22)!important;
+ box-shadow:0 12px 34px rgba(0,0,0,.20),inset 0 1px 0 rgba(255,229,195,.045)!important;
+ -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
+}
+.overview:after{background:radial-gradient(circle,rgba(174,132,83,.20),transparent 70%)!important}
+.stat strong{color:#ead8bd!important}.stat span{color:#b9a68f!important}
+.text-btn{color:#d0b48a!important}
+.app{color:#e9dece!important}.app span:last-child{color:#c5b49f!important}
+.app-icon{
+ background:linear-gradient(145deg,#483426,#2b2018)!important;
+ border:1px solid rgba(198,163,119,.28)!important;
+ box-shadow:0 7px 20px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,233,204,.05)!important;
+ color:#d6b98d!important;
+}
+.cover{background:linear-gradient(135deg,#745638,#39291d)!important;color:#f3e5d0!important}
+.music-info b,.activity-copy b,.list-main b,.side-card h3,.note b{color:#eee2d1!important}
+.music-info small,.activity-copy p,.activity-copy time,.side-card p,.list-main p,.list-item time,.note p,.browser-entry p,.browser-entry small,.xhs-entry p,.xhs-tags{color:#b8a58e!important}
+.play{background:#a98050!important;color:#1d140e!important}
+.activity-row,.list-item,.chat-thread-head{border-color:rgba(190,157,116,.18)!important}
+.activity-dot{background:#493628!important;color:#d4b789!important}
+.dock{background:rgba(39,29,22,.93)!important;border:1px solid rgba(195,158,113,.28)!important;box-shadow:0 12px 34px rgba(0,0,0,.34)!important}
+.dock button{color:#d0b48a!important}
+.status-pill{background:rgba(127,145,103,.16)!important;color:#c0c99e!important}
+.green-dot{background:#a9b986!important}
+.side-link{color:#e8dccb!important;border-color:rgba(190,157,116,.18)!important}
+.side-link span:last-child,.thread-arrow{color:#c6a579!important}
+.back{background:#3d2d21!important;border:1px solid rgba(198,163,119,.32)!important;color:#e4c99f!important}
+.list-avatar{background:linear-gradient(145deg,#614832,#3b2a1e)!important;color:#e6c99d!important;border:1px solid rgba(198,163,119,.22)!important}
+#contactPicker{margin-top:12px!important}
+#contactPicker .empty{color:#b9a68f!important}
+#contactPicker .checkin-contact-button{
+ width:100%;padding:15px 3px!important;background:transparent!important;color:#eee3d2!important;
+ border-bottom:1px solid rgba(195,158,113,.18)!important;border-radius:0!important;
+}
+#contactPicker .checkin-contact-button:last-child{border-bottom:0!important}
+#contactPicker .checkin-contact-button:active{background:rgba(192,151,99,.10)!important}
+#contactPicker .checkin-contact-button>span:last-child{color:#c3a276!important}
+#contactsView>.glass:last-child p{color:#b6a38d!important}
+.photo{border:1px solid rgba(205,170,125,.22)!important;box-shadow:inset 0 -50px 50px -40px rgba(0,0,0,.58)!important}
+.empty{color:#b9a68f!important}
+.toast{background:#c19a68!important;color:#20160f!important;box-shadow:0 9px 24px rgba(0,0,0,.34)!important}
+.checkin-generate{background:linear-gradient(145deg,#594330,#38281d)!important;border:1px solid rgba(198,163,119,.34)!important;color:#e7ca9e!important;box-shadow:0 5px 17px rgba(0,0,0,.28)!important}
+.chat-thread-modal{background:rgba(10,7,5,.72)!important}
+.chat-thread-panel{background:#261c15!important;border:1px solid rgba(198,163,119,.30)!important;box-shadow:0 22px 70px rgba(0,0,0,.55)!important}
+.chat-thread-head{border-color:rgba(190,157,116,.20)!important}
+.chat-thread-head b{color:#f0e4d3!important}
+.chat-thread-head small{color:#b7a48e!important}
+.chat-thread-head button{background:#493526!important;color:#e7c99c!important;border:1px solid rgba(198,163,119,.23)!important}
+.chat-bubble{background:#493629!important;color:#f0e4d3!important;box-shadow:0 4px 14px rgba(0,0,0,.18)!important}
+.chat-bubble-row.mine .chat-bubble{background:#b18b5d!important;color:#1e150e!important}
+.browser-entry,.xhs-entry{color:#eee4d5!important}
+input,textarea,select{background:#2b2018!important;color:#eee4d5!important;border-color:rgba(190,157,116,.28)!important}
+input::placeholder,textarea::placeholder{color:#a9957d!important}
+button:focus-visible{outline:2px solid #d0ae7b!important;outline-offset:3px}
+#contactPicker .checkin-contact-button:focus-visible{outline:2px solid #d0ae7b!important;outline-offset:-2px}
+@media(max-width:760px){
+ .topbar{background:rgba(24,17,12,.92)!important}
+ .shell{padding:0 10px 25px!important}
+ .phone{border-radius:29px!important;min-height:calc(100dvh - 65px)!important}
+ .screen{padding:22px 20px calc(94px + env(safe-area-inset-bottom))!important}
+ .hello{margin-bottom:24px!important}
+ .hello h1{font-size:35px!important;letter-spacing:-.045em!important}
+ #contactsView>.glass{border-radius:20px!important}
+ #contactPicker .list-avatar{width:44px!important;height:44px!important;border-radius:14px!important}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+</style>
+
+</head>
 <body>
 <header class="topbar"><div class="brand">LOVE RECORD <span style="opacity:.45">/</span> CHECK IN</div><div class="top-actions"><button class="icon-btn" id="backHome" aria-label="返回主页">⌂</button></div></header>
 <div class="shell">
