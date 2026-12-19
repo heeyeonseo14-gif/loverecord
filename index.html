@@ -1788,6 +1788,9 @@ body.music-accounts-open{overflow:hidden!important}
  filter:none!important;-webkit-filter:none!important;opacity:1!important;
 }
 </style>
+
+
+
 </head>
 <body class="launcher-open">
 <div id="lrLockScreen" aria-hidden="true">
@@ -4050,6 +4053,12 @@ const homeIconBindings=[{id:'app-dream-fate',symbol:'✧'},{id:'app-weather',sym
  {id:'app-album-room',symbol:'✧'},{id:'app-games',symbol:'<svg class=\"lr-farm-icon\" viewBox=\"0 0 48 48\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M6.5 21.2 24 8.5l17.5 12.7\"/><path d=\"M11 19.5v20.2h26V19.5\"/><path d=\"M19 39.7V27h10v12.7\"/><path d=\"M15.5 25h2.8m11.4 0h2.8\"/><path d=\"M24 8.5V4.2\"/><path d=\"M22 7.4c-1.1-3.1-4.2-3.5-5.8-1.5 1.6 1.8 3.5 2.3 5.8 1.5Z\"/><path d=\"M26 7.4c1.1-3.1 4.2-3.5 5.8-1.5-1.6 1.8-3.5 2.3-5.8 1.5Z\"/></svg>'},{id:'app-checkin',symbol:'◉'},{id:'app-lr-store',symbol:'✧'}
 ];
 
+function detectLauncherIconTransparency(dataUrl){
+ return new Promise(resolve=>{
+  const img=new Image();img.onerror=()=>resolve(false);
+  img.onload=()=>{try{const w=Math.max(1,Math.min(96,img.naturalWidth||96)),h=Math.max(1,Math.min(96,img.naturalHeight||96));const c=document.createElement('canvas');c.width=w;c.height=h;const ctx=c.getContext('2d',{willReadFrequently:true});if(!ctx){resolve(false);return}ctx.drawImage(img,0,0,w,h);const px=ctx.getImageData(0,0,w,h).data;for(let i=3;i<px.length;i+=4){if(px[i]<248){resolve(true);return}}resolve(false)}catch(e){resolve(false)}};img.src=dataUrl;
+ });
+}
 async function loadHomeCustomIcons(){
  for(const item of homeIconBindings){
   try{
@@ -4057,11 +4066,13 @@ async function loadHomeCustomIcons(){
    const host=document.querySelector('[data-drag-id="'+item.id+'"] .app-icon');
    if(!host)continue;
    if(typeof data==='string'&&data){
-    host.classList.add('has-custom-icon');
+    host.classList.add('has-custom-icon');host.classList.remove('is-transparent-art','is-photo-art');
     host.replaceChildren();
     const img=document.createElement('img');img.src=data;img.alt='';img.draggable=false;host.appendChild(img);
+    const transparent=await detectLauncherIconTransparency(data);
+    if(host.isConnected&&img.isConnected){host.classList.toggle('is-transparent-art',transparent);host.classList.toggle('is-photo-art',!transparent);}
    }else{
-    host.classList.remove('has-custom-icon');
+    host.classList.remove('has-custom-icon','is-transparent-art','is-photo-art');
     host.innerHTML=item.symbol;
    }
   }catch(e){}
@@ -5179,5 +5190,37 @@ body.dark-mode #music.music-page{
 }
 </style>
 <script src="./lr-chat-voice-v1.js?v=6"></script>
+<style id="lr-v57-homepage-icon-image-modes">
+/* Homepage launcher: opaque images are real rounded-square app icons; alpha PNGs are borderless stickers. */
+#launcher .launcher-app .app-icon.has-custom-icon.is-photo-art{
+  padding:0!important;overflow:hidden!important;isolation:isolate!important;
+  width:100%!important;height:100%!important;aspect-ratio:1/1!important;
+  border:1px solid rgba(255,255,255,.82)!important;border-radius:18px!important;
+  background:rgba(90,78,66,.16)!important;box-shadow:0 7px 18px rgba(40,30,20,.14)!important;
+}
+#launcher .launcher-app .app-icon.has-custom-icon.is-photo-art>img{
+  display:block!important;width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;
+  object-fit:cover!important;object-position:center!important;border:0!important;border-radius:inherit!important;
+  background:transparent!important;box-shadow:none!important;filter:none!important;-webkit-filter:none!important;
+}
+#launcher .launcher-app .app-icon.has-custom-icon.is-transparent-art,
+#launcher .launcher-app .app-icon.has-custom-icon.is-transparent-art::before,
+#launcher .launcher-app .app-icon.has-custom-icon.is-transparent-art::after{
+  padding:0!important;overflow:visible!important;isolation:auto!important;
+  background:transparent!important;background-color:transparent!important;background-image:none!important;
+  border:0!important;outline:0!important;border-radius:0!important;box-shadow:none!important;
+}
+#launcher .launcher-app .app-icon.has-custom-icon.is-transparent-art>img{
+  display:block!important;width:112%!important;height:112%!important;max-width:none!important;max-height:none!important;
+  object-fit:contain!important;object-position:center!important;background:transparent!important;
+  border:0!important;border-radius:0!important;box-shadow:none!important;mix-blend-mode:normal!important;
+  filter:drop-shadow(0 2px 3px rgba(35,25,18,.18))!important;-webkit-filter:drop-shadow(0 2px 3px rgba(35,25,18,.18))!important;
+}
+/* Preview in the homepage Beautify editor: no square backing for transparent artwork. */
+#homeIconGrid .home-icon-preview.is-transparent-art{background:transparent!important;background-color:transparent!important;background-image:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;overflow:visible!important}
+#homeIconGrid .home-icon-preview.is-transparent-art>img{width:112%!important;height:112%!important;object-fit:contain!important;object-position:center!important;border:0!important;border-radius:0!important;background:transparent!important}
+#homeIconGrid .home-icon-preview.is-photo-art{overflow:hidden!important;border-radius:15px!important;border:1px solid rgba(255,255,255,.82)!important;background:rgba(90,78,66,.12)!important}
+#homeIconGrid .home-icon-preview.is-photo-art>img{width:100%!important;height:100%!important;object-fit:cover!important;border-radius:inherit!important}
+</style>
 </body>
 </html>

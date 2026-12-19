@@ -93,6 +93,27 @@ body{background:#f7f7f7;color:#171717;padding:12px 13px 30px;font-family:var(--l
 .home-icon-preview{background-color:#f2eee7!important;background-image:linear-gradient(45deg,rgba(105,88,70,.10) 25%,transparent 25%,transparent 75%,rgba(105,88,70,.10) 75%),linear-gradient(45deg,rgba(105,88,70,.10) 25%,transparent 25%,transparent 75%,rgba(105,88,70,.10) 75%)!important;background-position:0 0,6px 6px!important;background-size:12px 12px!important;box-shadow:none!important;}
 .home-icon-preview img{display:block;width:100%;height:100%;object-fit:contain!important;object-position:center;background:transparent;}
 </style>
+
+<style id="lr-v57-home-icon-preview-modes">
+/* In the homepage beautify editor: photo uploads get a rounded square; transparent PNGs float without a tile. */
+.home-icon-preview.is-photo-art{
+  width:54px!important;height:54px!important;flex:0 0 54px!important;aspect-ratio:1/1!important;
+  display:grid!important;place-items:center!important;overflow:hidden!important;border-radius:15px!important;
+  border:1px solid rgba(255,255,255,.88)!important;background:rgba(110,101,91,.12)!important;
+  box-shadow:0 6px 14px rgba(50,40,30,.12)!important;
+}
+.home-icon-preview.is-photo-art>img{width:100%!important;height:100%!important;object-fit:cover!important;object-position:center!important;border:0!important;border-radius:inherit!important;background:transparent!important}
+.home-icon-preview.is-transparent-art{
+  width:62px!important;height:62px!important;flex:0 0 62px!important;aspect-ratio:1/1!important;
+  overflow:visible!important;border:0!important;border-radius:0!important;background:transparent!important;
+  background-image:none!important;box-shadow:none!important;
+}
+.home-icon-preview.is-transparent-art>img{
+  width:112%!important;height:112%!important;object-fit:contain!important;object-position:center!important;
+  border:0!important;border-radius:0!important;background:transparent!important;filter:drop-shadow(0 2px 3px rgba(35,25,18,.16))!important;
+}
+</style>
+
 </head><body><main class="wrap">
 <div id="settingsHome">
 <header class="top">
@@ -202,6 +223,16 @@ const homeIconDefs=[
 ];
 function iconAssetKey(id){return 'home-icon:'+id}
 function iconPreviewMarkup(def,src){return src?`<img src="${src}" alt="">`:def.symbol}
+function detectTransparentIconData(dataUrl){
+ return new Promise(resolve=>{
+  const img=new Image();img.onerror=()=>resolve(false);
+  img.onload=()=>{try{const w=Math.max(1,Math.min(96,img.naturalWidth||96)),h=Math.max(1,Math.min(96,img.naturalHeight||96));const c=document.createElement('canvas');c.width=w;c.height=h;const ctx=c.getContext('2d',{willReadFrequently:true});if(!ctx){resolve(false);return}ctx.drawImage(img,0,0,w,h);const px=ctx.getImageData(0,0,w,h).data;for(let i=3;i<px.length;i+=4){if(px[i]<248){resolve(true);return}}resolve(false)}catch(e){resolve(false)}};img.src=dataUrl;
+ });
+}
+async function setHomeIconPreviewMode(el,src){
+ if(!el||!src)return;const transparent=await detectTransparentIconData(src);if(!el.isConnected)return;
+ el.classList.toggle('is-transparent-art',transparent);el.classList.toggle('is-photo-art',!transparent);
+}
 async function renderHomeIconEditor(){
  const grid=$('homeIconGrid');
  grid.innerHTML=homeIconDefs.map(d=>`<div class="home-icon-card" data-home-icon-card="${d.id}">
@@ -213,7 +244,7 @@ async function renderHomeIconEditor(){
    <input class="home-icon-file" id="icon-file-${d.id}" data-icon-file="${d.id}" type="file" accept="image/*">
   </div>`).join('');
  for(const d of homeIconDefs){
-  try{const src=await assetGet(iconAssetKey(d.id));if(typeof src==='string'&&src){const p=$('icon-preview-'+d.id);if(p)p.innerHTML=iconPreviewMarkup(d,src)} }catch(e){}
+  try{const src=await assetGet(iconAssetKey(d.id));if(typeof src==='string'&&src){const p=$('icon-preview-'+d.id);if(p){p.innerHTML=iconPreviewMarkup(d,src);await setHomeIconPreviewMode(p,src)}} }catch(e){}
  }
 }
 function readIconImage(file){
@@ -236,12 +267,12 @@ $('homeIconGrid').addEventListener('click',async e=>{
  const pick=e.target.closest('[data-icon-pick]');
  if(pick){const input=$('icon-file-'+pick.dataset.iconPick);if(input)input.click();return}
  const reset=e.target.closest('[data-icon-reset]');
- if(reset){const id=reset.dataset.iconReset;try{await assetDelete(iconAssetKey(id));const d=homeIconDefs.find(x=>x.id===id);const p=$('icon-preview-'+id);if(p)p.innerHTML=d?.symbol||'✧';showSaved('已恢复原图');}catch(err){alert('恢复失败：'+(err?.message||'存储不可用'))}}
+ if(reset){const id=reset.dataset.iconReset;try{await assetDelete(iconAssetKey(id));const d=homeIconDefs.find(x=>x.id===id);const p=$('icon-preview-'+id);if(p){p.innerHTML=d?.symbol||'✧';p.classList.remove('is-photo-art','is-transparent-art')}showSaved('已恢复原图');}catch(err){alert('恢复失败：'+(err?.message||'存储不可用'))}}
 });
 $('homeIconGrid').addEventListener('change',async e=>{
  const input=e.target.closest('[data-icon-file]');if(!input)return;const file=input.files?.[0];if(!file)return;
  const id=input.dataset.iconFile,def=homeIconDefs.find(x=>x.id===id);
- try{const data=await readIconImage(file);await assetPut(iconAssetKey(id),data);const p=$('icon-preview-'+id);if(p)p.innerHTML=iconPreviewMarkup(def,data);showSaved((def?.name||'图标')+'已保存到主页');}
+ try{const data=await readIconImage(file);await assetPut(iconAssetKey(id),data);const p=$('icon-preview-'+id);if(p){p.innerHTML=iconPreviewMarkup(def,data);await setHomeIconPreviewMode(p,data)}showSaved((def?.name||'图标')+'已保存到主页');}
  catch(err){alert('图标保存失败：'+(err?.message||'本地存储空间不足'))}
  finally{input.value=''}
 });
