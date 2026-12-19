@@ -72,5 +72,5 @@
   // Retain the existing farm scene even when module loading is blocked by a CDN/network restriction.
   if(!window.THREE){try{await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js';s.onload=resolve;s.onerror=()=>reject(new Error('Three.js CDN unavailable'));document.head.appendChild(s)})}catch(e){console.warn('[LR 3D] Three.js unavailable:',e)}}
  }
- const farmScript=document.createElement('script');farmScript.src='./farm-home-3d.js?v=36';farmScript.async=false;farmScript.onerror=()=>console.error('[LR 3D] farm-home-3d.js failed to load');document.head.appendChild(farmScript);
+ const farmScript=document.createElement('script');farmScript.src='./farm-home-3d.js?v=37';farmScript.async=false;farmScript.onerror=()=>console.error('[LR 3D] farm-home-3d.js failed to load');document.head.appendChild(farmScript);
 })();
