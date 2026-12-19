@@ -352,6 +352,25 @@ body[data-icon-style="glass"] .app-icon:not(.has-custom-image){background:rgba(2
 }
 .phone .app-icon.has-custom-image{isolation:auto!important;overflow:visible!important;padding:0!important;}
 </style>
+
+<style id="lr-v55-icon-ratio-collapse">
+/* V55: keep app artwork square and make the long icon editor collapsible. */
+.app-icon{aspect-ratio:1 / 1!important;width:clamp(50px,15vw,66px)!important;height:auto!important;}
+.app-icon>.checkin-custom-icon-image{aspect-ratio:1 / 1!important;width:100%!important;height:100%!important;object-fit:contain!important;}
+.app-icon-edit-preview{aspect-ratio:1 / 1!important;width:42px!important;height:42px!important;flex-basis:42px!important;}
+.app-icon-edit-preview>img{aspect-ratio:1 / 1!important;width:100%!important;height:100%!important;object-fit:contain!important;}
+.app-icon-settings{padding:0!important;overflow:hidden;}
+.app-icon-setting-summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px!important;margin:0!important;min-height:56px;}
+.app-icon-setting-summary::-webkit-details-marker{display:none;}
+.app-icon-setting-summary>span:first-child{display:flex;flex-direction:column;gap:4px;min-width:0;}
+.app-icon-fold-indicator{flex:0 0 auto;color:#d4b68a;font-size:10px;letter-spacing:.04em;}
+.app-icon-settings[open] .app-icon-fold-indicator{font-size:0;}
+.app-icon-settings[open] .app-icon-fold-indicator::after{content:'收起 −';font-size:10px;}
+.app-icon-settings #appIconEditor{padding:0 12px 13px;}
+/* Preserve the checkerboard transparency preview; the generic translucent-card rule must not cover it. */
+.phone .screen .view.active .app-icon-edit-preview{background-color:#eee8de!important;background-image:linear-gradient(45deg,rgba(105,88,70,.13) 25%,transparent 25%,transparent 75%,rgba(105,88,70,.13) 75%),linear-gradient(45deg,rgba(105,88,70,.13) 25%,transparent 25%,transparent 75%,rgba(105,88,70,.13) 75%)!important;background-position:0 0,6px 6px!important;background-size:12px 12px!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;}
+</style>
+
 </head>
 <body>
 <header class="topbar"><div class="brand">LOVE RECORD <span style="opacity:.45">/</span> CHECK IN</div><div class="top-actions"><button class="icon-btn" id="backContacts" type="button" aria-label="返回查岗联系人" title="返回查岗主页" hidden>‹</button><button class="icon-btn" id="backHome" aria-label="返回 LOVE RECORD 主页">⌂</button></div></header>
@@ -413,7 +432,10 @@ body[data-icon-style="glass"] .app-icon:not(.has-custom-image){background:rgba(2
 <div class="appearance-preview glass"><div class="preview-phone"><div class="preview-clock">17:25</div><div class="preview-date">A LITTLE WINDOW INTO THEIR WORLD</div><div class="preview-signature" id="appearancePreviewSignature">A little window into their world</div><div class="preview-apps"><i>▤</i><i>♫</i><i>✉</i><i>⌖</i></div></div><div><div class="eyebrow">LIVE PREVIEW</div><h3>让手机更像 TA。</h3><p>所有设置只影响当前联系人的手机，不会改变其他联系人的主题。</p></div></div>
 <div class="setting-group"><div class="setting-heading"><b>手机壁纸</b><small>支持按时间自动切换</small></div><div id="wallpaperChoices" class="choice-grid"></div><label class="toggle-row"><span><b>动态壁纸</b><small>早晨、下午、傍晚与夜晚自动切换氛围</small></span><input id="dynamicWallpaper" type="checkbox" checked></label></div>
 <div class="setting-group wallpaper-custom-group"><div class="setting-heading"><b>自定义壁纸</b><small>为 TA 选择一张专属照片</small></div><div class="wallpaper-upload-panel"><div class="wallpaper-upload-preview" id="wallpaperUploadPreview"><span>WALLPAPER</span></div><div class="wallpaper-upload-actions"><b id="wallpaperUploadName">尚未使用自定义壁纸</b><small>图片会自动适配手机屏幕</small><label class="wallpaper-pick-button" for="wallpaperUpload">选择照片</label><input id="wallpaperUpload" type="file" accept="image/*"></div></div><button id="clearCustomWallpaper" type="button" class="choice-pill">恢复预设壁纸</button></div>
-<div class="setting-group"><div class="setting-heading"><b>APP 图标</b><small>像 LOVE RECORD 主页一样，为每个 APP 更换图片</small></div><div id="appIconEditor" class="app-icon-editor"></div></div>
+<details class="setting-group app-icon-settings">
+<summary class="setting-heading app-icon-setting-summary"><span><b>APP 图标</b><small>像 LOVE RECORD 主页一样，为每个 APP 更换图片</small></span><span class="app-icon-fold-indicator" aria-hidden="true">展开 ＋</span></summary>
+<div id="appIconEditor" class="app-icon-editor"></div>
+</details>
 <div class="setting-group"><div class="setting-heading"><b>手机外壳</b><small>外框和边缘质感</small></div><div class="choice-pills"><button data-case-style="walnut" class="choice-pill">胡桃木</button><button data-case-style="leather" class="choice-pill">复古皮革</button><button data-case-style="black" class="choice-pill">磨砂黑</button><button data-case-style="cream" class="choice-pill">奶油白</button></div></div>
 
 <div class="setting-group"><div class="setting-heading"><b>字体颜色</b><small>为 TA 的手机选择文字颜色</small></div><div id="fontColorChoices" class="choice-pills"><button type="button" class="font-color-choice" data-font-color="#eee4d5"><i style="background:#eee4d5"></i>象牙白</button><button type="button" class="font-color-choice" data-font-color="#17110d"><i style="background:#17110d"></i>墨黑</button><button type="button" class="font-color-choice" data-font-color="#d0b48a"><i style="background:#d0b48a"></i>香槟金</button><button type="button" class="font-color-choice" data-font-color="#a9b89a"><i style="background:#a9b89a"></i>鼠尾草绿</button><button type="button" class="font-color-choice" data-font-color="#d4a6a2"><i style="background:#d4a6a2"></i>雾粉</button><button type="button" class="font-color-choice" data-font-color="#b9c9dc"><i style="background:#b9c9dc"></i>雾蓝</button></div><label class="field-label">自定义颜色<input id="fontColorPicker" type="color" value="#eee4d5"></label></div>
