@@ -11,7 +11,9 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}button:focus-visible{o
 .shell{max-width:760px;margin:0 auto;padding:10px 18px 42px;display:block}
 .phone-wrap{display:flex;justify-content:center}.phone{width:100%;min-height:760px;border:1px solid rgba(255,255,255,.88);border-radius:34px;background:linear-gradient(155deg,rgba(255,253,248,.94),rgba(242,235,224,.88));box-shadow:0 28px 80px rgba(82,65,45,.17),inset 0 1px 0 white;overflow:hidden;position:relative}
 .status{height:34px;padding:11px 23px 0;display:flex;justify-content:space-between;font-size:10px;color:#897965;letter-spacing:.04em}.status-icons{display:flex;gap:6px}
-.screen{padding:18px 20px 94px;min-height:710px}.hello{display:flex;justify-content:space-between;align-items:flex-start;margin:4px 0 19px}.eyebrow{font-size:9px;letter-spacing:.2em;color:#a28d75;font-weight:700}.hello h1{font-family:Georgia,serif;font-size:36px;font-weight:400;letter-spacing:-.04em;margin:8px 0 4px;color:#554839}.hello p{margin:0;color:#9c8b77;font-size:11px}.avatar{width:52px;height:52px;border-radius:18px;background:linear-gradient(145deg,#e9dece,#cdbba3);display:grid;place-items:center;color:#806c55;font-family:Georgia,serif;font-size:21px;border:1px solid #fff;box-shadow:0 7px 18px #8b74501a}
+.screen{padding:18px 20px 94px;min-height:710px;position:relative;isolation:isolate;background:transparent!important}
+.screen-wallpaper{position:absolute;inset:-10px;z-index:0;pointer-events:none;background-position:center!important;background-size:cover!important;background-repeat:no-repeat!important;transition:filter .2s ease,background .2s ease}
+.screen>.view{position:relative;z-index:1}.hello{display:flex;justify-content:space-between;align-items:flex-start;margin:4px 0 19px}.eyebrow{font-size:9px;letter-spacing:.2em;color:#a28d75;font-weight:700}.hello h1{font-family:Georgia,serif;font-size:36px;font-weight:400;letter-spacing:-.04em;margin:8px 0 4px;color:#554839}.hello p{margin:0;color:#9c8b77;font-size:11px}.avatar{width:52px;height:52px;border-radius:18px;background:linear-gradient(145deg,#e9dece,#cdbba3);display:grid;place-items:center;color:#806c55;font-family:Georgia,serif;font-size:21px;border:1px solid #fff;box-shadow:0 7px 18px #8b74501a}
 .glass{background:var(--card);border:1px solid rgba(255,255,255,.9);box-shadow:var(--shadow),inset 0 1px 0 rgba(255,255,255,.85);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-radius:22px}
 .overview{padding:16px 17px;margin-bottom:17px;position:relative;overflow:hidden}.overview:after{content:"";position:absolute;width:130px;height:130px;border-radius:50%;right:-40px;top:-55px;background:radial-gradient(circle,#d9c7ac88,transparent 70%)}.overview-head{display:flex;justify-content:space-between;align-items:center;position:relative;z-index:1}.tiny-label{font-size:9px;letter-spacing:.15em;color:#a08c75;font-weight:700}.date{font-size:10px;color:#a18e79}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:17px;position:relative;z-index:1}.stat strong{display:block;font:26px Georgia,serif;color:#655441;font-weight:400}.stat span{font-size:10px;color:#a18e7b}
 .section-head{display:flex;justify-content:space-between;align-items:center;margin:20px 2px 11px}.section-head h2{font:20px Georgia,serif;font-weight:400;margin:0;color:#5e4e3d}.text-btn{background:none;color:#a18868;font-size:10px;padding:5px}
@@ -161,10 +163,33 @@ body[data-icon-style="glass"] .app-icon{background:rgba(204,173,131,.13)!importa
 #homeOverview[hidden],#mailListWrap[hidden],#mailDetail[hidden]{display:none!important}
 @media(max-width:760px){.appearance-preview{grid-template-columns:96px 1fr;padding:12px}.preview-phone{height:136px}.choice-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.setting-group{padding:12px}.map-art{height:170px}}
 @media(prefers-reduced-motion:reduce){.app-icon{transition:none}}
+
+/* V48: wallpaper now covers the actual phone screen; custom app icon image controls. */
+.app-icon-editor{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.app-icon-edit-item{display:flex;align-items:center;gap:9px;min-width:0;padding:9px;border:1px solid rgba(198,163,119,.18);border-radius:13px;background:rgba(37,26,18,.5)}
+.app-icon-edit-preview{width:42px;height:42px;flex:0 0 42px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(145deg,#483426,#2b2018);border:1px solid rgba(198,163,119,.32);color:#d6b98d;background-position:center;background-size:cover;background-repeat:no-repeat;overflow:hidden}
+.app-icon-edit-copy{min-width:0;flex:1;display:flex;flex-direction:column;gap:5px}
+.app-icon-edit-copy b{font-size:10px;color:#eee2d1}
+.app-icon-edit-actions{display:flex;gap:5px;flex-wrap:wrap}
+.app-icon-edit-actions button{font-size:9px;padding:5px 8px;border:1px solid rgba(198,163,119,.28);border-radius:99px;background:#3b2a1f;color:#e5c99e}
+.app-icon-edit-actions button[data-icon-reset]{color:#b8a58e}
+.app-icon-edit-item input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.app-icon.has-custom-image{background-position:center!important;background-size:cover!important;background-repeat:no-repeat!important;color:transparent!important;border:1px solid rgba(220,185,136,.45)!important;box-shadow:0 7px 20px rgba(0,0,0,.32),inset 0 0 0 1px rgba(255,255,255,.08)!important}
+.app-icon.has-custom-image svg{display:none!important}
+ .icon-btn[hidden]{display:none!important}
+.mail-thread-from small{display:block;color:#c5a77d;font-size:9px;letter-spacing:.08em;margin:2px 0 10px}
+.mail-thread-divider{display:flex;align-items:center;gap:10px;margin:18px 0 12px;color:#b99b73;font-size:8px;letter-spacing:.18em}
+.mail-thread-divider:before,.mail-thread-divider:after{content:"";height:1px;background:rgba(190,157,116,.22);flex:1}
+.mail-character-reply{padding:14px;border:1px solid rgba(198,163,119,.28);border-radius:14px;background:linear-gradient(145deg,rgba(91,65,43,.58),rgba(54,39,29,.72));color:#eee2d1}
+.mail-character-reply-head{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
+.mail-character-reply-head b{font-size:10px;color:#e5c99e}.mail-character-reply-head small{font-size:9px;color:#b8a58e}
+.mail-character-reply p,.mail-no-reply{font-size:11px;line-height:1.9;color:#e1d0b8;white-space:pre-wrap;margin:10px 0 0}
+.mail-no-reply{padding:12px;border:1px dashed rgba(198,163,119,.25);border-radius:12px;color:#b8a58e}
+@media(max-width:390px){.app-icon-editor{grid-template-columns:1fr}.app-icon-edit-item{padding:8px}}
 </style>
 </head>
 <body>
-<header class="topbar"><div class="brand">LOVE RECORD <span style="opacity:.45">/</span> CHECK IN</div><div class="top-actions"><button class="icon-btn" id="backHome" aria-label="返回主页">⌂</button></div></header>
+<header class="topbar"><div class="brand">LOVE RECORD <span style="opacity:.45">/</span> CHECK IN</div><div class="top-actions"><button class="icon-btn" id="backContacts" type="button" aria-label="返回查岗联系人" title="返回查岗主页" hidden>‹</button><button class="icon-btn" id="backHome" aria-label="返回 LOVE RECORD 主页">⌂</button></div></header>
 <div class="shell">
 <div class="phone-wrap"><div class="phone">
 <div class="status"><span id="statusTime">20:31</span><span class="status-icons">◔ ◉ ▰</span></div>
@@ -213,9 +238,9 @@ body[data-icon-style="glass"] .app-icon{background:rgba(204,173,131,.13)!importa
 <div class="appearance-preview glass"><div class="preview-phone"><div class="preview-clock">17:25</div><div class="preview-date">A LITTLE WINDOW INTO THEIR WORLD</div><div class="preview-signature" id="appearancePreviewSignature">A little window into their world</div><div class="preview-apps"><i>▤</i><i>♫</i><i>✉</i><i>⌖</i></div></div><div><div class="eyebrow">LIVE PREVIEW</div><h3>让手机更像 TA。</h3><p>所有设置只影响当前联系人的手机，不会改变其他联系人的主题。</p></div></div>
 <div class="setting-group"><div class="setting-heading"><b>手机壁纸</b><small>支持按时间自动切换</small></div><div id="wallpaperChoices" class="choice-grid"></div><label class="toggle-row"><span><b>动态壁纸</b><small>早晨、下午、傍晚与夜晚自动切换氛围</small></span><input id="dynamicWallpaper" type="checkbox" checked></label></div>
 <div class="setting-group"><div class="setting-heading"><b>自定义壁纸</b><small>使用角色专属照片或图片</small></div><label class="upload-wallpaper"><span>＋ <b id="wallpaperUploadName">选择一张图片</b></span><input id="wallpaperUpload" type="file" accept="image/*"></label><button id="clearCustomWallpaper" type="button" class="choice-pill">恢复预设壁纸</button><label class="range-row"><span>背景模糊</span><input id="wallpaperBlur" type="range" min="0" max="12" step="1" value="0"></label><label class="range-row"><span>壁纸亮度</span><input id="wallpaperBrightness" type="range" min="0.5" max="1.4" step="0.05" value="1"></label></div>
-<div class="setting-group"><div class="setting-heading"><b>APP 图标</b><small>选择桌面图标质感</small></div><div class="choice-pills"><button data-icon-style="outline" class="choice-pill">细线描边</button><button data-icon-style="solid" class="choice-pill">复古实心</button><button data-icon-style="glass" class="choice-pill">磨砂玻璃</button></div></div>
+<div class="setting-group"><div class="setting-heading"><b>APP 图标</b><small>像 LOVE RECORD 主页一样，为每个 APP 更换图片</small></div><div id="appIconEditor" class="app-icon-editor"></div></div>
 <div class="setting-group"><div class="setting-heading"><b>手机外壳</b><small>外框和边缘质感</small></div><div class="choice-pills"><button data-case-style="walnut" class="choice-pill">胡桃木</button><button data-case-style="leather" class="choice-pill">复古皮革</button><button data-case-style="black" class="choice-pill">磨砂黑</button><button data-case-style="cream" class="choice-pill">奶油白</button></div></div>
-<div class="setting-group"><div class="setting-heading"><b>锁屏时钟</b><small>状态栏与时钟排版</small></div><div class="choice-pills"><button data-lock-style="classic" class="choice-pill">经典衬线</button><button data-lock-style="minimal" class="choice-pill">极简细字</button></div></div>
+
 <div class="setting-group"><div class="setting-heading"><b>桌面设置</b><small>小组件与个性签名</small></div><label class="toggle-row"><span><b>显示今日概览</b><small>手机活动、未读消息和相册数量</small></span><input id="showOverview" type="checkbox" checked></label><label class="field-label">桌面签名<input id="appearanceSignature" maxlength="70" placeholder="写一句 TA 的桌面签名"></label></div>
 </section>
 <section id="mailView" class="view"><div class="backline"><button class="back" data-home>‹</button><div><h2 class="view-title">Mail</h2><div class="subline">私人邮箱 · 工作与生活来信</div></div></div><div id="mailListWrap" class="glass list-card"><div id="mailList"></div></div><div id="mailDetail" hidden></div><div class="app-footnote">邮件内容由当前角色结合人设与近期生活生成，均为模拟手机内容。</div></section>
@@ -231,5 +256,5 @@ body[data-icon-style="glass"] .app-icon{background:rgba(204,173,131,.13)!importa
 </div></div>
 
 </div>
-<script src="./checkin-v1.js?v=13"></script>
+<script src="./checkin-v1.js?v=14"></script>
 <script src="./lr-global-accent-v1.js?v=1"></script><script src="./global-font.js?v=101" data-font-only="true"></script></body></html>
