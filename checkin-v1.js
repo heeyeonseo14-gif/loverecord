@@ -115,14 +115,24 @@ function handleHomeWidgetUpload(file,slot=0){
  const reader=new FileReader();reader.onerror=()=>toast('照片读取失败');reader.onload=()=>{const img=new Image();img.onerror=()=>toast('照片无法识别');img.onload=()=>{try{const ratio=3/4;let sw=img.width,sh=img.height,sx=0,sy=0;if(sw/sh>ratio){sw=Math.round(sh*ratio);sx=Math.round((img.width-sw)/2)}else{sh=Math.round(sw/ratio);sy=Math.round((img.height-sh)/2)}const outW=600,outH=800,canvas=document.createElement('canvas');canvas.width=outW;canvas.height=outH;const ctx=canvas.getContext('2d');ctx.drawImage(img,sx,sy,sw,sh,0,0,outW,outH);const url=canvas.toDataURL('image/jpeg',.84);data.appearance=data.appearance||emptyData().appearance;const photos=Array.isArray(data.appearance.homeWidgetImages)?data.appearance.homeWidgetImages.slice(0,2):[data.appearance.homeWidgetImage||'',''];while(photos.length<2)photos.push('');photos[Math.max(0,Math.min(1,Number(slot)||0))]=url;data.appearance.homeWidgetImages=photos;data.appearance.homeWidgetImage=photos[0]||'';save();renderAppearance();toast(`桌面照片 ${Number(slot)+1} 已保存`)}catch(e){toast('照片处理失败，请换一张图片')}};img.src=String(reader.result||'')};reader.readAsDataURL(file);
 }
 function handleAppIconUpload(file,appId,input){
- if(!file)return;if(!file.type||!file.type.startsWith('image/')){toast('请选择图片文件');return}if(file.size>8*1024*1024){toast('图标图片请控制在 8 MB 以内');if(input)input.value='';return}
- const reader=new FileReader();reader.onerror=()=>toast('图标读取失败');reader.onload=()=>{const img=new Image();img.onerror=()=>toast('图标无法识别');img.onload=()=>{try{
-  const max=192,scale=Math.min(1,max/Math.max(img.width,img.height)),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));
-  const ctx=canvas.getContext('2d',{alpha:true});ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
-  const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;let hasTransparency=false;for(let i=3;i<pixels.length;i+=4){if(pixels[i]<255){hasTransparency=true;break}}
-  const url=hasTransparency||/png/i.test(file.type)||/\.png$/i.test(file.name)?canvas.toDataURL('image/png'):canvas.toDataURL('image/jpeg',.9);
-  data.appearance=data.appearance||emptyData().appearance;data.appearance.appIcons=data.appearance.appIcons||{};data.appearance.appIcons[appId]=url;save();renderAppIconEditor();applyAppearance();toast('APP 图标已更新，透明背景已保留')
- }catch(e){toast('图标处理失败，请换一张图片')}finally{if(input)input.value=''}};img.src=String(reader.result||'')};reader.readAsDataURL(file);
+ if(!file)return;
+ if(!file.type||!file.type.startsWith('image/')){toast('请选择图片文件');if(input)input.value='';return}
+ if(file.size>8*1024*1024){toast('图标图片请控制在 8 MB 以内');if(input)input.value='';return}
+ // Do not draw custom icons through canvas: reading the original bytes preserves
+ // the PNG/WebP alpha channel exactly, including partially transparent pixels.
+ const reader=new FileReader();
+ reader.onerror=()=>{toast('图标读取失败');if(input)input.value=''};
+ reader.onload=()=>{
+  const dataUrl=String(reader.result||'');
+  if(!/^data:image\//i.test(dataUrl)){toast('图片格式无法识别');if(input)input.value='';return}
+  data.appearance=data.appearance||emptyData().appearance;
+  data.appearance.appIcons=data.appearance.appIcons||{};
+  data.appearance.appIcons[appId]=dataUrl;
+  save();renderAppIconEditor();applyAppearance();
+  toast('APP 图标已保存，原始透明通道已保留');
+  if(input)input.value='';
+ };
+ reader.readAsDataURL(file);
 }
 
 function show(view){document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));const el=$(view+'View');if(el)el.classList.add('active');const contactsBack=$('backContacts');if(contactsBack)contactsBack.hidden=!(selected&&view!=='contacts');if(!el)return;const head=el.querySelector('.backline');if(view==='contacts'||view==='home'||view==='appearance'){const existing=head?.querySelector('.checkin-generate');existing?.remove();if(view==='home')applyAppearance();if(view==='appearance')renderAppearance();return}if(!head)return;let action=head.querySelector('.checkin-generate');if(!action){action=document.createElement('button');action.className='checkin-generate';action.type='button';action.title='调用主页 API 生成内容';action.setAttribute('aria-label','生成内容');action.innerHTML='✧';head.appendChild(action);action.addEventListener('click',()=>generateForApp(view,action))}}
