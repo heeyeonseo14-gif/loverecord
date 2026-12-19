@@ -1,4 +1,4 @@
-/* LOVE RECORD V28 · Two soft 3D doll companions in the cottage */
+/* LOVE RECORD V29 · Free furniture and persistent character styling */
 (function(){
 'use strict';
 const THREE_CDN='https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js';
@@ -265,29 +265,45 @@ function capsuleMesh(radius,length,material,group,x=0,y=0,z=0){
  const mesh=new THREE.Mesh(geo,material);mesh.position.set(x,y,z);
  mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);return mesh;
 }
-function createDollCharacter(kind){
+function createDollCharacter(kind,appearance={}){
  const female=kind==='you';
+ const look={outfit:female?'sage-dress':'cream-shirt',hair:female?'bob':'fluffy',skin:'warm',...(appearance||{})};
+ const skinTones={ivory:{base:0xf4d9c3,light:0xfbe7d8},warm:{base:female?0xf0c9ad:0xe8bd9f,light:female?0xf7d8c2:0xf0cbb2},honey:{base:0xc98e68,light:0xdba780}};
+ const tone=skinTones[look.skin]||skinTones.warm;
+ const femaleOutfits={
+  'sage-dress':{body:0x91a184,lower:0xf4e7d5,sleeve:0x91a184,pants:0x8c987e,trim:0xd8c1a2,shoe:0x725746},
+  'rose-dress':{body:0xc58e8d,lower:0xf4deda,sleeve:0xc58e8d,pants:0x9b806f,trim:0xe7c2b6,shoe:0x795b50},
+  'blue-dress':{body:0x8ca9b7,lower:0xe5edf0,sleeve:0x8ca9b7,pants:0x8299a6,trim:0xc4d5dc,shoe:0x685b52},
+  'cream-dress':{body:0xc4b69e,lower:0xf5eedf,sleeve:0xc4b69e,pants:0xa89a83,trim:0xd7c9b0,shoe:0x80644c}
+ };
+ const maleOutfits={
+  'cream-shirt':{body:0xe9dfcf,lower:0xe9dfcf,sleeve:0xe9dfcf,pants:0x7d9278,trim:0xcbb99d,shoe:0x725746},
+  'sage-shirt':{body:0x91a184,lower:0x91a184,sleeve:0x91a184,pants:0x647c67,trim:0xd2c5a8,shoe:0x725746},
+  'blue-shirt':{body:0x8ca9b7,lower:0x8ca9b7,sleeve:0x8ca9b7,pants:0x657d8b,trim:0xd2dce0,shoe:0x665548},
+  'terracotta-shirt':{body:0xbd8971,lower:0xbd8971,sleeve:0xbd8971,pants:0x746e60,trim:0xe0c4a8,shoe:0x6e5140}
+ };
+ const outfit=(female?femaleOutfits:maleOutfits)[look.outfit]||(female?femaleOutfits['sage-dress']:maleOutfits['cream-shirt']);
  const root=new THREE.Group();root.userData.isFarmDoll=true;root.userData.kind=kind;
- const skin=mat(female?0xf0c9ad:0xe8bd9f,.72),skinLight=mat(female?0xf7d8c2:0xf0cbb2,.7);
+ const skin=mat(tone.base,.72),skinLight=mat(tone.light,.7);
  const hair=mat(female?0x76513e:0x49382f,.78),hairLight=mat(female?0x91694e:0x634b3b,.76);
  const eye=mat(0x352b28,.38),brow=mat(0x60483c,.72),lip=mat(female?0xb96f70:0xa86e65,.58);
- const cream=mat(female?0xf4e7d5:0xe9dfcf,.92),sage=mat(female?0x91a184:0x7d9278,.9);
- const trim=mat(female?0xd8c1a2:0xcbb99d,.9),trouser=mat(female?0x8c987e:0x6d806e,.9);
- const shoe=mat(0x725746,.8),sole=mat(0xf0e5d4,.9);
+ const bodyMat=mat(outfit.body,.92),lowerMat=mat(outfit.lower,.94),sleeveMat=mat(outfit.sleeve,.9);
+ const trim=mat(outfit.trim,.9),trouser=mat(outfit.pants,.9);
+ const shoe=mat(outfit.shoe,.8),sole=mat(0xf0e5d4,.9);
  // A softly rounded, proportioned body rather than a flat sprite or block assembly.
  const body=new THREE.Group();root.add(body);
- const torso=sphere(.34, female?sage:cream,0,1.02,0,body,[.82,1.12,.62]);
+ const torso=sphere(.34,bodyMat,0,1.02,0,body,[.82,1.12,.62]);
  if(female){
-   const dress=new THREE.Mesh(new THREE.CylinderGeometry(.25,.43,.48,32,1,false),cream);
+   const dress=new THREE.Mesh(new THREE.CylinderGeometry(.25,.43,.48,32,1,false),lowerMat);
    dress.position.set(0,.72,0);dress.castShadow=true;dress.receiveShadow=true;body.add(dress);
    const hem=new THREE.Mesh(new THREE.TorusGeometry(.405,.018,8,40),trim);hem.rotation.x=Math.PI/2;hem.position.y=.49;body.add(hem);
    // cardigan lapels and a fine waist ribbon
-   sphere(.09,cream,-.105,1.18,.205,body,[.65,1.25,.22]);
-   sphere(.09,cream,.105,1.18,.205,body,[.65,1.25,.22]);
+   sphere(.09,trim,-.105,1.18,.205,body,[.65,1.25,.22]);
+   sphere(.09,trim,.105,1.18,.205,body,[.65,1.25,.22]);
    const belt=new THREE.Mesh(new THREE.TorusGeometry(.245,.018,7,36),trim);belt.rotation.x=Math.PI/2;belt.position.y=.91;body.add(belt);
  }else{
    const shirtHem=new THREE.Mesh(new THREE.TorusGeometry(.245,.014,6,32),trim);shirtHem.rotation.x=Math.PI/2;shirtHem.position.y=.78;body.add(shirtHem);
-   const collar=sphere(.105,cream,0,1.32,.17,body,[1,.42,.34]);
+   const collar=sphere(.105,trim,0,1.32,.17,body,[1,.42,.34]);
    const placket=box(.018,.28,.018,trim,0,1.08,.213,body);
  }
  // Neck and head
@@ -304,22 +320,29 @@ function createDollCharacter(kind){
  const smile=new THREE.QuadraticBezierCurve3(new THREE.Vector3(-.055,1.675,.267),new THREE.Vector3(0,1.65,.292),new THREE.Vector3(.055,1.675,.267));
  body.add(new THREE.Mesh(new THREE.TubeGeometry(smile,12,.009,6,false),lip));
  // Hair cap, side locks and rear volume; different silhouettes for the two dolls.
- sphere(.292,hair,0,1.91,-.015,body,[1.02,.68,.94]);
+ const hairStyle=look.hair;
  if(female){
-   sphere(.255,hair,0,1.62,-.105,body,[1.05,1.15,.72]);
+   const isLong=hairStyle==='long',isPony=hairStyle==='ponytail',isBun=hairStyle==='bun';
+   sphere(.255,hair,0,isLong?1.48:1.62,-.105,body,[1.05,isLong?1.75:1.15,.72]);
    for(const x of [-.235,.235]){
-     const lock=capsuleMesh(.085,.48,hair,body,x,1.68,.005);lock.rotation.z=x<0?-.12:.12;
-     sphere(.086,hairLight,x,1.43,.015,body,[.95,.72,.9]);
+     const lock=capsuleMesh(isLong?.085:.085,isLong?.82:(isBun?.30:.48),hair,body,x,isLong?1.30:(isBun?1.72:1.68),.005);lock.rotation.z=x<0?-.12:.12;
+     sphere(.086,hairLight,x,isLong?1.02:(isBun?1.55:1.43),.015,body,[.95,.72,.9]);
    }
+   if(isPony){const pony=capsuleMesh(.105,.56,hair,body,.18,1.55,-.22);pony.rotation.z=-.22;sphere(.09,hairLight,.18,1.82,-.24,body,[1,.55,1]);}
+   if(isBun){sphere(.16,hairLight,0,2.12,-.17,body,[1.1,.9,1]);sphere(.105,hair,0,2.19,-.18,body,[1.05,.8,1]);}
    // soft fringe swept across the forehead
    const fringe=sphere(.205,hairLight,-.055,1.91,.205,body,[1.12,.36,.36]);fringe.rotation.z=-.12;
    sphere(.13,hair,0,1.45,-.2,body,[1.1,1.25,1.0]);
  }else{
-   for(let i=0;i<5;i++){
-     const x=-.19+i*.095;
-     const tuft=sphere(.105,hairLight,x,2.035+(i%2)*.025,.07,body,[1.05,.48,.7]);tuft.rotation.z=(i-2)*-.12;
+   const capScale=hairStyle==='short'?[1.02,.53,.94]:hairStyle==='long'?[1.04,.76,.98]:[1.02,.68,.94];
+   sphere(.292,hair,0,1.91,-.015,body,capScale);
+   const tuftCount=hairStyle==='sidepart'?4:hairStyle==='short'?3:5;
+   for(let i=0;i<tuftCount;i++){
+     const x=-(tuftCount-1)*.0475+i*.095;
+     const tuft=sphere(.105,hairLight,x,2.035+(i%2)*.025,.07,body,[1.05,.48,.7]);tuft.rotation.z=(i-(tuftCount-1)/2)*-.12+(hairStyle==='sidepart'?.18:0);
    }
    sphere(.075,hair,0,1.65,-.12,body,[1.15,.65,.8]);
+   if(hairStyle==='long')for(const x of [-.23,.23]){const lock=capsuleMesh(.075,.48,hair,body,x,1.55,-.04);lock.rotation.z=x<0?-.1:.1;}
  }
  // Legs and shoes
  const legs=[];
@@ -334,7 +357,7 @@ function createDollCharacter(kind){
  const arms=[];
  for(const side of [-1,1]){
    const pivot=new THREE.Group();pivot.position.set(side*.265,1.22,0);body.add(pivot);
-   const sleeve=capsuleMesh(.105,.28,female?sage:cream,pivot,side*.025,-.19,0);sleeve.rotation.z=side*-.12;
+   const sleeve=capsuleMesh(.105,.28,sleeveMat,pivot,side*.025,-.19,0);sleeve.rotation.z=side*-.12;
    const fore=capsuleMesh(.073,.24,skin,pivot,side*.045,-.43,.015);fore.rotation.z=side*-.08;
    sphere(.079,skin,side*.045,-.57,.035,pivot,[.9,1,.8]);
    arms.push(pivot);
@@ -344,12 +367,12 @@ function createDollCharacter(kind){
    const collarL=sphere(.065,trim,-.075,1.31,.19,body,[.7,.55,.35]);collarL.rotation.z=-.3;
    const collarR=sphere(.065,trim,.075,1.31,.19,body,[.7,.55,.35]);collarR.rotation.z=.3;
  }
- root.userData.motion={body,arms,legs,phase:Math.random()*6.28};
+ root.userData.look={outfit:look.outfit,hair:look.hair,skin:look.skin};root.userData.motion={body,arms,legs,phase:Math.random()*6.28};
  return root;
 }
 function addFarmDolls(state){
  const dolls=[];
- const you=createDollCharacter('you'),xu=createDollCharacter('xu');
+ const looks=state.dollLooks||{};const you=createDollCharacter('you',looks.you||{}),xu=createDollCharacter('xu',looks.xu||{});
  // Keep the pair in the open foreground so they remain visible among room furniture.
  you.position.set(-.72,0,1.72);you.rotation.y=-.12;
  xu.position.set(.78,0,1.48);xu.rotation.y=.10;
