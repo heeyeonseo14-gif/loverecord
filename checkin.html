@@ -165,11 +165,6 @@ button:focus-visible{outline:2px solid #d0ae7b!important;outline-offset:3px}
 
 <style id="checkin-phone-apps-v1">
 .home-signature{margin:-4px 2px 13px;color:#b8a58e;font:italic 10px Georgia,serif;letter-spacing:.08em;opacity:.85}
-.phone[data-wallpaper="forest"] .screen{background:radial-gradient(circle at 70% 15%,rgba(119,143,99,.26),transparent 35%),linear-gradient(150deg,#17231d,#27372d 58%,#151e18)!important}
-.phone[data-wallpaper="latte"] .screen{background:radial-gradient(circle at 10% 5%,#80664d 0,transparent 38%),linear-gradient(145deg,#4b382a,#6a4c35 58%,#322419)!important}
-.phone[data-wallpaper="midnight"] .screen{background:radial-gradient(circle at 78% 12%,rgba(112,132,162,.26),transparent 34%),linear-gradient(150deg,#171b25,#28303b 60%,#121721)!important}
-.phone[data-wallpaper="rain"] .screen{background:linear-gradient(135deg,rgba(33,47,53,.82),rgba(28,30,34,.98)),repeating-linear-gradient(105deg,transparent 0 24px,rgba(213,222,219,.06) 25px 26px)!important}
-.phone[data-wallpaper="snow"] .screen{background:radial-gradient(circle at 20% 10%,rgba(226,235,240,.16),transparent 28%),linear-gradient(150deg,#26313b,#3d4b58 58%,#1c252e)!important}
 .phone[data-case="leather"]{border-color:#8d6744!important;box-shadow:0 0 0 5px #3a261a,0 28px 70px #0008!important}
 .phone[data-case="black"]{border-color:#5c5148!important;box-shadow:0 0 0 4px #100e0c,0 28px 70px #0009!important}
 .phone[data-case="cream"]{border-color:#cbb99e!important;box-shadow:0 0 0 4px #e7d9c2,0 28px 70px #0007!important}
@@ -212,12 +207,44 @@ body[data-icon-style="glass"] .app-icon:not(.has-custom-image){background:rgba(2
 .mail-no-reply{padding:12px;border:1px dashed rgba(198,163,119,.25);border-radius:12px;color:#b8a58e}
 @media(max-width:390px){.app-icon-editor{grid-template-columns:1fr}.app-icon-edit-item{padding:8px}}
 </style>
+<style id="checkin-v50-desktop-refresh">
+/* V50: larger, clearer desktop; transparent clock and two borderless 3:4 photos. */
+.screen{padding:26px 24px 96px!important;}
+.screen-wallpaper{inset:0!important;opacity:1!important;filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background-color:transparent!important;}
+.home-widgets{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:18px!important;margin:6px 0 28px!important;}
+.time-widget{display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:center!important;min-height:0!important;padding:0 2px 2px!important;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;color:#17110d!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;}
+.time-widget-kicker{display:none!important;}
+.time-widget-clock{font:clamp(56px,15vw,72px)/.98 Georgia,'Times New Roman',serif!important;letter-spacing:-.065em!important;color:#17110d!important;margin:0 0 7px!important;text-shadow:none!important;}
+.time-widget-date{font-size:10px!important;letter-spacing:.12em!important;color:#29221b!important;}
+.time-widget-signature{font:italic 11px Georgia,serif!important;color:var(--phone-font-color,#eee4d5)!important;margin-top:8px!important;opacity:.92!important;}
+.photo-widget-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:14px!important;width:100%!important;}
+.photo-widget{display:block!important;position:relative!important;width:100%!important;min-width:0!important;aspect-ratio:3/4!important;height:auto!important;padding:0!important;overflow:hidden!important;border:0!important;outline:0!important;border-radius:10px!important;background-color:rgba(80,60,43,.16)!important;background-position:center!important;background-size:cover!important;background-repeat:no-repeat!important;box-shadow:0 8px 22px rgba(0,0,0,.16)!important;color:var(--phone-font-color,#eee4d5)!important;}
+.photo-widget:focus-visible{outline:2px solid #b99568!important;outline-offset:3px!important;}
+.photo-widget-empty{background:rgba(35,24,17,.20)!important;border:0!important;color:var(--phone-font-color,#eee4d5)!important;}
+.photo-widget-empty b{font:42px Georgia,serif!important;}
+.photo-widget-empty small{font-size:10px!important;letter-spacing:.08em!important;}
+.photo-widget-caption{display:none!important;}
+.phone .screen .view.active :is(h1,h2,h3,p,b,strong,small,label,time,.view-title,.subline,.app-footnote,.empty,.mail-body,.list-main,.activity-copy,.place-main,.delivery-copy,.shop-copy){color:var(--phone-font-color,#eee4d5)!important;}
+.app-grid{gap:23px 12px!important;padding:12px 0 18px!important;}
+.app-icon{width:66px!important;height:66px!important;border-radius:21px!important;font-size:25px!important;}
+.app span:last-child{font-size:12px!important;color:var(--phone-font-color,#eee4d5)!important;}
+.app{gap:9px!important;}
+.font-color-choice{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(198,163,119,.25);background:#302219;color:#e8d8c1;border-radius:99px;padding:7px 10px;font-size:10px;}
+.font-color-choice i{width:14px;height:14px;border-radius:50%;border:1px solid rgba(255,255,255,.4);display:block;}
+.font-color-choice.selected{border-color:#c6a276;background:#58412c;box-shadow:0 0 0 1px #c6a27644;}
+.widget-editor-photos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:10px;}
+.widget-editor-photo-item{display:flex;flex-direction:column;gap:7px;align-items:stretch;min-width:0;}
+.widget-editor-photo{width:100%!important;aspect-ratio:3/4!important;height:auto!important;flex:initial!important;border:0!important;border-radius:9px!important;}
+.widget-editor-photo-item .choice-pill{width:100%;}
+#homeWidgetPhotoUpload{display:none!important;}
+@media(max-width:760px){.screen{padding:24px 20px calc(96px + env(safe-area-inset-bottom))!important;}.home-widgets{gap:16px!important;margin-bottom:27px!important;}.time-widget-clock{font-size:clamp(58px,16vw,70px)!important;}.photo-widget-grid{gap:12px!important;}.photo-widget{border-radius:9px!important;}.app-grid{gap:22px 10px!important;padding:14px 0 22px!important;}.app-icon{width:66px!important;height:66px!important;border-radius:21px!important;}}
+@media(max-width:360px){.app-icon{width:60px!important;height:60px!important;}.app-grid{gap:18px 7px!important;}}
+</style>
 </head>
 <body>
 <header class="topbar"><div class="brand">LOVE RECORD <span style="opacity:.45">/</span> CHECK IN</div><div class="top-actions"><button class="icon-btn" id="backContacts" type="button" aria-label="返回查岗联系人" title="返回查岗主页" hidden>‹</button><button class="icon-btn" id="backHome" aria-label="返回 LOVE RECORD 主页">⌂</button></div></header>
 <div class="shell">
 <div class="phone-wrap"><div class="phone">
-<div class="status"><span id="statusTime">20:31</span><span class="status-icons">◔ ◉ ▰</span></div>
 <div class="screen"><div class="screen-wallpaper" id="screenWallpaper" aria-hidden="true"></div><input id="homeWidgetPhotoUpload" type="file" accept="image/*" hidden>
 <section id="contactsView" class="view active">
 <div class="hello"><div><div class="eyebrow">A LITTLE WINDOW INTO THEIR WORLD</div><h1>联系人</h1><p>选择一位联系人，进入 TA 的手机。</p></div><div class="avatar">♡</div></div>
@@ -226,16 +253,19 @@ body[data-icon-style="glass"] .app-icon:not(.has-custom-image){background:rgba(2
 </section>
 <section id="homeView" class="view">
 <div class="home-widgets" aria-label="桌面小组件">
- <section class="time-widget glass" aria-label="时间组件">
-  <div class="time-widget-kicker">A LITTLE WINDOW INTO THEIR WORLD</div>
+ <section class="time-widget" aria-label="时间组件">
   <div class="time-widget-clock" id="homeWidgetClock">17:25</div>
   <div class="time-widget-date" id="homeWidgetDate">SATURDAY · DECEMBER 19</div>
   <div class="time-widget-signature" id="homeSignature">A little window into their world</div>
  </section>
- <button class="photo-widget" id="homePhotoWidget" type="button" aria-label="更换桌面照片">
-  <span class="photo-widget-empty" id="homePhotoWidgetEmpty"><b>＋</b><small>添加照片</small></span>
-  <span class="photo-widget-caption">MEMORY</span>
- </button>
+ <div class="photo-widget-grid" aria-label="桌面照片">
+  <button class="photo-widget" id="homePhotoWidget" data-photo-slot="0" type="button" aria-label="更换第一张桌面照片">
+   <span class="photo-widget-empty" id="homePhotoWidgetEmpty"><b>＋</b><small>添加照片</small></span>
+  </button>
+  <button class="photo-widget" id="homePhotoWidget2" data-photo-slot="1" type="button" aria-label="更换第二张桌面照片">
+   <span class="photo-widget-empty" id="homePhotoWidgetEmpty2"><b>＋</b><small>添加照片</small></span>
+  </button>
+ </div>
 </div>
 <div class="app-grid">
 <button class="app" data-view="messages"><span class="app-icon">▤</span><span>聊天</span></button>
@@ -274,7 +304,8 @@ body[data-icon-style="glass"] .app-icon:not(.has-custom-image){background:rgba(2
 <div class="setting-group"><div class="setting-heading"><b>APP 图标</b><small>像 LOVE RECORD 主页一样，为每个 APP 更换图片</small></div><div id="appIconEditor" class="app-icon-editor"></div></div>
 <div class="setting-group"><div class="setting-heading"><b>手机外壳</b><small>外框和边缘质感</small></div><div class="choice-pills"><button data-case-style="walnut" class="choice-pill">胡桃木</button><button data-case-style="leather" class="choice-pill">复古皮革</button><button data-case-style="black" class="choice-pill">磨砂黑</button><button data-case-style="cream" class="choice-pill">奶油白</button></div></div>
 
-<div class="setting-group"><div class="setting-heading"><b>桌面组件</b><small>固定时间组件与 1:1 照片格</small></div><div class="widget-editor-row"><div class="widget-editor-photo" id="widgetPhotoPreview"><span>＋</span></div><div class="widget-editor-copy"><b>1:1 桌面照片</b><small>点击桌面照片格或下方按钮，更换这位联系人的专属图片。</small><div class="widget-editor-actions"><button type="button" class="choice-pill" id="widgetPhotoChoose">更换照片</button><button type="button" class="choice-pill" id="widgetPhotoReset">恢复默认</button></div></div></div><label class="field-label">桌面签名<input id="appearanceSignature" maxlength="70" placeholder="写一句 TA 的桌面签名"></label></div>
+<div class="setting-group"><div class="setting-heading"><b>字体颜色</b><small>为 TA 的手机选择文字颜色</small></div><div id="fontColorChoices" class="choice-pills"><button type="button" class="font-color-choice" data-font-color="#eee4d5"><i style="background:#eee4d5"></i>象牙白</button><button type="button" class="font-color-choice" data-font-color="#17110d"><i style="background:#17110d"></i>墨黑</button><button type="button" class="font-color-choice" data-font-color="#d0b48a"><i style="background:#d0b48a"></i>香槟金</button><button type="button" class="font-color-choice" data-font-color="#a9b89a"><i style="background:#a9b89a"></i>鼠尾草绿</button><button type="button" class="font-color-choice" data-font-color="#d4a6a2"><i style="background:#d4a6a2"></i>雾粉</button><button type="button" class="font-color-choice" data-font-color="#b9c9dc"><i style="background:#b9c9dc"></i>雾蓝</button></div><label class="field-label">自定义颜色<input id="fontColorPicker" type="color" value="#eee4d5"></label></div>
+<div class="setting-group"><div class="setting-heading"><b>桌面组件</b><small>固定时间组件与两张 3:4 照片</small></div><div class="widget-editor-photos"><div class="widget-editor-photo-item"><div class="widget-editor-photo" id="widgetPhotoPreview"><span>＋</span></div><button type="button" class="choice-pill" id="widgetPhotoChoose">更换照片 01</button></div><div class="widget-editor-photo-item"><div class="widget-editor-photo" id="widgetPhotoPreview2"><span>＋</span></div><button type="button" class="choice-pill" id="widgetPhotoChoose2">更换照片 02</button></div></div><button type="button" class="choice-pill" id="widgetPhotoReset">恢复默认照片</button><label class="field-label">桌面签名<input id="appearanceSignature" maxlength="70" placeholder="写一句 TA 的桌面签名"></label></div>
 </section>
 <section id="mailView" class="view"><div class="backline"><button class="back" data-home>‹</button><div><h2 class="view-title">Mail</h2><div class="subline">私人邮箱 · 工作与生活来信</div></div></div><div id="mailListWrap" class="glass list-card"><div id="mailList"></div></div><div id="mailDetail" hidden></div><div class="app-footnote">邮件内容由当前角色结合人设与近期生活生成，均为模拟手机内容。</div></section>
 <section id="mapView" class="view"><div class="backline"><button class="back" data-home>‹</button><div><h2 class="view-title">Map</h2><div class="subline">地图 · TA 的城市生活轨迹</div></div></div><div class="map-art"><div class="map-road road-a"></div><div class="map-road road-b"></div><span class="map-pin pin-a">⌂</span><span class="map-pin pin-b">☕</span><span class="map-pin pin-c">✿</span><span class="map-pin pin-d">⌖</span><div class="map-caption">A LITTLE MAP OF THEIR WORLD</div></div><div class="section-label-row"><b>常去地点</b><small>由角色人设生成的生活地点</small></div><div id="mapPlaces" class="place-list"></div><div class="app-footnote">此地图为角色手机中的模拟地点，不代表实时定位或真实导航。</div></section>
@@ -289,5 +320,5 @@ body[data-icon-style="glass"] .app-icon:not(.has-custom-image){background:rgba(2
 </div></div>
 
 </div>
-<script src="./checkin-v1.js?v=15"></script>
+<script src="./checkin-v1.js?v=16"></script>
 <script src="./lr-global-accent-v1.js?v=1"></script><script src="./global-font.js?v=101" data-font-only="true"></script></body></html>
