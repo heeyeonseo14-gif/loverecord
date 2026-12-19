@@ -4,6 +4,7 @@
  'use strict';
  const DB='lr-local-avatar-models-v1', STORE='models';
  const META_PREFIX='lr-local-avatar-meta-v1::';
+ const DEFAULTS={you:{url:'./assets/lr-default-women.vrm',name:'lr-default-women.vrm',title:'Char.women',size:10468312},xu:{url:'./assets/lr-default-men.vrm',name:'lr-default-men.vrm',title:'Char.Men',size:12985364}};
  const $id=(owner,person)=>`${String(owner||'solo')}::${person==='xu'?'xu':'you'}`;
  const metaKey=(owner,person)=>META_PREFIX+encodeURIComponent(String(owner||'solo'))+'::'+(person==='xu'?'xu':'you');
  function readMeta(owner,person){try{const v=JSON.parse(localStorage.getItem(metaKey(owner,person))||'null');return v&&typeof v==='object'?v:null}catch(_){return null}}
@@ -20,15 +21,28 @@
   return dbPromise;
  }
  async function put(owner,person,blob,info){
-  const id=$id(owner,person),db=await openDB();
-  await new Promise((resolve,reject)=>{let tx;try{tx=db.transaction(STORE,'readwrite');tx.objectStore(STORE).put({id,blob,name:blob.name||'avatar.vrm',size:blob.size||0,savedAt:Date.now()});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('写入模型失败'));tx.onabort=()=>reject(tx.error||new Error('模型保存被中断'))}catch(e){reject(e)}});
-  const meta={name:blob.name||'avatar.vrm',size:Number(blob.size)||0,savedAt:Date.now(),title:info?.title||'',author:info?.author||'',expression:'neutral',format:info?.format||'VRM'};
+  const id=$id(owner,person),db=await openDB(),storedName=blob.name||info?.name||'avatar.vrm';
+  await new Promise((resolve,reject)=>{let tx;try{tx=db.transaction(STORE,'readwrite');tx.objectStore(STORE).put({id,blob,name:storedName,size:blob.size||0,savedAt:Date.now()});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('写入模型失败'));tx.onabort=()=>reject(tx.error||new Error('模型保存被中断'))}catch(e){reject(e)}});
+  const meta={name:storedName,size:Number(blob.size)||0,savedAt:Date.now(),title:info?.title||'',author:info?.author||'',expression:'neutral',format:info?.format||'VRM',source:info?.source||'local-import'};
   if(!writeMeta(owner,person,meta))throw new Error('模型已保存，但本机状态写入失败；请检查浏览器存储空间');
   return meta;
  }
  async function get(owner,person){const db=await openDB(),id=$id(owner,person);return new Promise((resolve,reject)=>{try{const tx=db.transaction(STORE,'readonly'),req=tx.objectStore(STORE).get(id);req.onsuccess=()=>resolve(req.result?.blob||null);req.onerror=()=>reject(req.error||new Error('读取本机模型失败'))}catch(e){reject(e)}})}
+ async function getOrCreateDefault(owner,person){
+  const kind=person==='xu'?'xu':'you';
+  const saved=await get(owner,kind);if(saved)return saved;
+  const def=DEFAULTS[kind];
+  const response=await fetch(def.url,{cache:'force-cache'});
+  if(!response.ok)throw new Error(`无法读取小屋默认人物模型（${response.status}）`);
+  const blob=await response.blob();
+  if(blob.size<1024*1024)throw new Error('小屋默认人物模型下载不完整，请刷新页面后重试');
+  const data=readGLB(await blob.arrayBuffer());
+  const humanoid=data.json.extensions?.VRM?.humanoid?.humanBones||[];
+  if(!Array.isArray(humanoid)||humanoid.length<15)throw new Error('小屋默认人物模型骨骼数据不完整');
+  return blob;
+ }
  async function remove(owner,person){const db=await openDB(),id=$id(owner,person);await new Promise((resolve,reject)=>{try{const tx=db.transaction(STORE,'readwrite');tx.objectStore(STORE).delete(id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('删除本机模型失败'))}catch(e){reject(e)}});try{localStorage.removeItem(metaKey(owner,person))}catch(_){}}
- async function updateMeta(owner,person,patch){const current=readMeta(owner,person);if(!current)return null;const next={...current,...patch};if(!writeMeta(owner,person,next))throw new Error('无法更新本机模型设置');return next}
+ async function updateMeta(owner,person,patch){const kind=person==='xu'?'xu':'you';const d=DEFAULTS[kind];const current=readMeta(owner,kind)||{name:d.name,size:d.size,title:d.title,author:'Heeyeonn',expression:'neutral',format:'VRM 0.x',source:'bundled-default'};const next={...current,...patch};if(!writeMeta(owner,kind,next))throw new Error('无法更新本机模型设置');return next}
  function readGLB(buffer){
   if(!(buffer instanceof ArrayBuffer)||buffer.byteLength<20)throw new Error('文件太小，不是有效的 VRM 文件');
   const view=new DataView(buffer);if(view.getUint32(0,true)!==0x46546c67)throw new Error('文件格式不正确：请选择 .vrm 文件');
@@ -45,7 +59,7 @@
   if(!window.LRVRM?.loader)throw new Error('VRM 加载模块尚未准备好');
   return new Promise((resolve,reject)=>{try{window.LRVRM.loader.parse(buffer,'',resolve,reject)}catch(e){reject(e)}});
  }
- const storage={getMeta:readMeta,put,get,remove,updateMeta};window.LRAvatarStorage=storage;
+ const storage={getMeta:readMeta,put,get,getOrCreateDefault,remove,updateMeta};window.LRAvatarStorage=storage;
  let THREE=null,GLTFLoader=null,loader=null;
  try{
   THREE=await import('three');
@@ -58,5 +72,5 @@
   // Retain the existing farm scene even when module loading is blocked by a CDN/network restriction.
   if(!window.THREE){try{await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js';s.onload=resolve;s.onerror=()=>reject(new Error('Three.js CDN unavailable'));document.head.appendChild(s)})}catch(e){console.warn('[LR 3D] Three.js unavailable:',e)}}
  }
- const farmScript=document.createElement('script');farmScript.src='./farm-home-3d.js?v=35';farmScript.async=false;farmScript.onerror=()=>console.error('[LR 3D] farm-home-3d.js failed to load');document.head.appendChild(farmScript);
+ const farmScript=document.createElement('script');farmScript.src='./farm-home-3d.js?v=36';farmScript.async=false;farmScript.onerror=()=>console.error('[LR 3D] farm-home-3d.js failed to load');document.head.appendChild(farmScript);
 })();
