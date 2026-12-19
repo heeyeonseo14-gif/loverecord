@@ -1766,6 +1766,12 @@ body.music-accounts-open{overflow:hidden!important}
 .listening-chat-notice>span{flex:1 1 100%;overflow-wrap:anywhere}
 .listening-chat-retry{flex:none;border:1px solid rgba(172,143,185,.48);border-radius:99px;background:rgba(255,255,255,.78);color:#896e96;padding:6px 12px;font-size:10px}
 </style>
+
+<style id="lr-home-launcher-icon-alpha-fix-v1">
+/* A custom PNG icon must behave like a transparent sticker, not a square tile. */
+#launcher .launcher-app .app-icon.has-custom-icon{background:transparent!important;background-color:transparent!important;background-image:none!important;border-color:transparent!important;box-shadow:none!important;}
+#launcher .launcher-app .app-icon.has-custom-icon>img{display:block!important;width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;object-fit:contain!important;object-position:center!important;background:transparent!important;border:0!important;border-radius:0!important;filter:none!important;-webkit-filter:none!important;}
+</style>
 </head>
 <body class="launcher-open">
 <div id="lrLockScreen" aria-hidden="true">

@@ -70,8 +70,11 @@ function applyAppearance(){
  document.querySelectorAll('.app[data-view] .app-icon').forEach(el=>{
   if(!el.dataset.defaultMarkup)el.dataset.defaultMarkup=el.innerHTML;
   const app=el.closest('.app');const id=app?.dataset.view;const src=a.appIcons?.[id];
-  if(src){el.innerHTML='';el.classList.add('has-custom-image');el.style.setProperty('background-image',`url("${src}")`,'important');el.setAttribute('aria-label',`${app.querySelector('span:last-child')?.textContent||'APP'}图标`);}
-  else{el.classList.remove('has-custom-image');el.style.removeProperty('background-image');el.innerHTML=el.dataset.defaultMarkup||el.innerHTML;el.removeAttribute('aria-label');}
+  if(src){
+   el.classList.add('has-custom-image');el.style.removeProperty('background-image');
+   const image=document.createElement('img');image.className='checkin-custom-icon-image';image.src=src;image.alt='';image.draggable=false;
+   el.replaceChildren(image);el.setAttribute('aria-label',`${app.querySelector('span:last-child')?.textContent||'APP'}图标`);
+  }else{el.classList.remove('has-custom-image');el.style.removeProperty('background-image');el.innerHTML=el.dataset.defaultMarkup||el.innerHTML;el.removeAttribute('aria-label');}
  });
  const sig=$('homeSignature');if(sig)sig.textContent=a.signature||'A little window into their world';
  const previewSig=$('appearancePreviewSignature');if(previewSig)previewSig.textContent=a.signature||'A little window into their world';
@@ -91,7 +94,7 @@ function renderHomeClock(){
 
 function renderAppIconEditor(){
  const box=$('appIconEditor');if(!box)return;const icons=data.appearance?.appIcons||{};
- box.innerHTML=PHONE_APPS.map(app=>`<div class="app-icon-edit-item"><div class="app-icon-edit-preview" style="${icons[app.id]?`background-image:url('${icons[app.id]}')`:''}">${icons[app.id]?'':esc(app.glyph)}</div><div class="app-icon-edit-copy"><b>${esc(app.name)}</b><div class="app-icon-edit-actions"><button type="button" data-icon-upload="${app.id}">更换图片</button>${icons[app.id]?`<button type="button" data-icon-reset="${app.id}">恢复默认</button>`:''}</div><input type="file" accept="image/*" data-icon-file="${app.id}" aria-label="上传${esc(app.name)}图标"></div></div>`).join('');
+ box.innerHTML=PHONE_APPS.map(app=>`<div class="app-icon-edit-item"><div class="app-icon-edit-preview">${icons[app.id]?`<img src="${esc(icons[app.id])}" alt="">`:esc(app.glyph)}</div><div class="app-icon-edit-copy"><b>${esc(app.name)}</b><div class="app-icon-edit-actions"><button type="button" data-icon-upload="${app.id}">更换图片</button>${icons[app.id]?`<button type="button" data-icon-reset="${app.id}">恢复默认</button>`:''}</div><input type="file" accept="image/*" data-icon-file="${app.id}" aria-label="上传${esc(app.name)}图标"></div></div>`).join('');
 }
 function renderAppearance(){
  const a=data.appearance||emptyData().appearance;const wall=$('wallpaperChoices');
@@ -113,7 +116,13 @@ function handleHomeWidgetUpload(file,slot=0){
 }
 function handleAppIconUpload(file,appId,input){
  if(!file)return;if(!file.type||!file.type.startsWith('image/')){toast('请选择图片文件');return}if(file.size>8*1024*1024){toast('图标图片请控制在 8 MB 以内');if(input)input.value='';return}
- const reader=new FileReader();reader.onerror=()=>toast('图标读取失败');reader.onload=()=>{const img=new Image();img.onerror=()=>toast('图标无法识别');img.onload=()=>{try{const max=192,scale=Math.min(1,max/Math.max(img.width,img.height)),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0,canvas.width,canvas.height);let url=canvas.toDataURL('image/webp',.82);if(!url.startsWith('data:image/webp'))url=canvas.toDataURL('image/png');data.appearance=data.appearance||emptyData().appearance;data.appearance.appIcons=data.appearance.appIcons||{};data.appearance.appIcons[appId]=url;save();renderAppIconEditor();applyAppearance();toast('APP 图标已更新')}catch(e){toast('图标处理失败，请换一张图片')}finally{if(input)input.value=''}};img.src=String(reader.result||'')};reader.readAsDataURL(file);
+ const reader=new FileReader();reader.onerror=()=>toast('图标读取失败');reader.onload=()=>{const img=new Image();img.onerror=()=>toast('图标无法识别');img.onload=()=>{try{
+  const max=192,scale=Math.min(1,max/Math.max(img.width,img.height)),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));
+  const ctx=canvas.getContext('2d',{alpha:true});ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+  const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;let hasTransparency=false;for(let i=3;i<pixels.length;i+=4){if(pixels[i]<255){hasTransparency=true;break}}
+  const url=hasTransparency||/png/i.test(file.type)||/\.png$/i.test(file.name)?canvas.toDataURL('image/png'):canvas.toDataURL('image/jpeg',.9);
+  data.appearance=data.appearance||emptyData().appearance;data.appearance.appIcons=data.appearance.appIcons||{};data.appearance.appIcons[appId]=url;save();renderAppIconEditor();applyAppearance();toast('APP 图标已更新，透明背景已保留')
+ }catch(e){toast('图标处理失败，请换一张图片')}finally{if(input)input.value=''}};img.src=String(reader.result||'')};reader.readAsDataURL(file);
 }
 
 function show(view){document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));const el=$(view+'View');if(el)el.classList.add('active');const contactsBack=$('backContacts');if(contactsBack)contactsBack.hidden=!(selected&&view!=='contacts');if(!el)return;const head=el.querySelector('.backline');if(view==='contacts'||view==='home'||view==='appearance'){const existing=head?.querySelector('.checkin-generate');existing?.remove();if(view==='home')applyAppearance();if(view==='appearance')renderAppearance();return}if(!head)return;let action=head.querySelector('.checkin-generate');if(!action){action=document.createElement('button');action.className='checkin-generate';action.type='button';action.title='调用主页 API 生成内容';action.setAttribute('aria-label','生成内容');action.innerHTML='✧';head.appendChild(action);action.addEventListener('click',()=>generateForApp(view,action))}}
