@@ -113,6 +113,17 @@ body{background:#f7f7f7;color:#171717;padding:12px 13px 30px;font-family:var(--l
   border:0!important;border-radius:0!important;background:transparent!important;filter:drop-shadow(0 2px 3px rgba(35,25,18,.16))!important;
 }
 </style>
+<style id="lr-v58-home-icon-normalized-preview">
+/* Equal 1:1 preview geometry: photos and transparent stickers occupy the same visual footprint. */
+.home-icon-preview.is-photo-art,.home-icon-preview.is-transparent-art{
+  width:54px!important;height:54px!important;flex:0 0 54px!important;aspect-ratio:1/1!important;
+  display:grid!important;place-items:center!important;box-sizing:border-box!important;
+}
+.home-icon-preview.is-photo-art{overflow:hidden!important;border-radius:15px!important;border:0!important;background:transparent!important;box-shadow:none!important}
+.home-icon-preview.is-photo-art>img{width:90%!important;height:90%!important;object-fit:cover!important;object-position:center!important;border:0!important;border-radius:14px!important;background:transparent!important}
+.home-icon-preview.is-transparent-art{overflow:visible!important;border:0!important;border-radius:0!important;background:transparent!important;background-image:none!important;box-shadow:none!important}
+.home-icon-preview.is-transparent-art>img{width:100%!important;height:100%!important;object-fit:contain!important;object-position:center!important;transform:scale(var(--lr-icon-art-scale,1))!important;transform-origin:center!important;border:0!important;border-radius:0!important;background:transparent!important;filter:drop-shadow(0 2px 3px rgba(35,25,18,.16))!important}
+</style>
 
 </head><body><main class="wrap">
 <div id="settingsHome">
@@ -198,6 +209,15 @@ function notifyHomepageWallpaperChanged(){
   try{const channel=new BroadcastChannel('lr-home-wallpaper');channel.postMessage({type:'updated',at:Date.now()});channel.close()}catch(_){}
   try{window.dispatchEvent(new CustomEvent('lr-home-wallpaper-updated'))}catch(_){}
 }
+function notifyParentAppearance(value){
+  try{if(window.parent&&window.parent!==window)window.parent.postMessage({type:'LR_APPEARANCE_SETTINGS_UPDATED',appearance:value||null},location.origin)}catch(_){}
+}
+function notifyHomepageIconChanged(id,reset=false){
+  const payload={type:'LR_HOME_ICON_UPDATED',iconId:String(id||''),reset:!!reset,at:Date.now()};
+  try{localStorage.setItem('lr-home-icon-revision:'+payload.iconId,String(payload.at))}catch(_){}
+  try{if(window.parent&&window.parent!==window)window.parent.postMessage(payload,location.origin)}catch(_){}
+  try{const channel=new BroadcastChannel('lr-home-icons');channel.postMessage(payload);channel.close()}catch(_){}
+}
 function normalizeTheme(){if(!presets[a.preset])a.preset='purple';a.ios=false;a.liquid=false;if(a.bg==='liquid'||a.bg==='ios'||!bgs[a.bg])a.bg=presets[a.preset]?.bg||'soft';if(a.accent==='#007aff')a.accent='#b79bc7';if(!a.themeMode)a.themeMode=presets[a.preset]?.themeMode||'purple'}
 function readLegacy(){try{const s=JSON.parse(localStorage.getItem(KEY)||'{}');const old=s.bgData;delete s.bgData;a={...defaults,...s};normalizeTheme();return old||null}catch(e){return null}}
 function showSaved(message='已自动保存',duration=2400){ $('status').querySelector('span').textContent=message;$('status').classList.add('show');clearTimeout(timer);timer=setTimeout(()=>$('status').classList.remove('show'),duration)}
@@ -223,15 +243,30 @@ const homeIconDefs=[
 ];
 function iconAssetKey(id){return 'home-icon:'+id}
 function iconPreviewMarkup(def,src){return src?`<img src="${src}" alt="">`:def.symbol}
-function detectTransparentIconData(dataUrl){
+function inspectIconArtwork(dataUrl){
  return new Promise(resolve=>{
-  const img=new Image();img.onerror=()=>resolve(false);
-  img.onload=()=>{try{const w=Math.max(1,Math.min(96,img.naturalWidth||96)),h=Math.max(1,Math.min(96,img.naturalHeight||96));const c=document.createElement('canvas');c.width=w;c.height=h;const ctx=c.getContext('2d',{willReadFrequently:true});if(!ctx){resolve(false);return}ctx.drawImage(img,0,0,w,h);const px=ctx.getImageData(0,0,w,h).data;for(let i=3;i<px.length;i+=4){if(px[i]<248){resolve(true);return}}resolve(false)}catch(e){resolve(false)}};img.src=dataUrl;
+  const fallback={transparent:false,scale:1};
+  const img=new Image();img.onerror=()=>resolve(fallback);
+  img.onload=()=>{try{
+   const w=128,h=128,c=document.createElement('canvas');c.width=w;c.height=h;
+   const ctx=c.getContext('2d',{willReadFrequently:true});if(!ctx){resolve(fallback);return}
+   ctx.clearRect(0,0,w,h);ctx.drawImage(img,0,0,w,h);
+   const px=ctx.getImageData(0,0,w,h).data;let transparent=false,minX=w,minY=h,maxX=-1,maxY=-1;
+   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const a=px[(y*w+x)*4+3];if(a<250)transparent=true;
+    if(a>18){if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;}
+   }
+   if(!transparent||maxX<minX||maxY<minY){resolve(fallback);return}
+   const visibleW=(maxX-minX+1)/w,visibleH=(maxY-minY+1)/h;
+   const scale=Math.max(1,Math.min(1.55,.90/Math.max(visibleW,visibleH)));
+   resolve({transparent:true,scale});
+  }catch(e){resolve(fallback)}};img.src=dataUrl;
  });
 }
 async function setHomeIconPreviewMode(el,src){
- if(!el||!src)return;const transparent=await detectTransparentIconData(src);if(!el.isConnected)return;
- el.classList.toggle('is-transparent-art',transparent);el.classList.toggle('is-photo-art',!transparent);
+ if(!el||!src)return;const info=await inspectIconArtwork(src);if(!el.isConnected)return;
+ el.classList.toggle('is-transparent-art',info.transparent);el.classList.toggle('is-photo-art',!info.transparent);
+ el.style.setProperty('--lr-icon-art-scale',String(info.scale||1));
 }
 async function renderHomeIconEditor(){
  const grid=$('homeIconGrid');
@@ -267,12 +302,12 @@ $('homeIconGrid').addEventListener('click',async e=>{
  const pick=e.target.closest('[data-icon-pick]');
  if(pick){const input=$('icon-file-'+pick.dataset.iconPick);if(input)input.click();return}
  const reset=e.target.closest('[data-icon-reset]');
- if(reset){const id=reset.dataset.iconReset;try{await assetDelete(iconAssetKey(id));const d=homeIconDefs.find(x=>x.id===id);const p=$('icon-preview-'+id);if(p){p.innerHTML=d?.symbol||'✧';p.classList.remove('is-photo-art','is-transparent-art')}showSaved('已恢复原图');}catch(err){alert('恢复失败：'+(err?.message||'存储不可用'))}}
+ if(reset){const id=reset.dataset.iconReset;try{await assetDelete(iconAssetKey(id));const d=homeIconDefs.find(x=>x.id===id);const p=$('icon-preview-'+id);if(p){p.innerHTML=d?.symbol||'✧';p.classList.remove('is-photo-art','is-transparent-art');p.style.removeProperty('--lr-icon-art-scale')}notifyHomepageIconChanged(id,true);showSaved('已恢复原图');}catch(err){alert('恢复失败：'+(err?.message||'存储不可用'))}}
 });
 $('homeIconGrid').addEventListener('change',async e=>{
  const input=e.target.closest('[data-icon-file]');if(!input)return;const file=input.files?.[0];if(!file)return;
  const id=input.dataset.iconFile,def=homeIconDefs.find(x=>x.id===id);
- try{const data=await readIconImage(file);await assetPut(iconAssetKey(id),data);const p=$('icon-preview-'+id);if(p){p.innerHTML=iconPreviewMarkup(def,data);await setHomeIconPreviewMode(p,data)}showSaved((def?.name||'图标')+'已保存到主页');}
+ try{const data=await readIconImage(file);await assetPut(iconAssetKey(id),data);const p=$('icon-preview-'+id);if(p){p.innerHTML=iconPreviewMarkup(def,data);await setHomeIconPreviewMode(p,data)}notifyHomepageIconChanged(id,false);showSaved((def?.name||'图标')+'已保存到主页');}
  catch(err){alert('图标保存失败：'+(err?.message||'本地存储空间不足'))}
  finally{input.value=''}
 });

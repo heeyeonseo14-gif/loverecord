@@ -4053,31 +4053,52 @@ const homeIconBindings=[{id:'app-dream-fate',symbol:'✧'},{id:'app-weather',sym
  {id:'app-album-room',symbol:'✧'},{id:'app-games',symbol:'<svg class=\"lr-farm-icon\" viewBox=\"0 0 48 48\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M6.5 21.2 24 8.5l17.5 12.7\"/><path d=\"M11 19.5v20.2h26V19.5\"/><path d=\"M19 39.7V27h10v12.7\"/><path d=\"M15.5 25h2.8m11.4 0h2.8\"/><path d=\"M24 8.5V4.2\"/><path d=\"M22 7.4c-1.1-3.1-4.2-3.5-5.8-1.5 1.6 1.8 3.5 2.3 5.8 1.5Z\"/><path d=\"M26 7.4c1.1-3.1 4.2-3.5 5.8-1.5-1.6 1.8-3.5 2.3-5.8 1.5Z\"/></svg>'},{id:'app-checkin',symbol:'◉'},{id:'app-lr-store',symbol:'✧'}
 ];
 
-function detectLauncherIconTransparency(dataUrl){
+function inspectLauncherIcon(dataUrl){
  return new Promise(resolve=>{
-  const img=new Image();img.onerror=()=>resolve(false);
-  img.onload=()=>{try{const w=Math.max(1,Math.min(96,img.naturalWidth||96)),h=Math.max(1,Math.min(96,img.naturalHeight||96));const c=document.createElement('canvas');c.width=w;c.height=h;const ctx=c.getContext('2d',{willReadFrequently:true});if(!ctx){resolve(false);return}ctx.drawImage(img,0,0,w,h);const px=ctx.getImageData(0,0,w,h).data;for(let i=3;i<px.length;i+=4){if(px[i]<248){resolve(true);return}}resolve(false)}catch(e){resolve(false)}};img.src=dataUrl;
+  const fallback={transparent:false,scale:1};
+  const img=new Image();img.onerror=()=>resolve(fallback);
+  img.onload=()=>{try{
+   const w=128,h=128,c=document.createElement('canvas');c.width=w;c.height=h;
+   const ctx=c.getContext('2d',{willReadFrequently:true});if(!ctx){resolve(fallback);return}
+   ctx.clearRect(0,0,w,h);ctx.drawImage(img,0,0,w,h);const px=ctx.getImageData(0,0,w,h).data;
+   let transparent=false,minX=w,minY=h,maxX=-1,maxY=-1;
+   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const a=px[(y*w+x)*4+3];if(a<250)transparent=true;
+    if(a>18){if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;}
+   }
+   if(!transparent||maxX<minX||maxY<minY){resolve(fallback);return}
+   const visibleW=(maxX-minX+1)/w,visibleH=(maxY-minY+1)/h;
+   resolve({transparent:true,scale:Math.max(1,Math.min(1.55,.90/Math.max(visibleW,visibleH)))});
+  }catch(e){resolve(fallback)}};img.src=dataUrl;
  });
 }
-async function loadHomeCustomIcons(){
+async function loadHomeCustomIcons(onlyId=null){
  for(const item of homeIconBindings){
+  if(onlyId&&item.id!==onlyId)continue;
   try{
    const data=await getAppearanceAsset('home-icon:'+item.id);
    const host=document.querySelector('[data-drag-id="'+item.id+'"] .app-icon');
    if(!host)continue;
    if(typeof data==='string'&&data){
     host.classList.add('has-custom-icon');host.classList.remove('is-transparent-art','is-photo-art');
-    host.replaceChildren();
+    host.style.removeProperty('--lr-icon-art-scale');host.replaceChildren();
     const img=document.createElement('img');img.src=data;img.alt='';img.draggable=false;host.appendChild(img);
-    const transparent=await detectLauncherIconTransparency(data);
-    if(host.isConnected&&img.isConnected){host.classList.toggle('is-transparent-art',transparent);host.classList.toggle('is-photo-art',!transparent);}
+    const info=await inspectLauncherIcon(data);
+    if(host.isConnected&&img.isConnected){host.classList.toggle('is-transparent-art',info.transparent);host.classList.toggle('is-photo-art',!info.transparent);host.style.setProperty('--lr-icon-art-scale',String(info.scale||1));}
    }else{
-    host.classList.remove('has-custom-icon','is-transparent-art','is-photo-art');
+    host.classList.remove('has-custom-icon','is-transparent-art','is-photo-art');host.style.removeProperty('--lr-icon-art-scale');
     host.innerHTML=item.symbol;
    }
-  }catch(e){}
+  }catch(e){console.warn('[LOVE RECORD] custom icon refresh failed:',item.id,e)}
  }
 }
+
+// Fallback synchronization for cases where the appearance page is opened outside the persistent iframe.
+window.addEventListener('storage',event=>{
+ if(!event.key||!event.key.startsWith('lr-home-icon-revision:'))return;
+ const id=event.key.slice('lr-home-icon-revision:'.length);loadHomeCustomIcons(id||null).catch(()=>{});
+});
+window.addEventListener('pageshow',()=>{loadHomeCustomIcons().catch(()=>{})});
 
 // 初始化时从同一份 IndexedDB 配置读取美化设置与主页背景；不能放在 applyPreset 内，否则只有点击预设才会同步。
 (async function loadSharedAppearanceOnHome(){
@@ -4705,6 +4726,11 @@ body.lr-external-app-open{overflow:hidden}
  window.addEventListener('message',function(event){
   if(event.origin!==location.origin||event.source!==iframe.contentWindow)return;
   if(event.data&&event.data.type==='LR_CLOSE_EXTERNAL_APP'){closeApp();return;}
+  if(event.data&&event.data.type==='LR_HOME_ICON_UPDATED'){
+   const changedId=String(event.data.iconId||'');
+   loadHomeCustomIcons(changedId||null).then(()=>{try{if(typeof toast==='function')toast(event.data.reset?'已恢复主页图标':'主页图标已即时更新')}catch(_){}}).catch(error=>console.warn('[LOVE RECORD] homepage icon sync failed',error));
+   return;
+  }
   if(event.data&&event.data.type==='LR_APPEARANCE_SETTINGS_UPDATED'){
    if(event.data.appearance&&typeof event.data.appearance==='object'){appearance=Object.assign({},appearance,event.data.appearance);applyAppearance();}
    if(typeof window.LRReloadGlobalFont==='function')window.LRReloadGlobalFont(event.data.appearance||null).catch(error=>console.warn('[LOVE RECORD] global font sync failed',error));
@@ -5221,6 +5247,34 @@ body.dark-mode #music.music-page{
 #homeIconGrid .home-icon-preview.is-transparent-art>img{width:112%!important;height:112%!important;object-fit:contain!important;object-position:center!important;border:0!important;border-radius:0!important;background:transparent!important}
 #homeIconGrid .home-icon-preview.is-photo-art{overflow:hidden!important;border-radius:15px!important;border:1px solid rgba(255,255,255,.82)!important;background:rgba(90,78,66,.12)!important}
 #homeIconGrid .home-icon-preview.is-photo-art>img{width:100%!important;height:100%!important;object-fit:cover!important;border-radius:inherit!important}
+</style>
+<style id="lr-v58-home-icon-equal-footprint">
+/* All custom homepage icons keep the exact same launcher cell dimensions. Only their artwork treatment differs. */
+#launcher .launcher-app .app-icon.has-custom-icon{
+  width:clamp(57px,17vw,76px)!important;height:clamp(57px,17vw,76px)!important;
+  min-width:clamp(57px,17vw,76px)!important;min-height:clamp(57px,17vw,76px)!important;
+  flex:0 0 clamp(57px,17vw,76px)!important;aspect-ratio:1/1!important;box-sizing:border-box!important;
+  padding:0!important;display:grid!important;place-items:center!important;position:relative!important;
+}
+#launcher .launcher-app .app-icon.has-custom-icon.is-photo-art{
+  overflow:visible!important;background:transparent!important;background-image:none!important;
+  border:0!important;border-radius:0!important;box-shadow:none!important;isolation:auto!important;
+}
+#launcher .launcher-app .app-icon.has-custom-icon.is-photo-art>img{
+  width:90%!important;height:90%!important;max-width:90%!important;max-height:90%!important;
+  object-fit:cover!important;object-position:center!important;border:0!important;border-radius:17px!important;
+  background:transparent!important;box-shadow:none!important;transform:none!important;
+}
+#launcher .launcher-app .app-icon.has-custom-icon.is-transparent-art{
+  overflow:visible!important;background:transparent!important;background-color:transparent!important;background-image:none!important;
+  border:0!important;outline:0!important;border-radius:0!important;box-shadow:none!important;isolation:auto!important;
+}
+#launcher .launcher-app .app-icon.has-custom-icon.is-transparent-art>img{
+  width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;
+  object-fit:contain!important;object-position:center!important;transform:scale(var(--lr-icon-art-scale,1))!important;
+  transform-origin:center!important;background:transparent!important;border:0!important;border-radius:0!important;
+  box-shadow:none!important;filter:drop-shadow(0 2px 3px rgba(35,25,18,.18))!important;
+}
 </style>
 </body>
 </html>
