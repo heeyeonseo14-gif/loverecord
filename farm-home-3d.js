@@ -1,4 +1,4 @@
-/* LOVE RECORD V27 · Three.js portrait 3D home with full 360° orbit */
+/* LOVE RECORD V28 · Two soft 3D doll companions in the cottage */
 (function(){
 'use strict';
 const THREE_CDN='https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js';
@@ -258,6 +258,105 @@ function createFurniture(item,placement={}){
 function disposeActive(){if(!active)return;try{if(active.raf)cancelAnimationFrame(active.raf);if(resizeObserver){resizeObserver.disconnect();resizeObserver=null}active.renderer.dispose();active.scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){const a=Array.isArray(o.material)?o.material:[o.material];a.forEach(m=>m.dispose())}})}catch(_){}active=null}
 function getBridge(){return window.LoveRecordGames3D}
 function stageState(){const b=getBridge();return b&&b.getSceneState?b.getSceneState():null}
+
+/* V28: two soft semi-realistic 3D doll companions for the cottage */
+function capsuleMesh(radius,length,material,group,x=0,y=0,z=0){
+ const geo=new THREE.CapsuleGeometry(radius,length,6,16);
+ const mesh=new THREE.Mesh(geo,material);mesh.position.set(x,y,z);
+ mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);return mesh;
+}
+function createDollCharacter(kind){
+ const female=kind==='you';
+ const root=new THREE.Group();root.userData.isFarmDoll=true;root.userData.kind=kind;
+ const skin=mat(female?0xf0c9ad:0xe8bd9f,.72),skinLight=mat(female?0xf7d8c2:0xf0cbb2,.7);
+ const hair=mat(female?0x76513e:0x49382f,.78),hairLight=mat(female?0x91694e:0x634b3b,.76);
+ const eye=mat(0x352b28,.38),brow=mat(0x60483c,.72),lip=mat(female?0xb96f70:0xa86e65,.58);
+ const cream=mat(female?0xf4e7d5:0xe9dfcf,.92),sage=mat(female?0x91a184:0x7d9278,.9);
+ const trim=mat(female?0xd8c1a2:0xcbb99d,.9),trouser=mat(female?0x8c987e:0x6d806e,.9);
+ const shoe=mat(0x725746,.8),sole=mat(0xf0e5d4,.9);
+ // A softly rounded, proportioned body rather than a flat sprite or block assembly.
+ const body=new THREE.Group();root.add(body);
+ const torso=sphere(.34, female?sage:cream,0,1.02,0,body,[.82,1.12,.62]);
+ if(female){
+   const dress=new THREE.Mesh(new THREE.CylinderGeometry(.25,.43,.48,32,1,false),cream);
+   dress.position.set(0,.72,0);dress.castShadow=true;dress.receiveShadow=true;body.add(dress);
+   const hem=new THREE.Mesh(new THREE.TorusGeometry(.405,.018,8,40),trim);hem.rotation.x=Math.PI/2;hem.position.y=.49;body.add(hem);
+   // cardigan lapels and a fine waist ribbon
+   sphere(.09,cream,-.105,1.18,.205,body,[.65,1.25,.22]);
+   sphere(.09,cream,.105,1.18,.205,body,[.65,1.25,.22]);
+   const belt=new THREE.Mesh(new THREE.TorusGeometry(.245,.018,7,36),trim);belt.rotation.x=Math.PI/2;belt.position.y=.91;body.add(belt);
+ }else{
+   const shirtHem=new THREE.Mesh(new THREE.TorusGeometry(.245,.014,6,32),trim);shirtHem.rotation.x=Math.PI/2;shirtHem.position.y=.78;body.add(shirtHem);
+   const collar=sphere(.105,cream,0,1.32,.17,body,[1,.42,.34]);
+   const placket=box(.018,.28,.018,trim,0,1.08,.213,body);
+ }
+ // Neck and head
+ capsuleMesh(.095,.13,skin,body,0,1.43,0);
+ sphere(.285,skinLight,0,1.76,.015,body,[.91,1.08,.88]);
+ // Ears and delicate facial features, facing the open side of the room (+Z).
+ for(const x of [-.27,.27])sphere(.065,skin,x,1.75,.015,body,[.62,1,.62]);
+ for(const x of [-.105,.105]){
+   sphere(.027,eye,x,1.79,.263,body,[.82,1.12,.42]);
+   sphere(.009,mat(0xffffff,.25),x-.006,1.802,.276,body,[.8,.8,.35]);
+   const browMesh=addLine([[x-.045,1.86,.258],[x,1.88,.268],[x+.045,1.86,.258]],brow,body);
+ }
+ sphere(.032,skin,-.015,1.72,.282,body,[.72,.72,.72]);
+ const smile=new THREE.QuadraticBezierCurve3(new THREE.Vector3(-.055,1.675,.267),new THREE.Vector3(0,1.65,.292),new THREE.Vector3(.055,1.675,.267));
+ body.add(new THREE.Mesh(new THREE.TubeGeometry(smile,12,.009,6,false),lip));
+ // Hair cap, side locks and rear volume; different silhouettes for the two dolls.
+ sphere(.292,hair,0,1.91,-.015,body,[1.02,.68,.94]);
+ if(female){
+   sphere(.255,hair,0,1.62,-.105,body,[1.05,1.15,.72]);
+   for(const x of [-.235,.235]){
+     const lock=capsuleMesh(.085,.48,hair,body,x,1.68,.005);lock.rotation.z=x<0?-.12:.12;
+     sphere(.086,hairLight,x,1.43,.015,body,[.95,.72,.9]);
+   }
+   // soft fringe swept across the forehead
+   const fringe=sphere(.205,hairLight,-.055,1.91,.205,body,[1.12,.36,.36]);fringe.rotation.z=-.12;
+   sphere(.13,hair,0,1.45,-.2,body,[1.1,1.25,1.0]);
+ }else{
+   for(let i=0;i<5;i++){
+     const x=-.19+i*.095;
+     const tuft=sphere(.105,hairLight,x,2.035+(i%2)*.025,.07,body,[1.05,.48,.7]);tuft.rotation.z=(i-2)*-.12;
+   }
+   sphere(.075,hair,0,1.65,-.12,body,[1.15,.65,.8]);
+ }
+ // Legs and shoes
+ const legs=[];
+ for(const x of [-.13,.13]){
+   const legPivot=new THREE.Group();legPivot.position.set(x,.52,0);body.add(legPivot);
+   capsuleMesh(.095,.38,female?trouser:trouser,legPivot,0,-.19,0);
+   capsuleMesh(.105,.12,shoe,legPivot,0,-.43,.055);
+   sphere(.11,sole,0,-.485,.07,legPivot,[1,.18,1.35]);
+   legs.push(legPivot);
+ }
+ // Articulated arms with soft sleeves and hands.
+ const arms=[];
+ for(const side of [-1,1]){
+   const pivot=new THREE.Group();pivot.position.set(side*.265,1.22,0);body.add(pivot);
+   const sleeve=capsuleMesh(.105,.28,female?sage:cream,pivot,side*.025,-.19,0);sleeve.rotation.z=side*-.12;
+   const fore=capsuleMesh(.073,.24,skin,pivot,side*.045,-.43,.015);fore.rotation.z=side*-.08;
+   sphere(.079,skin,side*.045,-.57,.035,pivot,[.9,1,.8]);
+   arms.push(pivot);
+ }
+ // A little collar detail catches the warm room light.
+ if(!female){
+   const collarL=sphere(.065,trim,-.075,1.31,.19,body,[.7,.55,.35]);collarL.rotation.z=-.3;
+   const collarR=sphere(.065,trim,.075,1.31,.19,body,[.7,.55,.35]);collarR.rotation.z=.3;
+ }
+ root.userData.motion={body,arms,legs,phase:Math.random()*6.28};
+ return root;
+}
+function addFarmDolls(state){
+ const dolls=[];
+ const you=createDollCharacter('you'),xu=createDollCharacter('xu');
+ // Keep the pair in the open foreground so they remain visible among room furniture.
+ you.position.set(-.72,0,1.72);you.rotation.y=-.12;
+ xu.position.set(.78,0,1.48);xu.rotation.y=.10;
+ you.scale.setScalar(.88);xu.scale.setScalar(.91);
+ active.scene.add(you,xu);dolls.push(you,xu);active.characters=dolls;
+}
+
 function drawFurniture(state){const byId=new Map(state.catalog.map(x=>[x.id,x]));const groups=[];for(const p of state.placed){const item=byId.get(p.id);if(!item)continue;const g=createFurniture(item,p);const x=((Number(p.x??50)-50)/50)*3.45;const z=((50-Number(p.y??55))/50)*2.45;g.position.set(x,0,z);g.rotation.y=(Number(p.rotation)||0)*Math.PI/180;g.userData.uid=p.uid;g.userData.itemName=item.name;active.scene.add(g);groups.push(g)}active.furnitureGroups=groups}
 function setSelected(uid){
  active.selectedUid=uid;
@@ -378,7 +477,7 @@ function pointerUp(ev){
 }
 function addRoomDetails(room){/* Empty-room rule: no decorative furniture is pre-installed. Only architectural shell remains. */}
 
-function renderLoop(){if(!active)return;active.raf=requestAnimationFrame(renderLoop);const t=performance.now()*.001;if(active.fire){active.fire.rotation.z=Math.sin(t*2.4)*.05;active.fire.scale.y=.96+Math.sin(t*5)*.07}if(active.fireLight)active.fireLight.intensity=1.15+Math.sin(t*7)*.22;if(active.curtains)active.curtains.forEach(c=>c.mesh.rotation.z=c.side*(.04+Math.sin(t*1.15+c.side)*.018));if(active.lampLight)active.lampLight.intensity=active.state.lampOn?1.0+.07*Math.sin(t*2):.08;active.renderer.render(active.scene,active.camera)}
+function renderLoop(){if(!active)return;active.raf=requestAnimationFrame(renderLoop);const t=performance.now()*.001;if(active.characters)active.characters.forEach((ch,i)=>{const m=ch.userData.motion;if(!m)return;const p=t*1.15+m.phase;m.body.position.y=Math.sin(p)*.012;m.body.rotation.y=Math.sin(p*.55)*.025;m.arms[0].rotation.z=-.035+Math.sin(p*.8)*.018;m.arms[1].rotation.z=.035-Math.sin(p*.8)*.018;m.legs[0].rotation.x=Math.sin(p*.7)*.008;m.legs[1].rotation.x=-Math.sin(p*.7)*.008});if(active.fire){active.fire.rotation.z=Math.sin(t*2.4)*.05;active.fire.scale.y=.96+Math.sin(t*5)*.07}if(active.fireLight)active.fireLight.intensity=1.15+Math.sin(t*7)*.22;if(active.curtains)active.curtains.forEach(c=>c.mesh.rotation.z=c.side*(.04+Math.sin(t*1.15+c.side)*.018));if(active.lampLight)active.lampLight.intensity=active.state.lampOn?1.0+.07*Math.sin(t*2):.08;active.renderer.render(active.scene,active.camera)}
 function initHost(host){if(!THREE||!host.isConnected)return;const state=stageState();if(!state)return;disposeActive();host.innerHTML='';const width=Math.max(300,host.clientWidth||360),height=Math.max(320,host.clientHeight||Math.round(window.innerHeight*.58));const scene=new THREE.Scene();scene.background=new THREE.Color(0xf5ecdf);const camera=new THREE.OrthographicCamera(-5,5,5,-5,.1,100);
  const savedCamera=state.camera?.version===2?state.camera:null;
  const cameraTarget=new THREE.Vector3(savedCamera?.target?.x??0,savedCamera?.target?.y??1.22,savedCamera?.target?.z??0);
@@ -392,7 +491,7 @@ function initHost(host){if(!THREE||!host.isConnected)return;const state=stageSta
   camera.zoom=Math.max(.72,Math.min(2.65,savedCamera?.zoom||1.12));camera.updateProjectionMatrix();
  }
  fitCamera();const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'low-power'});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.8));renderer.setSize(width,height,false);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.02;renderer.domElement.className='lr3d-canvas';renderer.domElement.setAttribute('aria-label',roomNames[state.room]+' 3D房间');host.appendChild(renderer.domElement);
- active={host,scene,camera,cameraTarget,renderer,state,raycaster:new THREE.Raycaster(),floor:null,furnitureGroups:[],selectedUid:null,drag:null,fire:null,fireLight:null,curtains:[],dust:[],lampLight:null,roomWalls:null};
+ active={host,scene,camera,cameraTarget,renderer,state,raycaster:new THREE.Raycaster(),floor:null,furnitureGroups:[],selectedUid:null,drag:null,fire:null,fireLight:null,curtains:[],dust:[],lampLight:null,roomWalls:null,characters:[]};
  scene.add(new THREE.HemisphereLight(0xfff7e9,0x887b68,1.12));const sun=new THREE.DirectionalLight(0xffe4bd,2.45);sun.position.set(-5,10,7);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);sun.shadow.camera.left=-8;sun.shadow.camera.right=8;sun.shadow.camera.top=8;sun.shadow.camera.bottom=-8;scene.add(sun);const fill=new THREE.DirectionalLight(0xe1eddf,.48);fill.position.set(5,6,-4);scene.add(fill);
  // Warm studio-like ground plane and soft ambient bounce.
  const ground=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:0xe7ddcd,roughness:1}));ground.rotation.x=-Math.PI/2;ground.position.y=-.16;ground.receiveShadow=true;scene.add(ground);
@@ -400,7 +499,7 @@ function initHost(host){if(!THREE||!host.isConnected)return;const state=stageSta
  // Build the room shell and use its floor mesh as the drag plane.
  makeRoom(state.room);
  updateRoomWallVisibility();
- addRoomDetails(state.room);drawFurniture(state);
+ addRoomDetails(state.room);drawFurniture(state);addFarmDolls(state);
  active.lampLight=new THREE.PointLight(0xffd99c,state.lampOn?1:.08,7);active.lampLight.position.set(0,2.5,0);scene.add(active.lampLight);
 
  renderer.domElement.addEventListener('dblclick',ev=>{const hit=pickFurniture(ev);if(!hit)return;const obj=hit;const target=new THREE.Vector3(obj.position.x,.75,obj.position.z);const offset=active.camera.position.clone().sub(active.cameraTarget);active.cameraTarget.copy(target);active.camera.position.copy(target).add(offset);active.camera.zoom=Math.min(2.35,Math.max(active.camera.zoom,1.75));active.camera.lookAt(target);active.camera.updateProjectionMatrix();updateRoomWallVisibility();persistCamera()});
