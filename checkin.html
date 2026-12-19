@@ -371,6 +371,78 @@ body[data-icon-style="glass"] .app-icon:not(.has-custom-image){background:rgba(2
 .phone .screen .view.active .app-icon-edit-preview{background-color:#eee8de!important;background-image:linear-gradient(45deg,rgba(105,88,70,.13) 25%,transparent 25%,transparent 75%,rgba(105,88,70,.13) 75%),linear-gradient(45deg,rgba(105,88,70,.13) 25%,transparent 25%,transparent 75%,rgba(105,88,70,.13) 75%)!important;background-position:0 0,6px 6px!important;background-size:12px 12px!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;}
 </style>
 
+
+<style id="lr-v56-transparent-sticker-icons">
+/* V56: uploaded artwork floats as a cut-out sticker, never inside a square tile. */
+.phone .app-icon.has-custom-image,
+.phone .app-icon.has-custom-image::before,
+.phone .app-icon.has-custom-image::after {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border: 0 !important;
+  outline: 0 !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  overflow: visible !important;
+  isolation: auto !important;
+  padding: 0 !important;
+}
+.phone .app-icon.has-custom-image > .checkin-custom-icon-image {
+  display: block !important;
+  width: 112% !important;
+  height: 112% !important;
+  max-width: none !important;
+  max-height: none !important;
+  object-fit: contain !important;
+  object-position: center !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  mix-blend-mode: normal !important;
+  filter: drop-shadow(0 2px 3px rgba(22, 14, 9, .26)) !important;
+  -webkit-filter: drop-shadow(0 2px 3px rgba(22, 14, 9, .26)) !important;
+  opacity: 1 !important;
+}
+/* Remove the checkerboard square in the editor: show the actual cut-out PNG. */
+.phone .screen .view.active .app-icon-edit-preview {
+  width: 58px !important;
+  height: 58px !important;
+  flex: 0 0 58px !important;
+  aspect-ratio: 1 / 1 !important;
+  display: grid !important;
+  place-items: center !important;
+  overflow: visible !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.phone .screen .view.active .app-icon-edit-preview > img {
+  display: block !important;
+  width: 112% !important;
+  height: 112% !important;
+  max-width: none !important;
+  max-height: none !important;
+  object-fit: contain !important;
+  object-position: center !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  filter: drop-shadow(0 2px 3px rgba(22, 14, 9, .22)) !important;
+  -webkit-filter: drop-shadow(0 2px 3px rgba(22, 14, 9, .22)) !important;
+}
+.app-icon-edit-item { overflow: visible !important; }
+</style>
+
 </head>
 <body>
 <header class="topbar"><div class="brand">LOVE RECORD <span style="opacity:.45">/</span> CHECK IN</div><div class="top-actions"><button class="icon-btn" id="backContacts" type="button" aria-label="返回查岗联系人" title="返回查岗主页" hidden>‹</button><button class="icon-btn" id="backHome" aria-label="返回 LOVE RECORD 主页">⌂</button></div></header>
