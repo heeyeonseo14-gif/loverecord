@@ -1,4 +1,4 @@
-/* LOVE RECORD V34 · Refined anime-inspired 3D chibi companions */
+/* LOVE RECORD V35 · Local VRM avatars + existing farm scene */
 (function(){
 'use strict';
 const THREE_CDN='https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js';
@@ -259,6 +259,69 @@ function createFurniture(item,placement={}){
 function disposeActive(){if(!active)return;try{if(active.raf)cancelAnimationFrame(active.raf);if(resizeObserver){resizeObserver.disconnect();resizeObserver=null}active.renderer.dispose();active.scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){const a=Array.isArray(o.material)?o.material:[o.material];a.forEach(m=>m.dispose())}})}catch(_){}active=null}
 function getBridge(){return window.LoveRecordGames3D}
 function stageState(){const b=getBridge();return b&&b.getSceneState?b.getSceneState():null}
+function createVRMDoll(kind,gltf,expression='neutral'){
+ const root=new THREE.Group();root.userData.isFarmDoll=true;root.userData.kind=kind;root.userData.isImportedVRM=true;
+ const body=new THREE.Group();root.add(body);
+ const model=gltf.scene;const info=gltf.userData.lrVrmInfo||{};
+ // VRM 0 models face -Z; the room camera approaches from +Z.
+ if(gltf.parser?.json?.extensions?.VRM)model.rotation.y=Math.PI;
+ model.updateMatrixWorld(true);const bounds=new THREE.Box3().setFromObject(model);const h=Math.max(.1,bounds.max.y-bounds.min.y);const fit=1.58/h;
+ model.scale.setScalar(fit);model.position.y=-bounds.min.y*fit;
+ model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false}});body.add(model);
+ const bones={},base={};
+ const vrmExt=gltf.parser?.json?.extensions?.VRM||gltf.parser?.json?.extensions?.VRMC_vrm||{};
+ const humanoid=vrmExt.humanoid?.humanBones||[];
+ const assoc=gltf.parser?.associations;
+ const nodeByIndex=new Map();
+ if(assoc?.forEach)assoc.forEach((v,o)=>{if(Number.isInteger(v?.nodes))nodeByIndex.set(v.nodes,o)});
+ const boneEntries=Array.isArray(humanoid)?humanoid:Object.entries(humanoid).map(([bone,value])=>({bone,...value}));
+ boneEntries.forEach(entry=>{const nodeIndex=entry.node??entry.node?.index;let obj=nodeByIndex.get(nodeIndex);if(!obj){const name=gltf.parser?.json?.nodes?.[nodeIndex]?.name;if(name)obj=model.getObjectByName(name)}if(obj){bones[entry.bone]=obj;base[entry.bone]=obj.quaternion.clone()}});
+ const bindMap={};
+ const groups=vrmExt.blendShapeMaster?.blendShapeGroups||[];
+ const meshObjects=[];model.traverse(o=>{if(o.morphTargetInfluences&&o.morphTargetInfluences.length){const a=assoc?.get?.(o);meshObjects.push({object:o,meshIndex:a?.meshes})}});
+ groups.forEach(group=>{const preset=String(group.presetName||'').toLowerCase(),label=String(group.name||'').trim().toLowerCase().replace(/[^a-z0-9]+/g,'_');const key=(!preset||preset==='unknown')?label:preset;if(!key)return;bindMap[key]=[];(group.binds||[]).forEach(bind=>{const target=meshObjects.find(x=>x.meshIndex===bind.mesh)?.object;if(target&&target.morphTargetInfluences&&Number.isInteger(bind.index))bindMap[key].push({object:target,index:bind.index,weight:Math.max(0,Math.min(1,(Number(bind.weight)||100)/100))})})});
+ const rig={bones,base,bindMap,blinkAt:performance.now()+1800+Math.random()*1600,blinkUntil:0,phase:Math.random()*6.28};
+ root.userData.vrmRig=rig;root.userData.motion={body,phase:rig.phase};root.userData.isSitting=false;root.userData.motionAction=null;root.userData.sitBodyOffset=.28;
+ setVRMExpression(root,expression);return root;
+}
+function setVRMGroupValue(rig,key,value){const binds=rig?.bindMap?.[key]||[];for(const b of binds)b.object.morphTargetInfluences[b.index]=value*b.weight}
+function setVRMExpression(ch,name='neutral'){
+ const rig=ch?.userData?.vrmRig;if(!rig)return;Object.keys(rig.bindMap).forEach(k=>{if(k!=='blink'&&k!=='blink_l'&&k!=='blink_r')setVRMGroupValue(rig,k,0)});
+ const key=String(name||'neutral').toLowerCase();if(key!=='neutral'&&rig.bindMap[key])setVRMGroupValue(rig,key,1);ch.userData.expression=key;
+}
+function setVRMBone(rig,name,x=0,y=0,z=0){const b=rig?.bones?.[name],q=rig?.base?.[name];if(!b||!q)return;const delta=new THREE.Quaternion().setFromEuler(new THREE.Euler(x,y,z,'XYZ'));b.quaternion.copy(q).multiply(delta)}
+function setVRMSittingPose(ch,blend=1){const rig=ch.userData.vrmRig;if(!rig)return;const off=Number(ch.userData.sitBodyOffset??.28);ch.userData.motion.body.position.y=off*blend;ch.userData.motion.body.rotation.x=-.025*blend;setVRMBone(rig,'leftUpperLeg',-1.02*blend);setVRMBone(rig,'rightUpperLeg',-1.02*blend);setVRMBone(rig,'leftLowerLeg',1.02*blend);setVRMBone(rig,'rightLowerLeg',1.02*blend);setVRMBone(rig,'leftUpperArm',0,0,.16*blend);setVRMBone(rig,'rightUpperArm',0,0,-.16*blend)}
+function updateVRMDollMotion(ch,t){
+ const rig=ch.userData.vrmRig,m=ch.userData.motion,a=ch.userData.motionAction;if(!rig||!m)return;
+ if(t>=rig.blinkAt&&!rig.blinkUntil)rig.blinkUntil=t+145;
+ const blink=rig.blinkUntil?Math.max(0,1-(t-(rig.blinkUntil-145))/145):0;
+ setVRMGroupValue(rig,'blink',blink);if(rig.bindMap.blink_l)setVRMGroupValue(rig,'blink_l',blink);if(rig.bindMap.blink_r)setVRMGroupValue(rig,'blink_r',blink);
+ if(rig.blinkUntil&&t>=rig.blinkUntil){rig.blinkUntil=0;rig.blinkAt=t+2200+Math.random()*2800}
+ if(a?.type==='walk'){
+  const p=Math.min(1,(t-a.startedAt)/a.duration),e=p*p*(3-2*p);ch.position.lerpVectors(a.from,a.to,e);let diff=((a.toYaw-a.fromYaw+Math.PI*3)%(Math.PI*2))-Math.PI;ch.rotation.y=a.fromYaw+diff*e;
+  const swing=Math.sin(p*Math.PI*7)*.34*(1-p*.35);m.body.position.y=(a.wasSitting?a.fromSitOffset*(1-e):0)+Math.abs(Math.sin(p*Math.PI*7))*.014;m.body.rotation.x=0;
+  setVRMBone(rig,'leftUpperLeg',(a.wasSitting?-1.02*(1-e):0)+swing);setVRMBone(rig,'rightUpperLeg',(a.wasSitting?-1.02*(1-e):0)-swing);setVRMBone(rig,'leftLowerLeg',(a.wasSitting?1.02*(1-e):0)+Math.max(0,-swing)*.65);setVRMBone(rig,'rightLowerLeg',(a.wasSitting?1.02*(1-e):0)+Math.max(0,swing)*.65);
+  setVRMBone(rig,'leftUpperArm',0,0,.16*(a.wasSitting?1-e:0)-swing*.5);setVRMBone(rig,'rightUpperArm',0,0,-.16*(a.wasSitting?1-e:0)+swing*.5);
+  if(p>=1){ch.userData.motionAction=null;ch.userData.isSitting=true;ch.userData.sitBodyOffset=a.sitOffset;setVRMSittingPose(ch,1)}return;
+ }
+ if(a?.type==='stand'){
+  const p=Math.min(1,(t-a.startedAt)/a.duration),e=p*p*(3-2*p);ch.position.lerpVectors(a.from,a.to,e);m.body.position.y=a.sitOffset*(1-e);m.body.rotation.x=-.025*(1-e);
+  setVRMBone(rig,'leftUpperLeg',-1.02*(1-e));setVRMBone(rig,'rightUpperLeg',-1.02*(1-e));setVRMBone(rig,'leftLowerLeg',1.02*(1-e));setVRMBone(rig,'rightLowerLeg',1.02*(1-e));setVRMBone(rig,'leftUpperArm',0,0,.16*(1-e));setVRMBone(rig,'rightUpperArm',0,0,-.16*(1-e));
+  if(p>=1){ch.userData.motionAction=null;ch.userData.isSitting=false;ch.userData.sitBodyOffset=.28;m.body.position.y=0;m.body.rotation.x=0}return;
+ }
+ if(ch.userData.isSitting){setVRMSittingPose(ch,1);setVRMBone(rig,'head',0,Math.sin(t*.0009+rig.phase)*.045,0);return}
+ const p=t*.00115+rig.phase;m.body.position.y=Math.sin(p)*.009;m.body.rotation.z=Math.sin(p*.55)*.008;
+ setVRMBone(rig,'leftUpperLeg',Math.sin(p*.7)*.01);setVRMBone(rig,'rightUpperLeg',-Math.sin(p*.7)*.01);setVRMBone(rig,'leftUpperArm',0,0,-.025+Math.sin(p*.8)*.025);setVRMBone(rig,'rightUpperArm',0,0,.025-Math.sin(p*.8)*.025);setVRMBone(rig,'head',Math.sin(p*.43)*.045,0,Math.sin(p*.31)*.012);
+}
+function loadPersonalAvatar(owner,kind,placeholder,sceneRef){
+ if(!window.LRVRM?.load||!window.LRAvatarStorage?.get)return;
+ window.LRAvatarStorage.get(owner,kind).then(blob=>{if(!blob)return null;return window.LRVRM.load(blob)}).then(gltf=>{
+  if(!gltf||!active||active.scene!==sceneRef||!active.characters?.includes(placeholder))return;
+  const meta=window.LRAvatarStorage.getMeta(owner,kind)||{};const actor=createVRMDoll(kind,gltf,meta.expression||'neutral');
+  actor.position.copy(placeholder.position);actor.rotation.y=placeholder.rotation.y;actor.userData.homePosition=actor.position.clone();actor.userData.homeRotation=actor.rotation.y;
+  active.scene.add(actor);const i=active.characters.indexOf(placeholder);active.characters[i]=actor;active.scene.remove(placeholder);
+ }).catch(err=>console.warn('[LR VRM] local avatar could not be restored; using built-in character:',err));
+}
 
 /* V32: refined soft-realistic 3D companions with articulated poses */
 function capsuleMesh(radius,length,material,group,x=0,y=0,z=0){
@@ -550,6 +613,7 @@ function addFarmDolls(state){
  xu.position.set(.78,0,1.48);xu.rotation.y=.10;xu.userData.homePosition=xu.position.clone();xu.userData.homeRotation=xu.rotation.y;
  you.scale.setScalar(.76);xu.scale.setScalar(.78);
  active.scene.add(you,xu);dolls.push(you,xu);active.characters=dolls;
+ const sceneRef=active.scene,owner=state.owner||'solo';loadPersonalAvatar(owner,'you',you,sceneRef);loadPersonalAvatar(owner,'xu',xu,sceneRef);
 }
 
 function drawFurniture(state){const byId=new Map(state.catalog.map(x=>[x.id,x]));const groups=[];for(const p of state.placed){const item=byId.get(p.id);if(!item)continue;const g=createFurniture(item,p);const x=((Number(p.x??50)-50)/50)*3.45;const z=((50-Number(p.y??55))/50)*2.45;g.position.set(x,0,z);g.rotation.y=(Number(p.rotation)||0)*Math.PI/180;g.userData.uid=p.uid;g.userData.itemName=item.name;g.userData.itemType=item.type;active.scene.add(g);groups.push(g)}active.furnitureGroups=groups}
@@ -648,6 +712,7 @@ function startCharacterStand(ch){
  ch.userData.motionAction={type:'stand',from:start,to:destination,sitOffset,startedAt:performance.now(),duration:680};
 }
 function updateCharacterMotion(ch,t){
+ if(ch.userData.vrmRig){updateVRMDollMotion(ch,t);return}
  const m=ch.userData.motion;if(!m)return;const a=ch.userData.motionAction;
  // Natural asynchronous blinking keeps the dolls from feeling like static figurines.
  if(m.eyes){
@@ -809,7 +874,7 @@ function initHost(host){if(!THREE||!host.isConnected)return;const state=stageSta
  renderLoop();
 }
 function refreshHost(host){const state=stageState();if(!state)return;initHost(host)}
-function scan(){const hosts=[...document.querySelectorAll('[data-lr3d-viewport]')];const visible=hosts.find(x=>x.offsetWidth>0&&x.offsetHeight>0);if(!visible)return;if(!THREE){loadThree().then(t=>{THREE=t;scan()}).catch(err=>{visible.innerHTML='<div class="lr3d-error"><b>3D 场景暂时无法载入</b><span>请检查网络连接后刷新页面。农场存档不受影响。</span></div>';console.warn('[LR 3D]',err)});return}if(active?.host===visible){const st=stageState();if(st&&JSON.stringify([st.owner,st.room,st.decorMode,st.placed])!==JSON.stringify([active.state.owner,active.state.room,active.state.decorMode,active.state.placed])){try{initHost(visible)}catch(err){visible.innerHTML='<div class="lr3d-error"><b>3D 场景渲染失败</b><span>请刷新页面重试。农场存档不会受影响。</span></div>';console.warn('[LR 3D render]',err)}}return}try{initHost(visible)}catch(err){visible.innerHTML='<div class="lr3d-error"><b>当前设备暂不支持 3D 场景</b><span>请更新浏览器或检查 WebGL 设置。农场存档不会受影响。</span></div>';console.warn('[LR 3D render]',err)}}
+function scan(){const hosts=[...document.querySelectorAll('[data-lr3d-viewport]')];const visible=hosts.find(x=>x.offsetWidth>0&&x.offsetHeight>0);if(!visible)return;if(!THREE){loadThree().then(t=>{THREE=t;scan()}).catch(err=>{visible.innerHTML='<div class="lr3d-error"><b>3D 场景暂时无法载入</b><span>请检查网络连接后刷新页面。农场存档不受影响。</span></div>';console.warn('[LR 3D]',err)});return}if(active?.host===visible){const st=stageState();if(st&&JSON.stringify([st.owner,st.room,st.decorMode,st.placed,st.dollLooks,st.avatarMeta])!==JSON.stringify([active.state.owner,active.state.room,active.state.decorMode,active.state.placed,active.state.dollLooks,active.state.avatarMeta])){try{initHost(visible)}catch(err){visible.innerHTML='<div class="lr3d-error"><b>3D 场景渲染失败</b><span>请刷新页面重试。农场存档不会受影响。</span></div>';console.warn('[LR 3D render]',err)}}return}try{initHost(visible)}catch(err){visible.innerHTML='<div class="lr3d-error"><b>当前设备暂不支持 3D 场景</b><span>请更新浏览器或检查 WebGL 设置。农场存档不会受影响。</span></div>';console.warn('[LR 3D render]',err)}}
 function injectStyles(){if(document.getElementById('lr3d-style'))return;const s=document.createElement('style');s.id='lr3d-style';s.textContent=`.v21-room-stage{width:100%;margin:16px 0 18px;padding:10px;border-radius:28px;background:linear-gradient(145deg,#fffaf0,#e9dfca);box-shadow:0 12px 32px rgba(103,78,51,.10),inset 0 0 0 1px rgba(255,255,255,.8);overflow:hidden}.lr3d-viewport{position:relative;width:100%;aspect-ratio:1.18;min-height:280px;border-radius:21px;overflow:hidden;background:radial-gradient(ellipse at 50% 28%,#fff8e9 0,#e8ddca 100%);touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:inset 0 0 0 1px #fff9ed,0 12px 30px rgba(99,72,45,.10)}.lr3d-canvas{display:block;width:100%;height:100%;touch-action:none;outline:none;filter:saturate(1.08) contrast(1.06)}.lr3d-loading,.lr3d-error{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;color:#76664f;background:linear-gradient(135deg,#f7efdf,#e8e8d8);font-family:inherit}.lr3d-loading-mark{font-size:34px;color:#8d9c78}.lr3d-loading small,.lr3d-error span{font-size:12px;color:#9b8c78}.lr3d-caption{display:flex;justify-content:space-between;padding:9px 5px 1px;color:#9b8c78;font-size:10px;letter-spacing:.12em}.lr3d-hint{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);max-width:90%;white-space:nowrap;padding:7px 12px;border-radius:99px;background:rgba(255,250,240,.88);color:#85745e;font-size:10px;box-shadow:0 2px 12px #77634a20;pointer-events:none}.lr3d-tools{position:absolute;right:12px;top:12px;display:flex;gap:6px;z-index:4}.lr3d-tools button{border:1px solid #d8c9b3;border-radius:18px;background:rgba(255,250,240,.94);color:#6f795e;padding:8px 12px;font:inherit;box-shadow:0 3px 12px #5c4a3218}.lr3d-tools .lr3d-remove{color:#a46d5a}.lr3d-error{padding:24px;text-align:center}.house-page .lr3d-caption{letter-spacing:.08em}
  .house-page{width:100%;max-width:none}
  .house-page .v21-room-stage{width:calc(100% + 28px);margin:18px -14px 22px;padding:8px;border-radius:24px;background:linear-gradient(145deg,#fffaf0,#e9dfca);box-shadow:0 14px 34px rgba(103,78,51,.12),inset 0 0 0 1px rgba(255,255,255,.88)}
