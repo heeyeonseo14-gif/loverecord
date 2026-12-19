@@ -1,4 +1,4 @@
-/* LOVE RECORD V33 · Cute stylised chibi characters with compact proportions */
+/* LOVE RECORD V34 · Refined anime-inspired 3D chibi companions */
 (function(){
 'use strict';
 const THREE_CDN='https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js';
@@ -279,166 +279,267 @@ function dollSphere(radius,material,x,y,z,group,scale){
  mesh.position.set(x,y,z);if(scale)mesh.scale.set(scale[0],scale[1],scale[2]);
  mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);return mesh;
 }
+
 function createDollCharacter(kind,appearance={}){
  const female=kind==='you';
  const look={outfit:female?'sage-dress':'cream-shirt',hair:female?'bob':'fluffy',skin:'warm',...(appearance||{})};
  const tones={
-  ivory:{base:0xf5dfd1,light:0xffeee4,shadow:0xd9aa98,blush:0xeaa9a5},
-  warm:{base:female?0xf0c9b2:0xe7bea7,light:female?0xf9ddcc:0xf2d1bf,shadow:0xd6a38f,blush:0xe9a09d},
-  honey:{base:0xd39a76,light:0xe8b894,shadow:0xac7255,blush:0xc98076}
+  ivory:{base:0xf4dfd4,light:0xffeee5,shadow:0xd9b6a8,blush:0xe9a5a6},
+  warm:{base:0xf0c9b5,light:0xf8ddce,shadow:0xd7a795,blush:0xeaa0a2},
+  honey:{base:0xd39b7d,light:0xe8b99d,shadow:0xaa735b,blush:0xc9827a}
  };
  const tone=tones[look.skin]||tones.warm;
  const femaleFits={
-  'sage-dress':{top:0x91a184,bottom:0xf2e7d5,sleeve:0x91a184,pants:0x8c987e,trim:0xd8c1a2,shoe:0x725746,bottomType:'dress'},
-  'rose-dress':{top:0xc58e8d,bottom:0xf4deda,sleeve:0xc58e8d,pants:0x9b806f,trim:0xe7c2b6,shoe:0x795b50,bottomType:'dress'},
-  'blue-dress':{top:0x8ca9b7,bottom:0xe5edf0,sleeve:0x8ca9b7,pants:0x8299a6,trim:0xc4d5dc,shoe:0x685b52,bottomType:'dress'},
-  'cream-dress':{top:0xc4b69e,bottom:0xf5eedf,sleeve:0xc4b69e,pants:0xa89a83,trim:0xd7c9b0,shoe:0x80644c,bottomType:'dress'},
-  'sage-shorts':{top:0xf1e8d9,bottom:0x91a184,sleeve:0xf1e8d9,pants:0x91a184,trim:0xd8c1a2,shoe:0x725746,bottomType:'shorts'},
-  'denim-shorts':{top:0xf5ead8,bottom:0x7896aa,sleeve:0xf5ead8,pants:0x7896aa,trim:0xe4d4bb,shoe:0x725746,bottomType:'shorts'},
+  'sage-dress':{top:0x9aa78c,bottom:0xf3e8d8,sleeve:0x9aa78c,pants:0x87957c,trim:0xd9c7a9,shoe:0x725746,bottomType:'dress'},
+  'rose-dress':{top:0xc99091,bottom:0xf4dedb,sleeve:0xc99091,pants:0x9b806f,trim:0xe7c8bd,shoe:0x795b50,bottomType:'dress'},
+  'blue-dress':{top:0x8eacbd,bottom:0xe8eef1,sleeve:0x8eacbd,pants:0x8299a6,trim:0xc9d8df,shoe:0x685b52,bottomType:'dress'},
+  'cream-dress':{top:0xc6b99f,bottom:0xf5efdf,sleeve:0xc6b99f,pants:0xa89a83,trim:0xd7c9b0,shoe:0x80644c,bottomType:'dress'},
+  'sage-shorts':{top:0xf3eadc,bottom:0x8fa083,sleeve:0xf3eadc,pants:0x8fa083,trim:0xd8c9b2,shoe:0x725746,bottomType:'shorts'},
+  'denim-shorts':{top:0xf5ead8,bottom:0x7898ae,sleeve:0xf5ead8,pants:0x7898ae,trim:0xe4d4bb,shoe:0x725746,bottomType:'shorts'},
   'rose-shorts':{top:0xc58e8d,bottom:0xe7c8c1,sleeve:0xc58e8d,pants:0xe7c8c1,trim:0xf0ddd1,shoe:0x795b50,bottomType:'shorts'},
-  'linen-trousers':{top:0xe3d7c5,bottom:0xcab99f,sleeve:0xe3d7c5,pants:0xcab99f,trim:0xb79c7e,shoe:0x80644c,bottomType:'trousers'},
-  'sage-overalls':{top:0xf0e5d4,bottom:0x82977a,sleeve:0xf0e5d4,pants:0x82977a,trim:0xd9c4a7,shoe:0x725746,bottomType:'overalls'}
+  'linen-trousers':{top:0xe7ddcb,bottom:0xcbb99f,sleeve:0xe7ddcb,pants:0xcbb99f,trim:0xb79c7e,shoe:0x80644c,bottomType:'trousers'},
+  'sage-overalls':{top:0xf0e7d9,bottom:0x849a7c,sleeve:0xf0e7d9,pants:0x849a7c,trim:0xd9c4a7,shoe:0x725746,bottomType:'overalls'}
  };
  const maleFits={
-  'cream-shirt':{top:0xe9dfcf,bottom:0xe9dfcf,sleeve:0xe9dfcf,pants:0x7d9278,trim:0xcbb99d,shoe:0x725746,bottomType:'trousers'},
+  'cream-shirt':{top:0xece3d5,bottom:0xece3d5,sleeve:0xece3d5,pants:0x758a76,trim:0xcbbda5,shoe:0x725746,bottomType:'trousers'},
   'sage-shirt':{top:0x91a184,bottom:0x91a184,sleeve:0x91a184,pants:0x647c67,trim:0xd2c5a8,shoe:0x725746,bottomType:'trousers'},
-  'blue-shirt':{top:0x8ca9b7,bottom:0x8ca9b7,sleeve:0x8ca9b7,pants:0x657d8b,trim:0xd2dce0,shoe:0x665548,bottomType:'trousers'},
-  'terracotta-shirt':{top:0xbd8971,bottom:0xbd8971,sleeve:0xbd8971,pants:0x746e60,trim:0xe0c4a8,shoe:0x6e5140,bottomType:'trousers'}
+  'blue-shirt':{top:0x8ca9bc,bottom:0x8ca9bc,sleeve:0x8ca9bc,pants:0x657d8b,trim:0xd2dce0,shoe:0x665548,bottomType:'trousers'},
+  'terracotta-shirt':{top:0xc28c77,bottom:0xc28c77,sleeve:0xc28c77,pants:0x746e60,trim:0xe0c4a8,shoe:0x6e5140,bottomType:'trousers'}
  };
  const outfit=(female?femaleFits:maleFits)[look.outfit]||(female?femaleFits['sage-dress']:maleFits['cream-shirt']);
  const root=new THREE.Group();root.userData.isFarmDoll=true;root.userData.kind=kind;
- const skin=dollMaterial(tone.base,.84),skinLight=dollMaterial(tone.light,.82),skinShadow=dollMaterial(tone.shadow,.88);
- const hair=dollMaterial(female?0x765039:0x49352c,.74),hairLight=dollMaterial(female?0x966a4c:0x684b3a,.72),hairDark=dollMaterial(female?0x563a2b:0x35251f,.8);
- const topMat=dollMaterial(outfit.top,.9),bottomMat=dollMaterial(outfit.bottom,.92),sleeveMat=dollMaterial(outfit.sleeve,.9),trim=dollMaterial(outfit.trim,.86),trousers=dollMaterial(outfit.pants,.92);
- const shoe=dollMaterial(outfit.shoe,.82),sole=dollMaterial(0xf4e9dc,.94),eyeWhite=dollMaterial(0xfff8f1,.42),iris=dollMaterial(female?0x684431:0x51382d,.38),pupil=new THREE.MeshBasicMaterial({color:0x211b19}),glint=new THREE.MeshBasicMaterial({color:0xffffff});
- const brow=dollMaterial(female?0x76533e:0x49352c,.9),lip=dollMaterial(female?0xb96e78:0xa96c61,.76);
- const blush=new THREE.MeshBasicMaterial({color:tone.blush,transparent:true,opacity:.20,depthWrite:false});
- const mesh=(geo,material,group)=>{const m=new THREE.Mesh(geo,material);m.castShadow=true;m.receiveShadow=true;group.add(m);return m};
- const lathe=(profile,material,group)=>mesh(new THREE.LatheGeometry(profile.map(p=>new THREE.Vector2(p[0],p[1])),48),material,group);
- const ellipsoid=(material,x,y,z,sx,sy,sz,group,segments=32)=>dollSphere(1,material,x,y,z,group,[sx,sy,sz]);
- const tube=(points,radius,material,group)=>dollTube(points,radius,material,group,24);
  const body=new THREE.Group();root.add(body);
- // Compact chibi torso: a shaped waist and shoulders, never a round ball or oversized chest.
- lathe([[0,.47],[.13,.47],[.17,.50],[.175,.58],[.19,.75],[.225,.91],[.215,1.00],[.14,1.045],[0,1.045]],topMat,body);
- // Small collar / neckline and a little central detail.
- tube([[-.09,1.00,.145],[-.045,.965,.19],[0,.955,.196],[.045,.965,.19],[.09,1.00,.145]],.012,trim,body);
- if(female){
-  if(outfit.bottomType==='dress'){
-   lathe([[0,.43],[.19,.43],[.235,.46],[.30,.58],[.33,.73],[.30,.79],[.22,.80],[0,.80]],bottomMat,body);
-   const hem=mesh(new THREE.TorusGeometry(.30,.009,8,56),trim,body);hem.rotation.x=Math.PI/2;hem.position.y=.46;
-   const waist=mesh(new THREE.TorusGeometry(.178,.009,8,48),trim,body);waist.rotation.x=Math.PI/2;waist.position.y=.79;
-  }else{
-   // Clearly separated shorts / trousers legs with a neat waistband.
-   const waist=mesh(new THREE.TorusGeometry(.18,.013,8,48),trim,body);waist.rotation.x=Math.PI/2;waist.position.y=.52;
-   if(outfit.bottomType==='overalls'){
-    roundedBox(.29,.27,.055,.045,bottomMat,0,.75,.165,body);
-    for(const x of [-.105,.105]){const strap=roundedBox(.045,.34,.045,.018,bottomMat,x,.91,.17,body);strap.rotation.z=x<0?-.07:.07;dollSphere(.012,trim,x,.77,.202,body,[1,1,.5]);}
-    roundedBox(.11,.10,.012,.016,trim,0,.64,.202,body);
+
+ const material=(color,roughness=.78,metalness=0)=>new THREE.MeshStandardMaterial({
+  color,roughness,metalness,vertexColors:false
+ });
+ const skin=material(tone.base,.9),skinLight=material(tone.light,.9),skinShadow=material(tone.shadow,.92);
+ const blush=new THREE.MeshBasicMaterial({color:tone.blush,transparent:true,opacity:.2,depthWrite:false});
+ const hairColor= female?0x4b3029:0x332a2a;
+ const hair=material(hairColor,.84),hairLight=material(female?0x765044:0x5d4845,.82),hairDark=material(0x261e20,.9);
+ const topMat=material(outfit.top,.9),bottomMat=material(outfit.bottom,.92),sleeveMat=material(outfit.sleeve,.9),
+  trim=material(outfit.trim,.88),trousers=material(outfit.pants,.92),shoe=material(outfit.shoe,.82),sole=material(0xf6eee2,.94);
+ const eyeWhite=material(0xfffcf8,.42),iris=material(female?0x79a78c:0x75a9c8,.35),irisRing=material(female?0x476c56:0x466f91,.42),
+  pupil=new THREE.MeshBasicMaterial({color:0x18212a}),glint=new THREE.MeshBasicMaterial({color:0xffffff}),
+  brow=material(female?0x69483e:0x42343a,.9),lip=material(female?0xc77780:0xb77d79,.82);
+
+ const add=(geo,mat,parent=body)=>{const o=new THREE.Mesh(geo,mat);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o};
+ const ellipsoid=(mat,x,y,z,sx,sy,sz,parent=body,detail=36)=>{
+  const o=add(new THREE.SphereGeometry(1,detail,Math.max(20,Math.round(detail*.65))),mat,parent);
+  o.position.set(x,y,z);o.scale.set(sx,sy,sz);return o;
+ };
+ const tube=(points,radius,mat,parent=body,segments=24)=>{
+  const c=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(p[0],p[1],p[2])));
+  return add(new THREE.TubeGeometry(c,segments,radius,10,false),mat,parent);
+ };
+ const lathe=(profile,mat,parent=body)=>{
+  const o=add(new THREE.LatheGeometry(profile.map(p=>new THREE.Vector2(p[0],p[1])),56),mat,parent);
+  o.geometry.computeVertexNormals();return o;
+ };
+ const extrudedShape=(shape,mat,z,parent=body,depth=.018,bevel=.006)=>{
+  const geo=new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:bevel>0,bevelSegments:2,steps:1,bevelSize:bevel,bevelThickness:bevel,curveSegments:12});
+  geo.computeVertexNormals();const o=add(geo,mat,parent);o.position.z=z;return o;
+ };
+ const roundedLimb=(parent,mat,radius,length,x,y,z,rotationZ=0)=>{
+  const o=add(new THREE.CapsuleGeometry(radius,length,8,18),mat,parent);o.position.set(x,y,z);o.rotation.z=rotationZ;return o;
+ };
+
+ // A slender, softly tailored torso. The waist and shoulder line are distinct.
+ lathe([[0,.70],[.105,.70],[.137,.735],[.15,.82],[.17,1.02],[.19,1.19],[.165,1.275],[.11,1.30],[0,1.30]],topMat);
+ // A little collar and a narrow waist seam.
+ tube([[-.085,1.275,.10],[-.048,1.235,.145],[0,1.225,.155],[.048,1.235,.145],[.085,1.275,.10]],.009,trim);
+ tube([[-.142,.79,.04],[-.08,.775,.11],[0,.77,.13],[.08,.775,.11],[.142,.79,.04]],.008,trim);
+
+ // Bottoms are separate tailored pieces; legs stay slim and clearly separated.
+ if(outfit.bottomType==='dress'){
+  lathe([[0,.43],[.13,.43],[.19,.46],[.245,.58],[.255,.76],[.21,.82],[.15,.83],[0,.83]],bottomMat);
+  const skirtHem=add(new THREE.TorusGeometry(.238,.008,8,56),trim);skirtHem.rotation.x=Math.PI/2;skirtHem.position.y=.465;
+  const waistband=add(new THREE.TorusGeometry(.15,.008,8,48),trim);waistband.rotation.x=Math.PI/2;waistband.position.y=.82;
+ }else if(outfit.bottomType==='shorts'||outfit.bottomType==='overalls'){
+  lathe([[0,.47],[.13,.47],[.17,.49],[.185,.58],[.17,.74],[.145,.77],[0,.77]],bottomMat);
+  if(outfit.bottomType==='overalls'){
+   const bib=new THREE.Shape();bib.moveTo(-.13,.78);bib.lineTo(-.13,1.12);bib.quadraticCurveTo(0,1.18,.13,1.12);bib.lineTo(.13,.78);bib.quadraticCurveTo(0,.73,-.13,.78);
+   extrudedShape(bib,bottomMat,.145,body,.028,.009);
+   for(const x of [-.10,.10]){
+    const strap=add(new THREE.BoxGeometry(.038,.31,.03),bottomMat);strap.position.set(x,1.13,.16);strap.rotation.z=x<0?-.06:.06;
+    ellipsoid(trim,x,.89,.181,.012,.012,.008);
    }
+   roundedBox(.09,.075,.015,.012,trim,0,.62,.196,body);
   }
  }else{
-  const placket=mesh(new THREE.BoxGeometry(.012,.23,.012),trim,body);placket.position.set(0,.82,.197);
-  for(const y of [.75,.84,.93])dollSphere(.009,trim,0,y,.205,body,[1,1,.55]);
-  roundedBox(.09,.09,.014,.012,trim,-.13,.83,.17,body);
+  lathe([[0,.47],[.14,.47],[.18,.50],[.18,.75],[.145,.78],[0,.78]],bottomMat);
  }
- // Neck is short and subtle, leaving room for the oversized stylised head.
- capsuleMesh(.055,.075,skin,body,0,1.06,0);
- // Large but tapered face: narrow chin, soft cheek width, gently flattened forehead.
- const head=new THREE.Group();head.position.set(0,1.115,0);body.add(head);
- const headProfile=[[0,-.355],[.095,-.345],[.16,-.30],[.215,-.22],[.255,-.10],[.272,.035],[.263,.17],[.225,.285],[.15,.355],[.075,.38],[0,.382]];
- const face=lathe(headProfile,skinLight,head);face.position.z=0;
- // A subtle warm ear shape, tucked within the cheek silhouette.
- for(const side of [-1,1]){
-  ellipsoid(skin,side*.262,-.005,.012,.043,.072,.035,head);
-  ellipsoid(skinShadow,side*.273,-.006,.038,.018,.037,.012,head);
- }
- const eyes=[];
- for(const x of [-.093,.093]){
-  const eye=new THREE.Group();eye.position.set(x,.025,.236);head.add(eye);
-  ellipsoid(eyeWhite,0,0,0,.060,.071,.025,eye);
-  ellipsoid(iris,0,-.008,.019,.036,.045,.014,eye);
-  ellipsoid(pupil,0,-.01,.029,.021,.030,.009,eye);
-  ellipsoid(glint,-.012,.012,.038,.010,.014,.006,eye);
-  ellipsoid(glint,.013,-.020,.038,.005,.007,.004,eye);
-  tube([[-.062,.012,.006],[-.04,.058,.018],[0,.071,.022],[.04,.058,.018],[.062,.012,.006]],.006,brow,eye);
-  tube([[-.059,.018,.022],[-.035,.075,.026],[.01,.079,.026],[.052,.04,.02]],.008,skinShadow,eye);
-  eyes.push(eye);
- }
- // Tiny button nose and a fine, friendly smile keep the face expressive, not uncanny.
- ellipsoid(skin,0,-.075,.263,.018,.024,.014,head);
- tube([[-.045,-.145,.239],[-.025,-.16,.251],[0,-.164,.255],[.025,-.16,.251],[.045,-.145,.239]],.007,lip,head);
- for(const x of [-.145,.145])ellipsoid(blush,x,-.092,.202,.045,.022,.009,head);
- // Hair cap is a fitted shell; small layered locks are attached to the skull rather than floating spheres.
- const hairStyle=look.hair;
- ellipsoid(hair,0,.315,-.035,.282,.17,.254,head);
- ellipsoid(hairDark,0,.045,-.155,.245,.255,.108,head);
- if(female){
-  const long=hairStyle==='long',pony=hairStyle==='ponytail',bun=hairStyle==='bun';
-  const sideBottom=long?-.48:(bun?-.10:-.24);
-  for(const side of [-1,1]){
-   const x=side*.235;
-   const lock=capsuleMesh(.043,Math.max(.12,.30+(sideBottom+.24)),hair,head,x,(.15+sideBottom)/2,-.035);
-   lock.rotation.z=side*.035;
-   tube([[side*.22,.28,.05],[side*.25,.15,.08],[side*.255,-.08,.04],[side*.24,sideBottom,-.015]],.009,hairLight,head);
-  }
-  // Swept bangs: separate curved locks with visible spacing, not a heavy helmet fringe.
-  tube([[-.225,.255,.12],[-.15,.20,.215],[-.04,.175,.247],[.075,.19,.225],[.19,.255,.15]],.047,hair,head);
-  tube([[-.15,.29,.13],[-.09,.245,.216],[.015,.225,.244],[.11,.25,.206]],.012,hairLight,head);
-  tube([[-.19,.30,.115],[-.13,.265,.195],[-.045,.245,.23]],.008,hairDark,head);
-  if(pony){
-   ellipsoid(hairLight,.16,.12,-.19,.045,.055,.04,head);
-   tube([[.16,.10,-.18],[.22,-.03,-.23],[.25,-.22,-.21],[.22,-.42,-.15]],.052,hair,head);
-   tube([[.19,-.02,-.20],[.23,-.20,-.19],[.21,-.37,-.14]],.008,hairLight,head);
-  }
-  if(bun){ellipsoid(hair,0,.47,-.15,.12,.105,.11,head);ellipsoid(hairLight,.02,.50,-.14,.07,.035,.07,head);}
- }else{
-  const sidepart=hairStyle==='sidepart',short=hairStyle==='short',long=hairStyle==='long';
-  for(const side of [-1,1]){
-   const lock=capsuleMesh(.038,long?.35:.22,hair,head,side*.235,long?-.12:-.015,-.06);lock.rotation.z=side*-.035;
-  }
-  // Distinct short fringe swept sideways with several fine locks.
-  tube([[-.22,.24,.12],[-.13,.19,.218],[.015,.17,.245],[.16,.205,.19],[.23,.25,.10]],.044,hair,head);
-  tube([[-.11,.29,.12],[-.04,.245,.22],[.075,.23,.223],[.18,.275,.13]],.012,hairLight,head);
-  tube([[-.18,.285,.10],[-.10,.255,.19],[-.02,.24,.226]],.008,hairDark,head);
-  if(sidepart)tube([[.04,.34,.08],[.10,.30,.18],[.18,.27,.15]],.05,hairLight,head);
-  if(long)for(const side of [-1,1])tube([[side*.22,.15,-.12],[side*.24,-.04,-.15],[side*.22,-.22,-.11]],.043,hair,head);
- }
- // Arms: short, tapered sleeves and small hands, avoiding the old cylindrical shoulder stubs.
- const arms=[];
- for(const side of [-1,1]){
-  const arm=new THREE.Group();arm.position.set(side*.218,.94,0);body.add(arm);
-  capsuleMesh(.055,.19,sleeveMat,arm,side*.012,-.115,0).rotation.z=side*-.08;
-  const cuff=mesh(new THREE.TorusGeometry(.043,.007,6,20),trim,arm);cuff.rotation.x=Math.PI/2;cuff.position.set(side*.018,-.205,.006);
-  capsuleMesh(.037,.19,skin,arm,side*.025,-.30,.012).rotation.z=side*-.05;
-  ellipsoid(skin,side*.027,-.405,.025,.042,.049,.035,arm);
-  arms.push(arm);
- }
- // Tiny legs and shoes keep the silhouette compact; the knee pivots are retained for sit/stand animation.
+
+ // Legs: narrower thigh/calf sections with visible knees and small shoes.
  const legs=[];
- for(const x of [-.092,.092]){
-  const hip=new THREE.Group();hip.position.set(x,.47,0);body.add(hip);
-  const upperMat=outfit.bottomType==='dress'?skin:(outfit.bottomType==='shorts'?trousers:bottomMat);
-  capsuleMesh(.052,.16,upperMat,hip,0,-.09,0);
-  const knee=new THREE.Group();knee.position.set(0,-.17,0);hip.add(knee);
-  const lowerMat=outfit.bottomType==='trousers'||outfit.bottomType==='overalls'?trousers:skin;
-  capsuleMesh(.047,.17,lowerMat,knee,0,-.09,0);
-  ellipsoid(skin,0,-.19,.005,.047,.035,.045,knee);
-  // Rounded Mary Jane / casual shoe, with a clear little sole.
-  ellipsoid(shoe,0,-.245,.055,.078,.052,.115,knee);
-  ellipsoid(sole,0,-.286,.06,.079,.012,.116,knee);
-  if(female&&outfit.bottomType==='shorts'){
-   // A fine cuff marks the short hem clearly above the knee.
-   const cuff=mesh(new THREE.TorusGeometry(.047,.006,6,24),trim,hip);cuff.rotation.x=Math.PI/2;cuff.position.y=-.16;
-  }
+ for(const x of [-.086,.086]){
+  const hip=new THREE.Group();hip.position.set(x,.70,0);body.add(hip);
+  const upperMat=outfit.bottomType==='dress'?skin:(outfit.bottomType==='shorts'?skin:bottomMat);
+  roundedLimb(hip,upperMat,.043,.25,0,-.185,0);
+  const knee=new THREE.Group();knee.position.set(0,-.35,0);hip.add(knee);
+  const lowerMat=(outfit.bottomType==='trousers'||outfit.bottomType==='overalls')?bottomMat:skin;
+  roundedLimb(knee,lowerMat,.039,.24,0,-.16,0);
+  ellipsoid(skin,0,-.16,.006,.038,.034,.04,knee,24);
+  // Small anime-inspired shoes with a separate sole and toe cap.
+  ellipsoid(shoe,0,-.245,.05,.068,.047,.103,knee,28);
+  ellipsoid(sole,0,-.284,.052,.069,.011,.105,knee,24);
+  const sock=(outfit.bottomType==='dress'||outfit.bottomType==='shorts')?skinLight:null;
+  if(sock)roundedLimb(knee,sock,.038,.10,0,-.12,0);
   hip.userData.knee=knee;legs.push(hip);
  }
- // Root accessories: tiny hair clip and outfit stitching add personality without clutter.
- if(female){
-  ellipsoid(trim,.205,.20,.125,.035,.045,.018,head);
-  ellipsoid(hairLight,.205,.20,.137,.012,.032,.008,head);
+
+ // Arms are narrow and articulated, with sleeves, cuffs and small hands.
+ const arms=[];
+ for(const side of [-1,1]){
+  const arm=new THREE.Group();arm.position.set(side*.172,1.19,0);body.add(arm);
+  roundedLimb(arm,sleeveMat,.043,.20,side*.012,-.12,0,side*-.08);
+  const elbow=new THREE.Group();elbow.position.set(side*.018,-.225,.005);arm.add(elbow);
+  roundedLimb(elbow,skin,.032,.20,side*.012,-.105,.006,side*-.035);
+  ellipsoid(skin,side*.016,-.22,.03,.037,.048,.035,elbow,24);
+  // Thumb detail avoids a mitten-like hand.
+  ellipsoid(skin,side*.045,-.19,.046,.018,.034,.018,elbow,20);
+  arm.userData.elbow=elbow;arms.push(arm);
  }
+
+ // Neck and head.
+ roundedLimb(body,skin,.048,.10,0,1.335,0);
+ const head=new THREE.Group();head.position.set(0,1.675,0);body.add(head);
+
+ // Deformed smooth head surface: tapered jaw and fuller cheeks, not a perfect sphere.
+ const headGeo=new THREE.SphereGeometry(1,64,48);
+ const p=headGeo.attributes.position;
+ for(let i=0;i<p.count;i++){
+  let x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+  const jaw=y<0?.78+.22*(y+1):1-.035*y;
+  x*=.292*jaw;y*=.355;z*=.245;
+  // Slightly flatten the front and keep the cheek line soft.
+  if(z>0)z*=.96;
+  p.setXYZ(i,x,y,z);
+ }
+ headGeo.computeVertexNormals();
+ add(headGeo,skinLight,head);
+
+ // Ears are small and tucked to the sides of the head.
+ for(const side of [-1,1]){
+  ellipsoid(skin,side*.283,-.01,0,.038,.062,.032,head,28);
+  ellipsoid(skinShadow,side*.295,-.012,.022,.012,.029,.009,head,20);
+ }
+
+ // Anime eye whites are almond-shaped inset plates; iris and highlights sit close to the face.
+ const eyes=[];
+ for(const side of [-1,1]){
+  const eye=new THREE.Group();eye.position.set(side*.105,.035,.219);head.add(eye);
+  const whiteShape=new THREE.Shape();
+  whiteShape.moveTo(-.068,0);
+  whiteShape.bezierCurveTo(-.043,.055,.026,.064,.066,.012);
+  whiteShape.bezierCurveTo(.043,-.05,-.027,-.056,-.068,0);
+  extrudedShape(whiteShape,eyeWhite,.002,eye,.014,.003);
+  ellipsoid(irisRing,0,-.004,.021,.040,.050,.012,eye,32);
+  ellipsoid(iris,0,-.003,.025,.034,.044,.012,eye,32);
+  ellipsoid(pupil,0,-.006,.035,.021,.031,.009,eye,28);
+  ellipsoid(glint,-.012,.015,.044,.010,.014,.006,eye,20);
+  ellipsoid(glint,.015,-.018,.044,.005,.007,.004,eye,18);
+  // Fine upper eyelid and a pair of subtle lashes at the outer corner.
+  tube([[-.067,.004,.019],[-.04,.049,.025],[0,.061,.025],[.042,.05,.025],[.066,.016,.02]],.006,brow,eye,18);
+  tube([[.053,.035,.025],[.078,.054,.022],[.085,.025,.02]],.004,brow,eye,10);
+  eyes.push(eye);
+  tube([[-.052,.115,.012],[-.018,.128,.022],[.02,.126,.02],[.05,.112,.01]],.008,brow,head,12);
+ }
+
+ // Tiny nose and a soft curved mouth; both sit flush against the face.
+ ellipsoid(skin,0,-.075,.246,.012,.017,.009,head,24);
+ tube([[-.042,-.145,.226],[-.023,-.16,.238],[0,-.164,.241],[.023,-.16,.238],[.042,-.145,.226]],.006,lip,head,16);
+ for(const x of [-.158,.158])ellipsoid(blush,x,-.105,.198,.041,.021,.008,head,24);
+
+ // Hair cap is a single continuous upper shell with a back volume.
+ const hairStyle=look.hair;
+ const capGeo=new THREE.SphereGeometry(1,64,40,0,Math.PI*2,0,Math.PI*.61);
+ const cap=add(capGeo,hair,head);cap.position.set(0,.075,-.012);cap.scale.set(.305,.345,.272);
+ ellipsoid(hairDark,0,-.035,-.15,.255,.265,.115,head,40);
+ ellipsoid(hair,0,-.22,-.12,.205,.13,.095,head,32);
+
+ // Continuous fringe mesh prevents scalp gaps/white patches between separate chunky tubes.
+ const fringe=new THREE.Shape();
+ fringe.moveTo(-.286,.105);
+ fringe.bezierCurveTo(-.284,.245,-.177,.34,-.012,.345);
+ fringe.bezierCurveTo(.15,.347,.273,.252,.286,.115);
+ fringe.lineTo(.238,.048);
+ fringe.bezierCurveTo(.212,.03,.185,.064,.158,.104);
+ fringe.bezierCurveTo(.134,.052,.09,.043,.064,.103);
+ fringe.bezierCurveTo(.034,.057,-.01,.057,-.036,.108);
+ fringe.bezierCurveTo(-.067,.048,-.11,.052,-.137,.108);
+ fringe.bezierCurveTo(-.172,.067,-.205,.064,-.235,.12);
+ fringe.closePath();
+ extrudedShape(fringe,hair,.201,head,.038,.012);
+
+ // A few fine locks give the fringe direction and highlight without exposing a white gap.
+ tube([[-.22,.275,.237],[-.16,.222,.249],[-.085,.205,.254]],.004,hairLight,head,16);
+ tube([[-.065,.305,.24],[.005,.255,.258],[.082,.246,.25]],.004,hairLight,head,16);
+ tube([[.075,.306,.235],[.15,.255,.245],[.218,.205,.224]],.004,hairLight,head,16);
+
+ if(female){
+  const length=hairStyle==='long'?.56:(hairStyle==='ponytail'?.31:(hairStyle==='bun'?.20:.27));
+  for(const side of [-1,1]){
+   const c=new THREE.CatmullRomCurve3([
+    new THREE.Vector3(side*.245,.17,-.015),
+    new THREE.Vector3(side*.27,.02,.025),
+    new THREE.Vector3(side*.265,-length*.48,-.015),
+    new THREE.Vector3(side*.23,-length,-.055)
+   ]);
+   const lock=add(new THREE.TubeGeometry(c,28,.038,10,false),hair,head);
+   lock.castShadow=true;
+   const shine=new THREE.CatmullRomCurve3([
+    new THREE.Vector3(side*.265,.12,.018),new THREE.Vector3(side*.286,-.02,.045),
+    new THREE.Vector3(side*.275,-length*.5,.005)
+   ]);
+   add(new THREE.TubeGeometry(shine,20,.004,6,false),hairLight,head);
+  }
+  if(hairStyle==='ponytail'){
+   const tailCurve=new THREE.CatmullRomCurve3([new THREE.Vector3(.14,.08,-.20),new THREE.Vector3(.25,-.04,-.22),new THREE.Vector3(.29,-.27,-.20),new THREE.Vector3(.23,-.48,-.15)]);
+   add(new THREE.TubeGeometry(tailCurve,30,.055,12,false),hair,head);
+   tube([[.16,.04,-.19],[.24,-.10,-.20],[.25,-.31,-.17]],.005,hairLight,head);
+  }
+  if(hairStyle==='bun'){
+   ellipsoid(hair,0,.34,-.19,.105,.10,.105,head,32);
+   ellipsoid(hairLight,.02,.37,-.18,.055,.025,.055,head,24);
+  }
+ }else{
+  const sideLength=hairStyle==='long'?.32:(hairStyle==='short'?.13:.20);
+  for(const side of [-1,1]){
+   const c=new THREE.CatmullRomCurve3([
+    new THREE.Vector3(side*.245,.12,-.04),
+    new THREE.Vector3(side*.26,.00,.005),
+    new THREE.Vector3(side*.24,-sideLength*.55,-.04),
+    new THREE.Vector3(side*.22,-sideLength,-.06)
+   ]);
+   add(new THREE.TubeGeometry(c,24,.031,9,false),hair,head);
+  }
+  if(hairStyle==='sidepart'){
+   const swoop=new THREE.Shape();swoop.moveTo(-.21,.19);swoop.bezierCurveTo(-.12,.33,.12,.34,.25,.17);
+   swoop.lineTo(.15,.095);swoop.bezierCurveTo(.08,.17,-.03,.19,-.10,.12);swoop.closePath();
+   extrudedShape(swoop,hairLight,.225,head,.02,.008);
+  }
+  if(hairStyle==='fluffy'){
+   // Three overlapping swept locks add a tousled anime silhouette, not a round helmet.
+   for(let i=0;i<3;i++){
+    const x=-.12+i*.12;
+    const lock=new THREE.Shape();lock.moveTo(x-.075,.26);lock.quadraticCurveTo(x-.02,.36,x+.075,.30);
+    lock.quadraticCurveTo(x+.055,.19,x+.006,.125);lock.quadraticCurveTo(x-.02,.19,x-.075,.26);
+    extrudedShape(lock,i===1?hairLight:hair,.229+i*.003,head,.022,.006);
+   }
+  }
+ }
+
+ // Outfit accents: cuffs, stitching and a tiny center ribbon.
+ if(female&&outfit.bottomType==='dress'){
+  ellipsoid(trim,0,.815,.17,.035,.018,.012,body,20);
+ }
+ if(female&&outfit.bottomType==='overalls'){
+  for(const x of [-.105,.105])ellipsoid(trim,x,.92,.19,.012,.012,.008,body,18);
+ }
+
  root.userData.look={outfit:look.outfit,hair:look.hair,skin:look.skin};
- root.userData.motion={body,head,arms,legs,eyes,phase:Math.random()*6.28,blinkAt:performance.now()+1500+Math.random()*2200,blinkUntil:0};
+ root.userData.motion={body,head,arms,legs,eyes,phase:Math.random()*6.28,blinkAt:performance.now()+1300+Math.random()*1800,blinkUntil:0};
  root.userData.isSitting=false;root.userData.motionAction=null;root.userData.sitBodyOffset=.28;
  return root;
 }
@@ -447,7 +548,7 @@ function addFarmDolls(state){
  const you=createDollCharacter('you',looks.you||{}),xu=createDollCharacter('xu',looks.xu||{});
  you.position.set(-.72,0,1.72);you.rotation.y=-.12;you.userData.homePosition=you.position.clone();you.userData.homeRotation=you.rotation.y;
  xu.position.set(.78,0,1.48);xu.rotation.y=.10;xu.userData.homePosition=xu.position.clone();xu.userData.homeRotation=xu.rotation.y;
- you.scale.setScalar(.96);xu.scale.setScalar(.98);
+ you.scale.setScalar(.76);xu.scale.setScalar(.78);
  active.scene.add(you,xu);dolls.push(you,xu);active.characters=dolls;
 }
 
@@ -534,7 +635,7 @@ function startFurnitureAction(obj,choice){
   const z=bed?.43:(sofa?.12:.02);
   const rootLift=.025;
   const seatTop=bed?1.055:(sofa?.898:(type==='chairbal'?.80:.88));
-  const sitOffset=Math.max(.12,seatTop-.47-rootLift);
+  const sitOffset=Math.max(.12,seatTop/(ch.scale.y||1)-.70-rootLift);
   const seat=obj.localToWorld(new THREE.Vector3(x,rootLift,z));
   startCharacterWalk(ch,seat,yaw,sitOffset);
  });
