@@ -69,7 +69,7 @@ function addMessage(role,text,imageUrl){const row=document.createElement('div');
 function getRuntime(){let x={};try{if(parent&&typeof parent.__LOVE_RECORD_GET_RUNTIME_INFO==='function')x=parent.__LOVE_RECORD_GET_RUNTIME_INFO()||{}}catch{}return x}
 function getApi(){try{if(parent&&typeof parent.__LOVE_RECORD_GET_API_CONFIG==='function')return parent.__LOVE_RECORD_GET_API_CONFIG()||{}}catch{}try{return JSON.parse(localStorage.getItem('love-record-api-settings-v1')||'{}')}catch{return {}}}
 function getVersion(){const r=getRuntime();return String(r.version||r.appVersion||'').trim()}
-async function loadKnowledge(){try{const r=await fetch('./star-guide-knowledge.json?v=11',{cache:'no-store'});if(r.ok)knowledge=await r.json()}catch{}const v=getVersion();$('versionPill').textContent=v?'当前应用版本：'+v:'应用版本：暂无法自动读取';$('chatStatus').textContent=v?'当前版本：'+v+' · 优先匹配版本知识':'版本信息暂不可用 · 回答时会说明资料范围'}
+async function loadKnowledge(){try{const r=await fetch('./star-guide-knowledge.json?v=13',{cache:'no-store'});if(r.ok)knowledge=await r.json()}catch{}const v=getVersion();$('versionPill').textContent=v?'当前应用版本：'+v:'应用版本：暂无法自动读取';$('chatStatus').textContent=v?'当前版本：'+v+' · 优先匹配版本知识':'版本信息暂不可用 · 回答时会说明资料范围'}
 function queryIntents(text){
  const rules=[
   [/群聊|群成员|群设置|群公告|群长期记忆|群聊记忆|@成员/,'group-chat'],
@@ -88,7 +88,7 @@ function queryIntents(text){
   [/api|模型|base url|apikey|400|403|429|500|502|503|504|超时|空回复|截图诊断|不回复|没回复|转圈/,'api'],
   [/社区|朋友圈|帖子|评论|点赞|ai网友/,'community-moments'],
   [/音乐|歌单|播放|歌词|一起听/,'music'],
-  [/农场|种植|家具|小屋|收获|金币|webgl/,'farm-games'],
+  [/农场|种植|花房|花园|小屋|收获|金币|webgl/,'farm-games'],
   [/联系人|人物|角色|人设|自设|世界书/,'contacts-personas-worldbook'],
   [/日记|周回顾|周期回顾/,'diary-shiyi'],
   [/查岗|模拟手机|手机活动|浏览记录|小红书/,'checkin'],
