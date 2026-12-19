@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id);
 const SETTINGS_KEY='yanyan-love-settings-v5', API_KEY='love-record-api-active-v1', LEGACY_API_KEY='love-record-api-settings-v1';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const emptyData=()=>({activities:[],messages:[],contacts:[],songs:[],notes:[],calendar:[],photos:[],browserHistory:[],xhsNotes:[],appearance:{wallpaper:'walnut',wallpaperData:'',wallpaperBlur:0,wallpaperBrightness:1,dynamicWallpaper:true,iconStyle:'outline',appIcons:{},caseStyle:'walnut',signature:'A little window into their world',showOverview:true},mailItems:[],mailReplies:[],mapPlaces:[],visitedPlaces:[],deliveryItems:[],deliveryOrders:[],shoppingItems:[],shoppingWishlist:[],shoppingWishlistItems:[]});
+const emptyData=()=>({activities:[],messages:[],contacts:[],songs:[],notes:[],calendar:[],photos:[],browserHistory:[],xhsNotes:[],appearance:{wallpaper:'walnut',wallpaperData:'',wallpaperBlur:0,wallpaperBrightness:1,dynamicWallpaper:true,iconStyle:'outline',appIcons:{},caseStyle:'walnut',signature:'A little window into their world',homeWidgetImage:''},mailItems:[],mailReplies:[],mapPlaces:[],visitedPlaces:[],deliveryItems:[],deliveryOrders:[],shoppingItems:[],shoppingWishlist:[],shoppingWishlistItems:[]});
 function normalizePhoneData(raw){const base=emptyData(),src=raw&&typeof raw==='object'?raw:{},out={...base,...src};out.appearance={...base.appearance,...(src.appearance&&typeof src.appearance==='object'?src.appearance:{})};out.appearance.appIcons={...(base.appearance.appIcons||{}),...(src.appearance&&src.appearance.appIcons&&typeof src.appearance.appIcons==='object'?src.appearance.appIcons:{})};Object.keys(base).forEach(k=>{if(k!=='appearance'&&Array.isArray(base[k]))out[k]=Array.isArray(src[k])?src[k]:[]});return out;}
 let selected=null,data=emptyData();
 function readJSON(k,fallback){try{const v=JSON.parse(localStorage.getItem(k)||'null');return v??fallback}catch{return fallback}}
@@ -62,27 +62,34 @@ function applyAppearance(){
  phone.dataset.wallpaper=w;phone.dataset.case=a.caseStyle||'walnut';document.body.dataset.iconStyle=a.iconStyle||'outline';
  const layer=$('screenWallpaper');
  if(layer){
-  const brightness=Math.max(.5,Math.min(1.4,Number(a.wallpaperBrightness)||1));
-  if(a.wallpaperData){
-   const shade=Math.max(0,Math.min(.65,1-brightness));
-   layer.style.backgroundImage=`linear-gradient(rgba(25,17,11,${shade}),rgba(25,17,11,${shade})),url("${a.wallpaperData}")`;
-   layer.style.backgroundPosition='center,center';layer.style.backgroundSize='cover,cover';layer.style.backgroundRepeat='no-repeat,no-repeat';
-  }else{layer.style.backgroundImage='none';layer.style.background=cfg.bg;}
-  layer.style.filter=`blur(${Math.max(0,Math.min(12,Number(a.wallpaperBlur)||0))}px) brightness(${brightness})`;
+  if(a.wallpaperData){layer.style.background=`linear-gradient(rgba(20,13,9,.12),rgba(20,13,9,.12)),url("${a.wallpaperData}") center/cover no-repeat`;layer.style.backgroundImage=`linear-gradient(rgba(20,13,9,.12),rgba(20,13,9,.12)),url("${a.wallpaperData}")`;layer.style.backgroundPosition='center,center';layer.style.backgroundSize='cover,cover';layer.style.backgroundRepeat='no-repeat,no-repeat';}
+  else{layer.style.backgroundImage='none';layer.style.background=cfg.bg;}
+  layer.style.filter='none';
  }
  const screen=document.querySelector('.screen');if(screen)screen.style.color=cfg.ink;
  document.querySelectorAll('.app[data-view] .app-icon').forEach(el=>{
   if(!el.dataset.defaultMarkup)el.dataset.defaultMarkup=el.innerHTML;
   const app=el.closest('.app');const id=app?.dataset.view;const src=a.appIcons?.[id];
-  if(src){el.innerHTML='';el.classList.add('has-custom-image');el.style.backgroundImage=`url("${src}")`;el.setAttribute('aria-label',`${app.querySelector('span:last-child')?.textContent||'APP'}图标`);}
-  else{el.classList.remove('has-custom-image');el.style.backgroundImage='';el.innerHTML=el.dataset.defaultMarkup||el.innerHTML;el.removeAttribute('aria-label');}
+  if(src){el.innerHTML='';el.classList.add('has-custom-image');el.style.setProperty('background-image',`url("${src}")`,'important');el.setAttribute('aria-label',`${app.querySelector('span:last-child')?.textContent||'APP'}图标`);}
+  else{el.classList.remove('has-custom-image');el.style.removeProperty('background-image');el.innerHTML=el.dataset.defaultMarkup||el.innerHTML;el.removeAttribute('aria-label');}
  });
  const sig=$('homeSignature');if(sig)sig.textContent=a.signature||'A little window into their world';
  const previewSig=$('appearancePreviewSignature');if(previewSig)previewSig.textContent=a.signature||'A little window into their world';
  const previewPhone=document.querySelector('.preview-phone');
- if(previewPhone){previewPhone.style.background=a.wallpaperData?`url("${a.wallpaperData}") center/cover no-repeat`:cfg.bg;previewPhone.style.color=cfg.ink;previewPhone.style.filter=`brightness(${Math.max(.5,Math.min(1.4,Number(a.wallpaperBrightness)||1))})`}
- const overview=$('homeOverview');if(overview)overview.hidden=a.showOverview===false;
+ if(previewPhone){previewPhone.style.background=a.wallpaperData?`linear-gradient(rgba(20,13,9,.12),rgba(20,13,9,.12)),url("${a.wallpaperData}") center/cover no-repeat`:cfg.bg;previewPhone.style.color=cfg.ink;previewPhone.style.filter='none'}
+ const wallPreview=$('wallpaperUploadPreview');if(wallPreview){wallPreview.style.backgroundImage=a.wallpaperData?`url("${a.wallpaperData}")`:'';wallPreview.querySelector('span')?.toggleAttribute('hidden',!!a.wallpaperData)}
+ const photoWidget=$('homePhotoWidget'),widgetEmpty=$('homePhotoWidgetEmpty');
+ if(photoWidget){if(a.homeWidgetImage){photoWidget.style.backgroundImage=`url("${a.homeWidgetImage}")`;photoWidget.classList.add('has-photo');if(widgetEmpty)widgetEmpty.hidden=true;}else{photoWidget.style.backgroundImage='';photoWidget.classList.remove('has-photo');if(widgetEmpty)widgetEmpty.hidden=false;}}
+ const widgetPreview=$('widgetPhotoPreview');if(widgetPreview){widgetPreview.style.backgroundImage=a.homeWidgetImage?`url("${a.homeWidgetImage}")`:'';widgetPreview.textContent=a.homeWidgetImage?'':'＋';}
+ renderHomeClock();
 }
+function renderHomeClock(){
+ const now=new Date();const clock=$('homeWidgetClock'),date=$('homeWidgetDate'),status=$('statusTime');
+ if(clock)clock.textContent=now.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false});
+ if(date)date.textContent=now.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'2-digit'}).toUpperCase();
+ if(status)status.textContent=now.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false});
+}
+
 function renderAppIconEditor(){
  const box=$('appIconEditor');if(!box)return;const icons=data.appearance?.appIcons||{};
  box.innerHTML=PHONE_APPS.map(app=>`<div class="app-icon-edit-item"><div class="app-icon-edit-preview" style="${icons[app.id]?`background-image:url('${icons[app.id]}')`:''}">${icons[app.id]?'':esc(app.glyph)}</div><div class="app-icon-edit-copy"><b>${esc(app.name)}</b><div class="app-icon-edit-actions"><button type="button" data-icon-upload="${app.id}">更换图片</button>${icons[app.id]?`<button type="button" data-icon-reset="${app.id}">恢复默认</button>`:''}</div><input type="file" accept="image/*" data-icon-file="${app.id}" aria-label="上传${esc(app.name)}图标"></div></div>`).join('');
@@ -93,14 +100,17 @@ function renderAppearance(){
  const sig=$('appearanceSignature');if(sig)sig.value=a.signature||'A little window into their world';
  document.querySelectorAll('[data-case-style]').forEach(b=>b.classList.toggle('selected',b.dataset.caseStyle===(a.caseStyle||'walnut')));
  const dyn=$('dynamicWallpaper');if(dyn)dyn.checked=a.dynamicWallpaper!==false;
- const blur=$('wallpaperBlur');if(blur)blur.value=String(a.wallpaperBlur||0);
- const brightness=$('wallpaperBrightness');if(brightness)brightness.value=String(a.wallpaperBrightness||1);
- const uploadName=$('wallpaperUploadName');if(uploadName)uploadName.textContent=a.wallpaperData?'已使用自定义壁纸':'选择一张图片';
- const overview=$('showOverview');if(overview)overview.checked=a.showOverview!==false;
+ const uploadName=$('wallpaperUploadName');if(uploadName)uploadName.textContent=a.wallpaperData?'已使用自定义壁纸':'尚未使用自定义壁纸';
+ const widgetReset=$('widgetPhotoReset');if(widgetReset)widgetReset.hidden=!a.homeWidgetImage;
  renderAppIconEditor();applyAppearance();
 }
+
 function setAppearance(key,value){data.appearance=data.appearance||emptyData().appearance;data.appearance[key]=value;if(key==='wallpaper'){data.appearance.dynamicWallpaper=false;data.appearance.wallpaperData='';}if(key==='dynamicWallpaper'&&value)data.appearance.wallpaperData='';save();renderAppearance();toast('外观已保存');}
 function handleWallpaperUpload(file){if(!file)return;if(!file.type||!file.type.startsWith('image/')){toast('请选择图片文件');return}if(file.size>12*1024*1024){toast('图片太大，请选择 12 MB 以内的图片');return}const reader=new FileReader();reader.onerror=()=>toast('图片读取失败');reader.onload=()=>{const img=new Image();img.onerror=()=>toast('图片无法识别');img.onload=()=>{try{const max=1440,scale=Math.min(1,max/Math.max(img.width,img.height)),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0,canvas.width,canvas.height);const url=canvas.toDataURL('image/jpeg',.78);data.appearance=data.appearance||emptyData().appearance;data.appearance.wallpaperData=url;data.appearance.dynamicWallpaper=false;save();renderAppearance();toast('自定义壁纸已保存')}catch(e){toast('图片处理失败，请换一张图片')}};img.src=String(reader.result||'')};reader.readAsDataURL(file)}
+function handleHomeWidgetUpload(file){
+ if(!file)return;if(!file.type||!file.type.startsWith('image/')){toast('请选择图片文件');return}if(file.size>12*1024*1024){toast('图片太大，请选择 12 MB 以内的图片');return}
+ const reader=new FileReader();reader.onerror=()=>toast('照片读取失败');reader.onload=()=>{const img=new Image();img.onerror=()=>toast('照片无法识别');img.onload=()=>{try{const side=Math.min(img.width,img.height),sx=Math.round((img.width-side)/2),sy=Math.round((img.height-side)/2),max=640,scale=Math.min(1,max/side),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(side*scale));canvas.height=canvas.width;const ctx=canvas.getContext('2d');ctx.drawImage(img,sx,sy,side,side,0,0,canvas.width,canvas.height);data.appearance=data.appearance||emptyData().appearance;data.appearance.homeWidgetImage=canvas.toDataURL('image/jpeg',.82);save();renderAppearance();toast('桌面照片已保存')}catch(e){toast('照片处理失败，请换一张图片')}};img.src=String(reader.result||'')};reader.readAsDataURL(file);
+}
 function handleAppIconUpload(file,appId,input){
  if(!file)return;if(!file.type||!file.type.startsWith('image/')){toast('请选择图片文件');return}if(file.size>8*1024*1024){toast('图标图片请控制在 8 MB 以内');if(input)input.value='';return}
  const reader=new FileReader();reader.onerror=()=>toast('图标读取失败');reader.onload=()=>{const img=new Image();img.onerror=()=>toast('图标无法识别');img.onload=()=>{try{const max=192,scale=Math.min(1,max/Math.max(img.width,img.height)),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0,canvas.width,canvas.height);let url=canvas.toDataURL('image/webp',.82);if(!url.startsWith('data:image/webp'))url=canvas.toDataURL('image/png');data.appearance=data.appearance||emptyData().appearance;data.appearance.appIcons=data.appearance.appIcons||{};data.appearance.appIcons[appId]=url;save();renderAppIconEditor();applyAppearance();toast('APP 图标已更新')}catch(e){toast('图标处理失败，请换一张图片')}finally{if(input)input.value=''}};img.src=String(reader.result||'')};reader.readAsDataURL(file);
@@ -168,7 +178,7 @@ ${memory}`},{role:'user',content:prompt}],temperature:Number(cfg.temperature??0.
 
 function renderData(){
  if($('activityAll'))$('activityAll').innerHTML=activityMarkup(data.activities);
- $('statActivities').textContent=String(data.activities.length).padStart(2,'0');$('statUnread').textContent=String(data.messages.length+(data.mailItems||[]).filter(m=>!m.read).length).padStart(2,'0');$('statPhotos').textContent=String(data.photos.length).padStart(2,'0');
+ const statA=$('statActivities');if(statA)statA.textContent=String(data.activities.length).padStart(2,'0');const statU=$('statUnread');if(statU)statU.textContent=String(data.messages.length+(data.mailItems||[]).filter(m=>!m.read).length).padStart(2,'0');const statP=$('statPhotos');if(statP)statP.textContent=String(data.photos.length).padStart(2,'0');
  const ml=$('messageList');if(ml)ml.innerHTML=data.messages.map((x,i)=>`<button type="button" class="list-item message-thread" data-thread-index="${i}"><span class="list-avatar">▤</span><span class="list-main"><b>${esc(x.contactName||x.name||'联系人')}</b><p>${esc(x.preview||x.messages?.[x.messages.length-1]?.text||x.text||'')}</p></span><span class="thread-arrow">›</span></button>`).join('')||'<div class="empty">暂无聊天记录。</div>';
  if(ml)ml.querySelectorAll('[data-thread-index]').forEach(b=>b.addEventListener('click',()=>openChatThread(Number(b.dataset.threadIndex))));
  const cl=$('contactList');if(cl)cl.innerHTML=data.contacts.map(x=>row('♙',x.name,x.note||x.number,'',true)).join('')||'<div class="empty">暂无手机联系人。</div>';
@@ -284,7 +294,7 @@ ${characterMemory||'暂无额外记忆'}。`;
  }catch(e){toast('生成失败：'+(e.message||'请检查 API 配置'))}
  finally{button.disabled=false;button.classList.remove('loading');button.innerHTML='✧'}
 }
-const now=new Date();$('statusTime').textContent=now.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false});$('todayDate').textContent=now.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'2-digit'}).toUpperCase();
+renderHomeClock();setInterval(renderHomeClock,30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)renderHomeClock()});
 document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.view)));
 document.querySelectorAll('[data-home]').forEach(b=>b.addEventListener('click',()=>show('home')));
 document.querySelectorAll('[data-contacts]').forEach(b=>b.addEventListener('click',()=>{renderContacts();show('contacts')}));
@@ -308,11 +318,12 @@ function bindPhoneApps(){
  document.querySelectorAll('[data-icon-style]').forEach(b=>b.addEventListener('click',()=>setAppearance('iconStyle',b.dataset.iconStyle)));
  document.querySelectorAll('[data-case-style]').forEach(b=>b.addEventListener('click',()=>setAppearance('caseStyle',b.dataset.caseStyle)));
  $('dynamicWallpaper')?.addEventListener('change',e=>setAppearance('dynamicWallpaper',e.target.checked));
- $('showOverview')?.addEventListener('change',e=>setAppearance('showOverview',e.target.checked));
  $('appearanceSignature')?.addEventListener('change',e=>setAppearance('signature',e.target.value.slice(0,70)));
  $('wallpaperUpload')?.addEventListener('change',e=>handleWallpaperUpload(e.target.files?.[0]));
- $('wallpaperBlur')?.addEventListener('input',e=>setAppearance('wallpaperBlur',Number(e.target.value)));
- $('wallpaperBrightness')?.addEventListener('input',e=>setAppearance('wallpaperBrightness',Number(e.target.value)));
+ $('homeWidgetPhotoUpload')?.addEventListener('change',e=>{handleHomeWidgetUpload(e.target.files?.[0]);e.target.value=''});
+ $('homePhotoWidget')?.addEventListener('click',()=> $('homeWidgetPhotoUpload')?.click());
+ $('widgetPhotoChoose')?.addEventListener('click',()=> $('homeWidgetPhotoUpload')?.click());
+ $('widgetPhotoReset')?.addEventListener('click',()=>{data.appearance=data.appearance||emptyData().appearance;data.appearance.homeWidgetImage='';save();renderAppearance();toast('已恢复默认照片格')});
  $('clearCustomWallpaper')?.addEventListener('click',()=>setAppearance('wallpaperData',''));
  $('appIconEditor')?.addEventListener('click',e=>{const upload=e.target.closest('[data-icon-upload]');if(upload){const item=upload.closest('.app-icon-edit-item');item?.querySelector('input[data-icon-file]')?.click();return}const reset=e.target.closest('[data-icon-reset]');if(reset){const id=reset.dataset.iconReset;data.appearance=data.appearance||emptyData().appearance;data.appearance.appIcons=data.appearance.appIcons||{};delete data.appearance.appIcons[id];save();renderAppIconEditor();applyAppearance();toast('已恢复默认图标')}});
  $('appIconEditor')?.addEventListener('change',e=>{const input=e.target.closest('input[data-icon-file]');if(input&&input.files?.[0])handleAppIconUpload(input.files[0],input.dataset.iconFile,input)});
