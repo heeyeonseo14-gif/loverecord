@@ -1,4 +1,4 @@
-/* LOVE RECORD V32 · Refined lifelike doll characters and articulated seating */
+/* LOVE RECORD V33 · Cute stylised chibi characters with compact proportions */
 (function(){
 'use strict';
 const THREE_CDN='https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js';
@@ -282,165 +282,163 @@ function dollSphere(radius,material,x,y,z,group,scale){
 function createDollCharacter(kind,appearance={}){
  const female=kind==='you';
  const look={outfit:female?'sage-dress':'cream-shirt',hair:female?'bob':'fluffy',skin:'warm',...(appearance||{})};
- const skinTones={
-  ivory:{base:0xf4d9c8,light:0xffe9dc,shadow:0xdcae99,blush:0xe8a8a0},
-  warm:{base:female?0xefc5a9:0xe5b99e,light:female?0xf8d8c1:0xf2cdb5,shadow:0xd5a18a,blush:0xe9a39b},
-  honey:{base:0xc88d69,light:0xe0ad87,shadow:0xa96d50,blush:0xc77f70}
+ const tones={
+  ivory:{base:0xf5dfd1,light:0xffeee4,shadow:0xd9aa98,blush:0xeaa9a5},
+  warm:{base:female?0xf0c9b2:0xe7bea7,light:female?0xf9ddcc:0xf2d1bf,shadow:0xd6a38f,blush:0xe9a09d},
+  honey:{base:0xd39a76,light:0xe8b894,shadow:0xac7255,blush:0xc98076}
  };
- const tone=skinTones[look.skin]||skinTones.warm;
- const femaleOutfits={
-  'sage-dress':{body:0x8fa184,lower:0xf2e7d5,sleeve:0x8fa184,pants:0x8c987e,trim:0xd8c1a2,shoe:0x725746,bottom:'dress'},
-  'rose-dress':{body:0xc58e8d,lower:0xf4deda,sleeve:0xc58e8d,pants:0x9b806f,trim:0xe7c2b6,shoe:0x795b50,bottom:'dress'},
-  'blue-dress':{body:0x8ca9b7,lower:0xe5edf0,sleeve:0x8ca9b7,pants:0x8299a6,trim:0xc4d5dc,shoe:0x685b52,bottom:'dress'},
-  'cream-dress':{body:0xc4b69e,lower:0xf5eedf,sleeve:0xc4b69e,pants:0xa89a83,trim:0xd7c9b0,shoe:0x80644c,bottom:'dress'},
-  'sage-shorts':{body:0xf1e8d9,lower:0x91a184,sleeve:0x91a184,pants:0x8c987e,trim:0xd8c1a2,shoe:0x725746,bottom:'shorts'},
-  'denim-shorts':{body:0xf5ead8,lower:0x7896aa,sleeve:0xf5ead8,pants:0x8c987e,trim:0xe4d4bb,shoe:0x725746,bottom:'shorts'},
-  'rose-shorts':{body:0xc58e8d,lower:0xe7c8c1,sleeve:0xc58e8d,pants:0x9b806f,trim:0xf0ddd1,shoe:0x795b50,bottom:'shorts'},
-  'linen-trousers':{body:0xe3d7c5,lower:0xcab99f,sleeve:0xe3d7c5,pants:0xcab99f,trim:0xb79c7e,shoe:0x80644c,bottom:'trousers'},
-  'sage-overalls':{body:0xf0e5d4,lower:0x82977a,sleeve:0xf0e5d4,pants:0x82977a,trim:0xd9c4a7,shoe:0x725746,bottom:'overalls'}
+ const tone=tones[look.skin]||tones.warm;
+ const femaleFits={
+  'sage-dress':{top:0x91a184,bottom:0xf2e7d5,sleeve:0x91a184,pants:0x8c987e,trim:0xd8c1a2,shoe:0x725746,bottomType:'dress'},
+  'rose-dress':{top:0xc58e8d,bottom:0xf4deda,sleeve:0xc58e8d,pants:0x9b806f,trim:0xe7c2b6,shoe:0x795b50,bottomType:'dress'},
+  'blue-dress':{top:0x8ca9b7,bottom:0xe5edf0,sleeve:0x8ca9b7,pants:0x8299a6,trim:0xc4d5dc,shoe:0x685b52,bottomType:'dress'},
+  'cream-dress':{top:0xc4b69e,bottom:0xf5eedf,sleeve:0xc4b69e,pants:0xa89a83,trim:0xd7c9b0,shoe:0x80644c,bottomType:'dress'},
+  'sage-shorts':{top:0xf1e8d9,bottom:0x91a184,sleeve:0xf1e8d9,pants:0x91a184,trim:0xd8c1a2,shoe:0x725746,bottomType:'shorts'},
+  'denim-shorts':{top:0xf5ead8,bottom:0x7896aa,sleeve:0xf5ead8,pants:0x7896aa,trim:0xe4d4bb,shoe:0x725746,bottomType:'shorts'},
+  'rose-shorts':{top:0xc58e8d,bottom:0xe7c8c1,sleeve:0xc58e8d,pants:0xe7c8c1,trim:0xf0ddd1,shoe:0x795b50,bottomType:'shorts'},
+  'linen-trousers':{top:0xe3d7c5,bottom:0xcab99f,sleeve:0xe3d7c5,pants:0xcab99f,trim:0xb79c7e,shoe:0x80644c,bottomType:'trousers'},
+  'sage-overalls':{top:0xf0e5d4,bottom:0x82977a,sleeve:0xf0e5d4,pants:0x82977a,trim:0xd9c4a7,shoe:0x725746,bottomType:'overalls'}
  };
- const maleOutfits={
-  'cream-shirt':{body:0xe9dfcf,lower:0xe9dfcf,sleeve:0xe9dfcf,pants:0x7d9278,trim:0xcbb99d,shoe:0x725746,bottom:'trousers'},
-  'sage-shirt':{body:0x91a184,lower:0x91a184,sleeve:0x91a184,pants:0x647c67,trim:0xd2c5a8,shoe:0x725746,bottom:'trousers'},
-  'blue-shirt':{body:0x8ca9b7,lower:0x8ca9b7,sleeve:0x8ca9b7,pants:0x657d8b,trim:0xd2dce0,shoe:0x665548,bottom:'trousers'},
-  'terracotta-shirt':{body:0xbd8971,lower:0xbd8971,sleeve:0xbd8971,pants:0x746e60,trim:0xe0c4a8,shoe:0x6e5140,bottom:'trousers'}
+ const maleFits={
+  'cream-shirt':{top:0xe9dfcf,bottom:0xe9dfcf,sleeve:0xe9dfcf,pants:0x7d9278,trim:0xcbb99d,shoe:0x725746,bottomType:'trousers'},
+  'sage-shirt':{top:0x91a184,bottom:0x91a184,sleeve:0x91a184,pants:0x647c67,trim:0xd2c5a8,shoe:0x725746,bottomType:'trousers'},
+  'blue-shirt':{top:0x8ca9b7,bottom:0x8ca9b7,sleeve:0x8ca9b7,pants:0x657d8b,trim:0xd2dce0,shoe:0x665548,bottomType:'trousers'},
+  'terracotta-shirt':{top:0xbd8971,bottom:0xbd8971,sleeve:0xbd8971,pants:0x746e60,trim:0xe0c4a8,shoe:0x6e5140,bottomType:'trousers'}
  };
- const outfit=(female?femaleOutfits:maleOutfits)[look.outfit]||(female?femaleOutfits['sage-dress']:maleOutfits['cream-shirt']);
+ const outfit=(female?femaleFits:maleFits)[look.outfit]||(female?femaleFits['sage-dress']:maleFits['cream-shirt']);
  const root=new THREE.Group();root.userData.isFarmDoll=true;root.userData.kind=kind;
- const skin=dollMaterial(tone.base,.78),skinLight=dollMaterial(tone.light,.72),skinShadow=dollMaterial(tone.shadow,.82);
- const hair=dollMaterial(female?0x674632:0x443128,.62),hairLight=dollMaterial(female?0x8a6044:0x654936,.58),hairDark=dollMaterial(female?0x4f3528:0x30231e,.72);
- const bodyMat=dollMaterial(outfit.body,.9),lowerMat=dollMaterial(outfit.lower,.92),sleeveMat=dollMaterial(outfit.sleeve,.9),trim=dollMaterial(outfit.trim,.82),trouser=dollMaterial(outfit.pants,.92);
- const shoe=dollMaterial(outfit.shoe,.78),sole=dollMaterial(0xf0e5d4,.9),stitch=dollMaterial(0xf7eddf,.94);
- const eyeWhite=dollMaterial(0xfff5eb,.45),iris=dollMaterial(female?0x55392e:0x493329,.34),pupil=dollMaterial(0x211b19,.28),glint=new THREE.MeshBasicMaterial({color:0xffffff});
- const brow=dollMaterial(female?0x76533e:0x49352c,.88),lip=dollMaterial(female?0xb96e73:0xa96c61,.6);
- const blush=new THREE.MeshStandardMaterial({color:tone.blush,roughness:.92,transparent:true,opacity:.22,depthWrite:false});
+ const skin=dollMaterial(tone.base,.84),skinLight=dollMaterial(tone.light,.82),skinShadow=dollMaterial(tone.shadow,.88);
+ const hair=dollMaterial(female?0x765039:0x49352c,.74),hairLight=dollMaterial(female?0x966a4c:0x684b3a,.72),hairDark=dollMaterial(female?0x563a2b:0x35251f,.8);
+ const topMat=dollMaterial(outfit.top,.9),bottomMat=dollMaterial(outfit.bottom,.92),sleeveMat=dollMaterial(outfit.sleeve,.9),trim=dollMaterial(outfit.trim,.86),trousers=dollMaterial(outfit.pants,.92);
+ const shoe=dollMaterial(outfit.shoe,.82),sole=dollMaterial(0xf4e9dc,.94),eyeWhite=dollMaterial(0xfff8f1,.42),iris=dollMaterial(female?0x684431:0x51382d,.38),pupil=new THREE.MeshBasicMaterial({color:0x211b19}),glint=new THREE.MeshBasicMaterial({color:0xffffff});
+ const brow=dollMaterial(female?0x76533e:0x49352c,.9),lip=dollMaterial(female?0xb96e78:0xa96c61,.76);
+ const blush=new THREE.MeshBasicMaterial({color:tone.blush,transparent:true,opacity:.20,depthWrite:false});
+ const mesh=(geo,material,group)=>{const m=new THREE.Mesh(geo,material);m.castShadow=true;m.receiveShadow=true;group.add(m);return m};
+ const lathe=(profile,material,group)=>mesh(new THREE.LatheGeometry(profile.map(p=>new THREE.Vector2(p[0],p[1])),48),material,group);
+ const ellipsoid=(material,x,y,z,sx,sy,sz,group,segments=32)=>dollSphere(1,material,x,y,z,group,[sx,sy,sz]);
+ const tube=(points,radius,material,group)=>dollTube(points,radius,material,group,24);
  const body=new THREE.Group();root.add(body);
- // Tailored torso: a smooth lathed silhouette with a narrower waist and natural shoulders.
- const torsoProfile=[[0,.60],[.18,.60],[.225,.64],[.245,.74],[.285,.91],[.305,1.09],[.29,1.20],[.235,1.29],[.13,1.34],[0,1.34]].map(p=>new THREE.Vector2(p[0],p[1]));
- const torso=new THREE.Mesh(new THREE.LatheGeometry(torsoProfile,48),bodyMat);torso.castShadow=true;torso.receiveShadow=true;body.add(torso);
- // Outfit details: neckline, front seam, fine piping and a small pocket.
+ // Compact chibi torso: a shaped waist and shoulders, never a round ball or oversized chest.
+ lathe([[0,.47],[.13,.47],[.17,.50],[.175,.58],[.19,.75],[.225,.91],[.215,1.00],[.14,1.045],[0,1.045]],topMat,body);
+ // Small collar / neckline and a little central detail.
+ tube([[-.09,1.00,.145],[-.045,.965,.19],[0,.955,.196],[.045,.965,.19],[.09,1.00,.145]],.012,trim,body);
  if(female){
-  dollTube([[-.11,1.285,.172],[-.06,1.245,.218],[0,1.23,.225],[.06,1.245,.218],[.11,1.285,.172]],.018,trim,body,18);
-  if(outfit.bottom==='dress'){
-   const skirtProfile=[[0,.47],[.25,.47],[.31,.51],[.37,.65],[.405,.82],[.37,.91],[.28,.93],[0,.93]].map(p=>new THREE.Vector2(p[0],p[1]));
-   const skirt=new THREE.Mesh(new THREE.LatheGeometry(skirtProfile,48),lowerMat);skirt.castShadow=true;skirt.receiveShadow=true;body.add(skirt);
-   const hem=new THREE.Mesh(new THREE.TorusGeometry(.397,.012,8,64),trim);hem.rotation.x=Math.PI/2;hem.position.y=.49;body.add(hem);
-   const waist=new THREE.Mesh(new THREE.TorusGeometry(.25,.012,8,48),trim);waist.rotation.x=Math.PI/2;waist.position.y=.91;body.add(waist);
+  if(outfit.bottomType==='dress'){
+   lathe([[0,.43],[.19,.43],[.235,.46],[.30,.58],[.33,.73],[.30,.79],[.22,.80],[0,.80]],bottomMat,body);
+   const hem=mesh(new THREE.TorusGeometry(.30,.009,8,56),trim,body);hem.rotation.x=Math.PI/2;hem.position.y=.46;
+   const waist=mesh(new THREE.TorusGeometry(.178,.009,8,48),trim,body);waist.rotation.x=Math.PI/2;waist.position.y=.79;
   }else{
-   dollSphere(.235,lowerMat,0,.61,0,body,[1.08,.62,.92]);
-   for(const x of [-.12,.12]){
-    const shortsLeg=dollSphere(.112,lowerMat,x,.49,.015,body,[1,.8,.95]);
-    const hem=new THREE.Mesh(new THREE.TorusGeometry(.09,.009,6,32),trim);hem.rotation.x=Math.PI/2;hem.position.set(x,.425,.015);hem.scale.set(1.1,1,.88);body.add(hem);
-   }
-   if(outfit.bottom==='overalls'){
-    roundedBox(.34,.33,.07,.06,lowerMat,0,.96,.205,body);
-    for(const x of [-.13,.13]){const strap=roundedBox(.055,.37,.055,.025,lowerMat,x,1.12,.205,body);strap.rotation.z=x<0?-.08:.08;dollSphere(.018,trim,x,1.00,.251,body,[1,1,.4]);}
-    roundedBox(.13,.12,.018,.025,trim,0,.72,.222,body);
+   // Clearly separated shorts / trousers legs with a neat waistband.
+   const waist=mesh(new THREE.TorusGeometry(.18,.013,8,48),trim,body);waist.rotation.x=Math.PI/2;waist.position.y=.52;
+   if(outfit.bottomType==='overalls'){
+    roundedBox(.29,.27,.055,.045,bottomMat,0,.75,.165,body);
+    for(const x of [-.105,.105]){const strap=roundedBox(.045,.34,.045,.018,bottomMat,x,.91,.17,body);strap.rotation.z=x<0?-.07:.07;dollSphere(.012,trim,x,.77,.202,body,[1,1,.5]);}
+    roundedBox(.11,.10,.012,.016,trim,0,.64,.202,body);
    }
   }
  }else{
-  // Shirt hem and a small placket with buttons, avoiding the old oversized chest blobs.
-  const hem=new THREE.Mesh(new THREE.TorusGeometry(.245,.012,7,48),trim);hem.rotation.x=Math.PI/2;hem.position.y=.68;body.add(hem);
-  dollTube([[0,1.27,.16],[0,1.12,.245],[0,.96,.27]],.009,trim,body,16);
-  for(const y of [.99,1.10,1.21])dollSphere(.012,trim,0,y,.27,body,[1,1,.45]);
-  roundedBox(.11,.17,.018,.018,trim,-.17,1.04,.19,body);
+  const placket=mesh(new THREE.BoxGeometry(.012,.23,.012),trim,body);placket.position.set(0,.82,.197);
+  for(const y of [.75,.84,.93])dollSphere(.009,trim,0,y,.205,body,[1,1,.55]);
+  roundedBox(.09,.09,.014,.012,trim,-.13,.83,.17,body);
  }
- // Neck and a subtle collarbone transition.
- capsuleMesh(.078,.13,skin,body,0,1.385,0);
- dollTube([[-.12,1.30,.15],[0,1.265,.205],[.12,1.30,.15]],.012,skinLight,body,18);
- // Face pivot supports subtle head turns and nods during idle.
- const head=new THREE.Group();head.position.set(0,1.59,0);body.add(head);
- const face=dollSphere(.276,skinLight,0,.16,.008,head,[.91,1.12,.88]);
- // Ears with inner warmth.
+ // Neck is short and subtle, leaving room for the oversized stylised head.
+ capsuleMesh(.055,.075,skin,body,0,1.06,0);
+ // Large but tapered face: narrow chin, soft cheek width, gently flattened forehead.
+ const head=new THREE.Group();head.position.set(0,1.115,0);body.add(head);
+ const headProfile=[[0,-.355],[.095,-.345],[.16,-.30],[.215,-.22],[.255,-.10],[.272,.035],[.263,.17],[.225,.285],[.15,.355],[.075,.38],[0,.382]];
+ const face=lathe(headProfile,skinLight,head);face.position.z=0;
+ // A subtle warm ear shape, tucked within the cheek silhouette.
  for(const side of [-1,1]){
-  dollSphere(.061,skin,side*.252,.15,0,head,[.67,.95,.55]);
-  dollSphere(.027,skinShadow,side*.268,.15,.025,head,[.55,.8,.36]);
+  ellipsoid(skin,side*.262,-.005,.012,.043,.072,.035,head);
+  ellipsoid(skinShadow,side*.273,-.006,.038,.018,.037,.012,head);
  }
- const eyeGroups=[];
- for(const x of [-.096,.096]){
-  const eg=new THREE.Group();eg.position.set(x,.205,.232);head.add(eg);
-  dollSphere(.047,eyeWhite,0,0,0,eg,[1,.82,.46]);
-  dollSphere(.027,iris,0,-.003,.019,eg,[.92,1,.48]);
-  dollSphere(.015,pupil,0,-.003,.031,eg,[1,1,.5]);
-  dollSphere(.008,glint,-.008,.011,.039,eg,[1,1,.45]);
-  dollSphere(.0035,glint,.009,-.009,.039,eg,[1,1,.4]);
-  dollTube([[-.05,.018,.01],[-.027,.037,.023],[0,.041,.027],[.03,.032,.02],[.05,.012,.008]],.007,brow,eg,16);
-  // Upper eyelid and two fine outer lashes.
-  dollTube([[-.052,.017,.032],[-.028,.045,.035],[0,.052,.035],[.03,.039,.03],[.052,.012,.022]],.009,skinShadow,eg,18);
-  dollTube([[.032,.033,.025],[.05,.049,.027],[.061,.052,.023]],.004,brow,eg,8);
-  eyeGroups.push(eg);
+ const eyes=[];
+ for(const x of [-.093,.093]){
+  const eye=new THREE.Group();eye.position.set(x,.025,.236);head.add(eye);
+  ellipsoid(eyeWhite,0,0,0,.060,.071,.025,eye);
+  ellipsoid(iris,0,-.008,.019,.036,.045,.014,eye);
+  ellipsoid(pupil,0,-.01,.029,.021,.030,.009,eye);
+  ellipsoid(glint,-.012,.012,.038,.010,.014,.006,eye);
+  ellipsoid(glint,.013,-.020,.038,.005,.007,.004,eye);
+  tube([[-.062,.012,.006],[-.04,.058,.018],[0,.071,.022],[.04,.058,.018],[.062,.012,.006]],.006,brow,eye);
+  tube([[-.059,.018,.022],[-.035,.075,.026],[.01,.079,.026],[.052,.04,.02]],.008,skinShadow,eye);
+  eyes.push(eye);
  }
- // Natural nose bridge, soft tip, cheek tint and a small curved smile.
- capsuleMesh(.012,.048,skin,head,0,.135,.246);
- dollSphere(.025,skinLight,0,.112,.256,head,[.85,.72,.68]);
- for(const x of [-.145,.145])dollSphere(.045,blush,x,.075,.194,head,[1.12,.55,.18]);
- dollTube([[-.058,.045,.235],[-.028,.028,.247],[0,.025,.251],[.03,.029,.247],[.058,.045,.235]],.009,lip,head,20);
- dollTube([[-.027,.018,.248],[0,.013,.253],[.027,.018,.248]],.006,skinShadow,head,12);
- // Hair cap and back mass follow the skull; individual curved locks create a softer silhouette.
+ // Tiny button nose and a fine, friendly smile keep the face expressive, not uncanny.
+ ellipsoid(skin,0,-.075,.263,.018,.024,.014,head);
+ tube([[-.045,-.145,.239],[-.025,-.16,.251],[0,-.164,.255],[.025,-.16,.251],[.045,-.145,.239]],.007,lip,head);
+ for(const x of [-.145,.145])ellipsoid(blush,x,-.092,.202,.045,.022,.009,head);
+ // Hair cap is a fitted shell; small layered locks are attached to the skull rather than floating spheres.
  const hairStyle=look.hair;
+ ellipsoid(hair,0,.315,-.035,.282,.17,.254,head);
+ ellipsoid(hairDark,0,.045,-.155,.245,.255,.108,head);
  if(female){
-  dollSphere(.278,hair,0,.365,-.035,head,[1.03,.68,.93]);
-  dollSphere(.254,hairDark,0,.145,-.155,head,[1.02,1.02,.62]);
-  const isLong=hairStyle==='long',isPony=hairStyle==='ponytail',isBun=hairStyle==='bun';
-  const bottomY=isLong?-.12:(isBun?.03:-.005),lockLen=isLong?.62:(isBun?.20:.29);
+  const long=hairStyle==='long',pony=hairStyle==='ponytail',bun=hairStyle==='bun';
+  const sideBottom=long?-.48:(bun?-.10:-.24);
   for(const side of [-1,1]){
    const x=side*.235;
-   const lock=capsuleMesh(.055,lockLen,hair,head,x,bottomY+lockLen*.48,-.035);
-   lock.rotation.z=side*-.035;
-   dollSphere(.055,hairLight,x,bottomY-.02,-.035,head,[.95,.72,.92]);
-   dollTube([[x, .30,.02],[x+side*.012,.18,.06],[x+side*.018,.02,.035],[x-side*.008,bottomY+.035,-.005]],.008,hairLight,head,20);
+   const lock=capsuleMesh(.043,Math.max(.12,.30+(sideBottom+.24)),hair,head,x,(.15+sideBottom)/2,-.035);
+   lock.rotation.z=side*.035;
+   tube([[side*.22,.28,.05],[side*.25,.15,.08],[side*.255,-.08,.04],[side*.24,sideBottom,-.015]],.009,hairLight,head);
   }
-  // Layered fringe sweeps diagonally across the forehead without cutting into the face.
-  dollSphere(.19,hairLight,-.055,.355,.194,head,[1.12,.31,.34]).rotation.z=-.14;
-  dollTube([[-.20,.40,.13],[-.12,.34,.205],[-.035,.31,.234],[.07,.335,.205],[.17,.39,.13]],.014,hairDark,head,24);
-  dollTube([[-.15,.415,.155],[-.075,.37,.218],[.02,.35,.231],[.12,.385,.18]],.008,hairLight,head,20);
-  if(isPony){
-   const pony=dollTube([[.12,.22,-.19],[.19,.08,-.25],[.21,-.14,-.27],[.18,-.34,-.22]],.071,hair,head,28);
-   dollSphere(.055,hairLight,.13,.20,-.20,head,[1,.8,.75]);
+  // Swept bangs: separate curved locks with visible spacing, not a heavy helmet fringe.
+  tube([[-.225,.255,.12],[-.15,.20,.215],[-.04,.175,.247],[.075,.19,.225],[.19,.255,.15]],.047,hair,head);
+  tube([[-.15,.29,.13],[-.09,.245,.216],[.015,.225,.244],[.11,.25,.206]],.012,hairLight,head);
+  tube([[-.19,.30,.115],[-.13,.265,.195],[-.045,.245,.23]],.008,hairDark,head);
+  if(pony){
+   ellipsoid(hairLight,.16,.12,-.19,.045,.055,.04,head);
+   tube([[.16,.10,-.18],[.22,-.03,-.23],[.25,-.22,-.21],[.22,-.42,-.15]],.052,hair,head);
+   tube([[.19,-.02,-.20],[.23,-.20,-.19],[.21,-.37,-.14]],.008,hairLight,head);
   }
-  if(isBun){dollSphere(.13,hair,0,.56,-.19,head,[1,.85,.92]);dollSphere(.07,hairLight,.02,.59,-.20,head,[1,.8,.9]);}
+  if(bun){ellipsoid(hair,0,.47,-.15,.12,.105,.11,head);ellipsoid(hairLight,.02,.50,-.14,.07,.035,.07,head);}
  }else{
-  dollSphere(.284,hair,0,.365,-.04,head,[1.02,.63,.91]);
-  dollSphere(.25,hairDark,0,.13,-.16,head,[1,.95,.58]);
   const sidepart=hairStyle==='sidepart',short=hairStyle==='short',long=hairStyle==='long';
-  const count=short?4:5;
-  for(let i=0;i<count;i++){
-   const x=(i-(count-1)/2)*.083;
-   const y=.42+(i%2)*.025,z=.165+(i%3)*.008;
-   const tuft=dollSphere(short?.064:.075,hairLight,x,y,z,head,[1.15,.38,.62]);tuft.rotation.z=(i-(count-1)/2)*-.07+(sidepart?.12:0);
+  for(const side of [-1,1]){
+   const lock=capsuleMesh(.038,long?.35:.22,hair,head,side*.235,long?-.12:-.015,-.06);lock.rotation.z=side*-.035;
   }
-  dollTube([[-.20,.40,.14],[-.10,.34,.22],[.015,.32,.24],[.13,.36,.20],[.22,.42,.12]],.012,hairDark,head,24);
-  if(sidepart){dollSphere(.145,hairLight,.075,.43,.19,head,[1.15,.3,.38]).rotation.z=-.22;}
-  if(long){for(const side of [-1,1])capsuleMesh(.052,.38,hair,head,side*.225,-.005,-.14).rotation.z=side*-.04;}
+  // Distinct short fringe swept sideways with several fine locks.
+  tube([[-.22,.24,.12],[-.13,.19,.218],[.015,.17,.245],[.16,.205,.19],[.23,.25,.10]],.044,hair,head);
+  tube([[-.11,.29,.12],[-.04,.245,.22],[.075,.23,.223],[.18,.275,.13]],.012,hairLight,head);
+  tube([[-.18,.285,.10],[-.10,.255,.19],[-.02,.24,.226]],.008,hairDark,head);
+  if(sidepart)tube([[.04,.34,.08],[.10,.30,.18],[.18,.27,.15]],.05,hairLight,head);
+  if(long)for(const side of [-1,1])tube([[side*.22,.15,-.12],[side*.24,-.04,-.15],[side*.22,-.22,-.11]],.043,hair,head);
  }
- // Legs are articulated at hips and knees; this prevents the rigid plank-like sitting pose.
- const legs=[];
- for(const x of [-.125,.125]){
-  const hip=new THREE.Group();hip.position.set(x,.55,0);body.add(hip);
-  const legMat=(female&&['shorts','overalls'].includes(outfit.bottom))?skin:(female&&outfit.bottom==='dress'?skin:trouser);
-  capsuleMesh(.077,.21,legMat,hip,0,-.115,0);
-  const knee=new THREE.Group();knee.position.set(0,-.21,0);hip.add(knee);
-  capsuleMesh(.066,.22,legMat,knee,0,-.115,0);
-  // Soft ankle, shoe upper and a subtly contrasting sole.
-  dollSphere(.067,skin,0,-.235,.005,knee,[.92,.75,.95]);
-  dollSphere(.098,shoe,0,-.285,.065,knee,[1.0,.72,1.42]);
-  dollSphere(.099,sole,0,-.335,.075,knee,[1.0,.16,1.4]);
-  hip.userData.knee=knee;legs.push(hip);
- }
- // Sleeves taper toward the wrist; fingers are small, separated details rather than mittens.
+ // Arms: short, tapered sleeves and small hands, avoiding the old cylindrical shoulder stubs.
  const arms=[];
  for(const side of [-1,1]){
-  const arm=new THREE.Group();arm.position.set(side*.285,1.205,0);body.add(arm);
-  const upper=capsuleMesh(.087,.27,sleeveMat,arm,side*.018,-.145,0);upper.rotation.z=side*-.12;
-  const cuff=new THREE.Mesh(new THREE.TorusGeometry(.061,.009,6,24),trim);cuff.rotation.x=Math.PI/2;cuff.position.set(side*.035,-.29,.005);arm.add(cuff);
-  capsuleMesh(.056,.22,skin,arm,side*.043,-.405,.018).rotation.z=side*-.06;
-  dollSphere(.061,skin,side*.048,-.535,.032,arm,[.9,.95,.84]);
-  for(let f=0;f<3;f++)capsuleMesh(.011,.055,skin,arm,side*.048+(f-1)*.022,-.575,.06);
+  const arm=new THREE.Group();arm.position.set(side*.218,.94,0);body.add(arm);
+  capsuleMesh(.055,.19,sleeveMat,arm,side*.012,-.115,0).rotation.z=side*-.08;
+  const cuff=mesh(new THREE.TorusGeometry(.043,.007,6,20),trim,arm);cuff.rotation.x=Math.PI/2;cuff.position.set(side*.018,-.205,.006);
+  capsuleMesh(.037,.19,skin,arm,side*.025,-.30,.012).rotation.z=side*-.05;
+  ellipsoid(skin,side*.027,-.405,.025,.042,.049,.035,arm);
   arms.push(arm);
  }
- // Accessory-like fabric details and soft seam highlights.
+ // Tiny legs and shoes keep the silhouette compact; the knee pivots are retained for sit/stand animation.
+ const legs=[];
+ for(const x of [-.092,.092]){
+  const hip=new THREE.Group();hip.position.set(x,.47,0);body.add(hip);
+  const upperMat=outfit.bottomType==='dress'?skin:(outfit.bottomType==='shorts'?trousers:bottomMat);
+  capsuleMesh(.052,.16,upperMat,hip,0,-.09,0);
+  const knee=new THREE.Group();knee.position.set(0,-.17,0);hip.add(knee);
+  const lowerMat=outfit.bottomType==='trousers'||outfit.bottomType==='overalls'?trousers:skin;
+  capsuleMesh(.047,.17,lowerMat,knee,0,-.09,0);
+  ellipsoid(skin,0,-.19,.005,.047,.035,.045,knee);
+  // Rounded Mary Jane / casual shoe, with a clear little sole.
+  ellipsoid(shoe,0,-.245,.055,.078,.052,.115,knee);
+  ellipsoid(sole,0,-.286,.06,.079,.012,.116,knee);
+  if(female&&outfit.bottomType==='shorts'){
+   // A fine cuff marks the short hem clearly above the knee.
+   const cuff=mesh(new THREE.TorusGeometry(.047,.006,6,24),trim,hip);cuff.rotation.x=Math.PI/2;cuff.position.y=-.16;
+  }
+  hip.userData.knee=knee;legs.push(hip);
+ }
+ // Root accessories: tiny hair clip and outfit stitching add personality without clutter.
+ if(female){
+  ellipsoid(trim,.205,.20,.125,.035,.045,.018,head);
+  ellipsoid(hairLight,.205,.20,.137,.012,.032,.008,head);
+ }
  root.userData.look={outfit:look.outfit,hair:look.hair,skin:look.skin};
- root.userData.motion={body,head,arms,legs,eyes:eyeGroups,phase:Math.random()*6.28,blinkAt:performance.now()+1800+Math.random()*2600,blinkUntil:0};
+ root.userData.motion={body,head,arms,legs,eyes,phase:Math.random()*6.28,blinkAt:performance.now()+1500+Math.random()*2200,blinkUntil:0};
  root.userData.isSitting=false;root.userData.motionAction=null;root.userData.sitBodyOffset=.28;
  return root;
 }
@@ -449,7 +447,7 @@ function addFarmDolls(state){
  const you=createDollCharacter('you',looks.you||{}),xu=createDollCharacter('xu',looks.xu||{});
  you.position.set(-.72,0,1.72);you.rotation.y=-.12;you.userData.homePosition=you.position.clone();you.userData.homeRotation=you.rotation.y;
  xu.position.set(.78,0,1.48);xu.rotation.y=.10;xu.userData.homePosition=xu.position.clone();xu.userData.homeRotation=xu.rotation.y;
- you.scale.setScalar(.88);xu.scale.setScalar(.91);
+ you.scale.setScalar(.96);xu.scale.setScalar(.98);
  active.scene.add(you,xu);dolls.push(you,xu);active.characters=dolls;
 }
 
@@ -536,7 +534,7 @@ function startFurnitureAction(obj,choice){
   const z=bed?.43:(sofa?.12:.02);
   const rootLift=.025;
   const seatTop=bed?1.055:(sofa?.898:(type==='chairbal'?.80:.88));
-  const sitOffset=Math.max(.12,seatTop-.60-rootLift);
+  const sitOffset=Math.max(.12,seatTop-.47-rootLift);
   const seat=obj.localToWorld(new THREE.Vector3(x,rootLift,z));
   startCharacterWalk(ch,seat,yaw,sitOffset);
  });
