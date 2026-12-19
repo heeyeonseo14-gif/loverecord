@@ -240,6 +240,93 @@ body[data-icon-style="glass"] .app-icon:not(.has-custom-image){background:rgba(2
 @media(max-width:760px){.screen{padding:24px 20px calc(96px + env(safe-area-inset-bottom))!important;}.home-widgets{gap:16px!important;margin-bottom:27px!important;}.time-widget-clock{font-size:clamp(58px,16vw,70px)!important;}.photo-widget-grid{gap:12px!important;}.photo-widget{border-radius:9px!important;}.app-grid{gap:22px 10px!important;padding:14px 0 22px!important;}.app-icon{width:66px!important;height:66px!important;border-radius:21px!important;}}
 @media(max-width:360px){.app-icon{width:60px!important;height:60px!important;}.app-grid{gap:18px 7px!important;}}
 </style>
+
+<style id="checkin-v51-translucent-phone-refine">
+/* V51: hide image placeholders robustly after a photo is uploaded. */
+.photo-widget.has-photo .photo-widget-empty,
+.photo-widget-empty[hidden]{display:none!important;visibility:hidden!important;}
+.photo-widget:not(.has-photo) .photo-widget-empty{display:flex!important;}
+
+/* V51: replace opaque brown panels with the translucent location-card material. */
+.phone .screen .view.active :is(
+  .glass,.side-card,.browser-entry,.xhs-entry,.list-card,.note,.activity,.music,
+  .appearance-preview,.setting-group,.app-icon-edit-item,.choice-card,
+  .mail-detail,.mail-character-reply,.mail-no-reply,
+  .place-card,.delivery-card,.shop-card,.order-row,.wishlist-row,
+  .delivery-banner,.shopping-banner
+){
+  background:rgba(126,120,114,.58)!important;
+  background-image:none!important;
+  border-color:rgba(246,239,229,.38)!important;
+  box-shadow:0 9px 26px rgba(17,12,8,.10),inset 0 1px 0 rgba(255,255,255,.17)!important;
+  -webkit-backdrop-filter:blur(13px) saturate(118%)!important;
+  backdrop-filter:blur(13px) saturate(118%)!important;
+}
+.phone .screen .view.active .mail-character-reply,
+.phone .screen .view.active .mail-no-reply{background:rgba(126,120,114,.52)!important;}
+.phone .screen .view.active .app-icon-edit-preview,
+.phone .screen .view.active .place-icon,
+.phone .screen .view.active .delivery-emoji,
+.phone .screen .view.active .shop-emoji,
+.phone .screen .view.active .mail-mark,
+.phone .screen .view.active .list-avatar{
+  background:rgba(62,48,37,.62)!important;
+  border-color:rgba(246,239,229,.25)!important;
+}
+
+/* The appearance shortcut is part of the phone UI, not an extra desktop app. */
+#homeView{position:relative!important;}
+.home-appearance-button{
+  position:absolute;top:0;right:0;z-index:5;
+  width:42px;height:42px;border-radius:50%;
+  display:grid;place-items:center;
+  color:#ead8bd;background:rgba(126,120,114,.46);
+  border:1px solid rgba(246,239,229,.48);
+  box-shadow:0 5px 16px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.18);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+  font:24px/1 Georgia,serif;
+}
+.home-appearance-button:active{transform:scale(.94);}
+.home-widgets{padding-right:0!important;}
+.time-widget{padding-right:48px!important;}
+
+/* Compact phone frame: 9:19.5 handset proportions, with its own scrollable screen. */
+.phone{
+  display:flex!important;flex-direction:column!important;
+  width:min(100%,430px)!important;
+  height:min(86dvh,900px)!important;
+  min-height:0!important;
+  border-radius:35px!important;
+}
+.screen{
+  position:static!important;flex:1 1 auto!important;
+  width:100%;height:100%;min-height:0!important;
+  overflow-y:auto!important;overflow-x:hidden!important;
+  overscroll-behavior:contain;scrollbar-width:none;
+  -webkit-overflow-scrolling:touch;
+}
+.screen::-webkit-scrollbar{display:none;}
+.screen-wallpaper{position:absolute!important;inset:0!important;}
+@media(max-width:760px){
+  .shell{padding:0 10px 16px!important;}
+  .phone-wrap{align-items:flex-start!important;}
+  .phone{
+    width:min(100%,calc((100dvh - 108px)*.474))!important;
+    height:min(calc(100dvh - 108px),900px)!important;
+    min-height:0!important;border-radius:34px!important;
+  }
+  .screen{padding:23px 19px calc(88px + env(safe-area-inset-bottom))!important;}
+  .home-appearance-button{width:39px;height:39px;top:0;right:0;font-size:23px;}
+  .home-widgets{padding-right:0!important;gap:14px!important;}
+  .time-widget{padding-right:46px!important;}
+  .app-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:19px 8px!important;padding:14px 0 24px!important;}
+  .app-icon{width:clamp(50px,15vw,63px)!important;height:clamp(50px,15vw,63px)!important;border-radius:18px!important;}
+}
+@media(max-height:680px) and (max-width:760px){
+  .phone{height:calc(100dvh - 88px)!important;width:min(100%,calc((100dvh - 88px)*.474))!important;}
+}
+</style>
+
 </head>
 <body>
 <header class="topbar"><div class="brand">LOVE RECORD <span style="opacity:.45">/</span> CHECK IN</div><div class="top-actions"><button class="icon-btn" id="backContacts" type="button" aria-label="返回查岗联系人" title="返回查岗主页" hidden>‹</button><button class="icon-btn" id="backHome" aria-label="返回 LOVE RECORD 主页">⌂</button></div></header>
@@ -252,6 +339,7 @@ body[data-icon-style="glass"] .app-icon:not(.has-custom-image){background:rgba(2
 <div class="glass" style="padding:16px"><div class="tiny-label">ABOUT CHECK IN</div><p style="font-size:11px;line-height:1.8;color:#9a8976;margin:8px 0 0">查岗会同步 LOVE RECORD 中的 AI 联系人。每位联系人拥有独立的手机空间与活动记录。</p></div>
 </section>
 <section id="homeView" class="view">
+<button id="homeAppearanceButton" class="home-appearance-button" type="button" aria-label="打开外观工坊" title="外观工坊">✎</button>
 <div class="home-widgets" aria-label="桌面小组件">
  <section class="time-widget" aria-label="时间组件">
   <div class="time-widget-clock" id="homeWidgetClock">17:25</div>
@@ -277,7 +365,6 @@ body[data-icon-style="glass"] .app-icon:not(.has-custom-image){background:rgba(2
 <button class="app" data-view="notes"><span class="app-icon">✎</span><span>备忘录</span></button>
 <button class="app" data-view="browser"><span class="app-icon">⌕</span><span>浏览器</span></button>
 <button class="app" data-view="xiaohongshu"><span class="app-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/></svg></span><span>小红书</span></button>
-<button class="app" data-view="appearance"><span class="app-icon">✦</span><span>外观</span></button>
 <button class="app" data-view="mail"><span class="app-icon">✉</span><span>邮箱</span></button>
 <button class="app" data-view="map"><span class="app-icon">⌖</span><span>地图</span></button>
 <button class="app" data-view="delivery"><span class="app-icon">♧</span><span>外卖</span></button>
@@ -320,5 +407,5 @@ body[data-icon-style="glass"] .app-icon:not(.has-custom-image){background:rgba(2
 </div></div>
 
 </div>
-<script src="./checkin-v1.js?v=16"></script>
+<script src="./checkin-v1.js?v=17"></script>
 <script src="./lr-global-accent-v1.js?v=1"></script><script src="./global-font.js?v=101" data-font-only="true"></script></body></html>
