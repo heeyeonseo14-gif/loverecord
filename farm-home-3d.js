@@ -1,4 +1,4 @@
-/* LOVE RECORD V30 · Improved doll hair, casual outfits and furniture interactions */
+/* LOVE RECORD V32 · Refined lifelike doll characters and articulated seating */
 (function(){
 'use strict';
 const THREE_CDN='https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js';
@@ -260,19 +260,36 @@ function disposeActive(){if(!active)return;try{if(active.raf)cancelAnimationFram
 function getBridge(){return window.LoveRecordGames3D}
 function stageState(){const b=getBridge();return b&&b.getSceneState?b.getSceneState():null}
 
-/* V28: two soft semi-realistic 3D doll companions for the cottage */
+/* V32: refined soft-realistic 3D companions with articulated poses */
 function capsuleMesh(radius,length,material,group,x=0,y=0,z=0){
- const geo=new THREE.CapsuleGeometry(radius,length,6,16);
+ const geo=new THREE.CapsuleGeometry(radius,length,10,24);
  const mesh=new THREE.Mesh(geo,material);mesh.position.set(x,y,z);
+ mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);return mesh;
+}
+function dollMaterial(color,roughness=.72,metalness=0){
+ return new THREE.MeshPhysicalMaterial({color,roughness,metalness,clearcoat:.12,clearcoatRoughness:.42,sheen:.16,sheenRoughness:.8});
+}
+function dollTube(points,radius,material,group,segments=24){
+ const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(p[0],p[1],p[2])));
+ const mesh=new THREE.Mesh(new THREE.TubeGeometry(curve,segments,radius,8,false),material);
+ mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);return mesh;
+}
+function dollSphere(radius,material,x,y,z,group,scale){
+ const mesh=new THREE.Mesh(new THREE.SphereGeometry(radius,40,28),material);
+ mesh.position.set(x,y,z);if(scale)mesh.scale.set(scale[0],scale[1],scale[2]);
  mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);return mesh;
 }
 function createDollCharacter(kind,appearance={}){
  const female=kind==='you';
  const look={outfit:female?'sage-dress':'cream-shirt',hair:female?'bob':'fluffy',skin:'warm',...(appearance||{})};
- const skinTones={ivory:{base:0xf4d9c3,light:0xfbe7d8},warm:{base:female?0xf0c9ad:0xe8bd9f,light:female?0xf7d8c2:0xf0cbb2},honey:{base:0xc98e68,light:0xdba780}};
+ const skinTones={
+  ivory:{base:0xf4d9c8,light:0xffe9dc,shadow:0xdcae99,blush:0xe8a8a0},
+  warm:{base:female?0xefc5a9:0xe5b99e,light:female?0xf8d8c1:0xf2cdb5,shadow:0xd5a18a,blush:0xe9a39b},
+  honey:{base:0xc88d69,light:0xe0ad87,shadow:0xa96d50,blush:0xc77f70}
+ };
  const tone=skinTones[look.skin]||skinTones.warm;
  const femaleOutfits={
-  'sage-dress':{body:0x91a184,lower:0xf4e7d5,sleeve:0x91a184,pants:0x8c987e,trim:0xd8c1a2,shoe:0x725746,bottom:'dress'},
+  'sage-dress':{body:0x8fa184,lower:0xf2e7d5,sleeve:0x8fa184,pants:0x8c987e,trim:0xd8c1a2,shoe:0x725746,bottom:'dress'},
   'rose-dress':{body:0xc58e8d,lower:0xf4deda,sleeve:0xc58e8d,pants:0x9b806f,trim:0xe7c2b6,shoe:0x795b50,bottom:'dress'},
   'blue-dress':{body:0x8ca9b7,lower:0xe5edf0,sleeve:0x8ca9b7,pants:0x8299a6,trim:0xc4d5dc,shoe:0x685b52,bottom:'dress'},
   'cream-dress':{body:0xc4b69e,lower:0xf5eedf,sleeve:0xc4b69e,pants:0xa89a83,trim:0xd7c9b0,shoe:0x80644c,bottom:'dress'},
@@ -283,117 +300,153 @@ function createDollCharacter(kind,appearance={}){
   'sage-overalls':{body:0xf0e5d4,lower:0x82977a,sleeve:0xf0e5d4,pants:0x82977a,trim:0xd9c4a7,shoe:0x725746,bottom:'overalls'}
  };
  const maleOutfits={
-  'cream-shirt':{body:0xe9dfcf,lower:0xe9dfcf,sleeve:0xe9dfcf,pants:0x7d9278,trim:0xcbb99d,shoe:0x725746},
-  'sage-shirt':{body:0x91a184,lower:0x91a184,sleeve:0x91a184,pants:0x647c67,trim:0xd2c5a8,shoe:0x725746},
-  'blue-shirt':{body:0x8ca9b7,lower:0x8ca9b7,sleeve:0x8ca9b7,pants:0x657d8b,trim:0xd2dce0,shoe:0x665548},
-  'terracotta-shirt':{body:0xbd8971,lower:0xbd8971,sleeve:0xbd8971,pants:0x746e60,trim:0xe0c4a8,shoe:0x6e5140}
+  'cream-shirt':{body:0xe9dfcf,lower:0xe9dfcf,sleeve:0xe9dfcf,pants:0x7d9278,trim:0xcbb99d,shoe:0x725746,bottom:'trousers'},
+  'sage-shirt':{body:0x91a184,lower:0x91a184,sleeve:0x91a184,pants:0x647c67,trim:0xd2c5a8,shoe:0x725746,bottom:'trousers'},
+  'blue-shirt':{body:0x8ca9b7,lower:0x8ca9b7,sleeve:0x8ca9b7,pants:0x657d8b,trim:0xd2dce0,shoe:0x665548,bottom:'trousers'},
+  'terracotta-shirt':{body:0xbd8971,lower:0xbd8971,sleeve:0xbd8971,pants:0x746e60,trim:0xe0c4a8,shoe:0x6e5140,bottom:'trousers'}
  };
  const outfit=(female?femaleOutfits:maleOutfits)[look.outfit]||(female?femaleOutfits['sage-dress']:maleOutfits['cream-shirt']);
  const root=new THREE.Group();root.userData.isFarmDoll=true;root.userData.kind=kind;
- const skin=mat(tone.base,.72),skinLight=mat(tone.light,.7);
- const hair=mat(female?0x76513e:0x49382f,.78),hairLight=mat(female?0x91694e:0x634b3b,.76);
- const eye=mat(0x352b28,.38),brow=mat(0x60483c,.72),lip=mat(female?0xb96f70:0xa86e65,.58);
- const bodyMat=mat(outfit.body,.92),lowerMat=mat(outfit.lower,.94),sleeveMat=mat(outfit.sleeve,.9);
- const trim=mat(outfit.trim,.9),trouser=mat(outfit.pants,.9);
- const shoe=mat(outfit.shoe,.8),sole=mat(0xf0e5d4,.9);
+ const skin=dollMaterial(tone.base,.78),skinLight=dollMaterial(tone.light,.72),skinShadow=dollMaterial(tone.shadow,.82);
+ const hair=dollMaterial(female?0x674632:0x443128,.62),hairLight=dollMaterial(female?0x8a6044:0x654936,.58),hairDark=dollMaterial(female?0x4f3528:0x30231e,.72);
+ const bodyMat=dollMaterial(outfit.body,.9),lowerMat=dollMaterial(outfit.lower,.92),sleeveMat=dollMaterial(outfit.sleeve,.9),trim=dollMaterial(outfit.trim,.82),trouser=dollMaterial(outfit.pants,.92);
+ const shoe=dollMaterial(outfit.shoe,.78),sole=dollMaterial(0xf0e5d4,.9),stitch=dollMaterial(0xf7eddf,.94);
+ const eyeWhite=dollMaterial(0xfff5eb,.45),iris=dollMaterial(female?0x55392e:0x493329,.34),pupil=dollMaterial(0x211b19,.28),glint=new THREE.MeshBasicMaterial({color:0xffffff});
+ const brow=dollMaterial(female?0x76533e:0x49352c,.88),lip=dollMaterial(female?0xb96e73:0xa96c61,.6);
+ const blush=new THREE.MeshStandardMaterial({color:tone.blush,roughness:.92,transparent:true,opacity:.22,depthWrite:false});
  const body=new THREE.Group();root.add(body);
- sphere(.34,bodyMat,0,1.02,0,body,[.82,1.12,.62]);
+ // Tailored torso: a smooth lathed silhouette with a narrower waist and natural shoulders.
+ const torsoProfile=[[0,.60],[.18,.60],[.225,.64],[.245,.74],[.285,.91],[.305,1.09],[.29,1.20],[.235,1.29],[.13,1.34],[0,1.34]].map(p=>new THREE.Vector2(p[0],p[1]));
+ const torso=new THREE.Mesh(new THREE.LatheGeometry(torsoProfile,48),bodyMat);torso.castShadow=true;torso.receiveShadow=true;body.add(torso);
+ // Outfit details: neckline, front seam, fine piping and a small pocket.
  if(female){
-   if(outfit.bottom==='dress'){
-     const dress=new THREE.Mesh(new THREE.CylinderGeometry(.245,.405,.50,36,1,false),lowerMat);
-     dress.position.set(0,.72,0);dress.castShadow=true;dress.receiveShadow=true;body.add(dress);
-     const hem=new THREE.Mesh(new THREE.TorusGeometry(.382,.014,8,48),trim);hem.rotation.x=Math.PI/2;hem.position.y=.47;body.add(hem);
-   }else{
-     // Rounded shorts / trouser waist so the lower silhouette is visibly different from a skirt.
-     sphere(.235,lowerMat,0,.59,0,body,[1.12,.68,.9]);
-     if(outfit.bottom==='shorts'||outfit.bottom==='overalls'){
-       for(const x of [-.125,.125])capsuleMesh(.105,.14,lowerMat,body,x,.475,.005);
-       const seam=new THREE.Mesh(new THREE.TorusGeometry(.205,.012,6,32),trim);seam.rotation.x=Math.PI/2;seam.position.y=.505;body.add(seam);
-     }
-     if(outfit.bottom==='overalls'){
-       roundedBox(.34,.30,.075,.045,lowerMat,0,.94,.205,body);
-       for(const x of [-.135,.135]){const strap=capsuleMesh(.037,.33,lowerMat,body,x,1.13,.19);strap.rotation.z=x<0?-.10:.10;}
-       sphere(.025,trim,0,.96,.252,body,[1,1,.35]);
-     }
+  dollTube([[-.11,1.285,.172],[-.06,1.245,.218],[0,1.23,.225],[.06,1.245,.218],[.11,1.285,.172]],.018,trim,body,18);
+  if(outfit.bottom==='dress'){
+   const skirtProfile=[[0,.47],[.25,.47],[.31,.51],[.37,.65],[.405,.82],[.37,.91],[.28,.93],[0,.93]].map(p=>new THREE.Vector2(p[0],p[1]));
+   const skirt=new THREE.Mesh(new THREE.LatheGeometry(skirtProfile,48),lowerMat);skirt.castShadow=true;skirt.receiveShadow=true;body.add(skirt);
+   const hem=new THREE.Mesh(new THREE.TorusGeometry(.397,.012,8,64),trim);hem.rotation.x=Math.PI/2;hem.position.y=.49;body.add(hem);
+   const waist=new THREE.Mesh(new THREE.TorusGeometry(.25,.012,8,48),trim);waist.rotation.x=Math.PI/2;waist.position.y=.91;body.add(waist);
+  }else{
+   dollSphere(.235,lowerMat,0,.61,0,body,[1.08,.62,.92]);
+   for(const x of [-.12,.12]){
+    const shortsLeg=dollSphere(.112,lowerMat,x,.49,.015,body,[1,.8,.95]);
+    const hem=new THREE.Mesh(new THREE.TorusGeometry(.09,.009,6,32),trim);hem.rotation.x=Math.PI/2;hem.position.set(x,.425,.015);hem.scale.set(1.1,1,.88);body.add(hem);
    }
-   // A small neckline detail replaces the old oversized lapel pieces.
-   sphere(.027,trim,0,1.285,.205,body,[1,.7,.42]);
+   if(outfit.bottom==='overalls'){
+    roundedBox(.34,.33,.07,.06,lowerMat,0,.96,.205,body);
+    for(const x of [-.13,.13]){const strap=roundedBox(.055,.37,.055,.025,lowerMat,x,1.12,.205,body);strap.rotation.z=x<0?-.08:.08;dollSphere(.018,trim,x,1.00,.251,body,[1,1,.4]);}
+    roundedBox(.13,.12,.018,.025,trim,0,.72,.222,body);
+   }
+  }
  }else{
-   const shirtHem=new THREE.Mesh(new THREE.TorusGeometry(.245,.014,6,32),trim);shirtHem.rotation.x=Math.PI/2;shirtHem.position.y=.78;body.add(shirtHem);
-   sphere(.075,trim,-.055,1.30,.19,body,[.7,.5,.3]);sphere(.075,trim,.055,1.30,.19,body,[.7,.5,.3]);
-   box(.018,.25,.018,trim,0,1.08,.213,body);
+  // Shirt hem and a small placket with buttons, avoiding the old oversized chest blobs.
+  const hem=new THREE.Mesh(new THREE.TorusGeometry(.245,.012,7,48),trim);hem.rotation.x=Math.PI/2;hem.position.y=.68;body.add(hem);
+  dollTube([[0,1.27,.16],[0,1.12,.245],[0,.96,.27]],.009,trim,body,16);
+  for(const y of [.99,1.10,1.21])dollSphere(.012,trim,0,y,.27,body,[1,1,.45]);
+  roundedBox(.11,.17,.018,.018,trim,-.17,1.04,.19,body);
  }
- // Neck and head.
- capsuleMesh(.095,.13,skin,body,0,1.43,0);
- sphere(.285,skinLight,0,1.76,.015,body,[.91,1.08,.88]);
- for(const x of [-.27,.27])sphere(.065,skin,x,1.75,.015,body,[.62,1,.62]);
- for(const x of [-.105,.105]){
-   sphere(.027,eye,x,1.79,.263,body,[.82,1.12,.42]);
-   sphere(.009,mat(0xffffff,.25),x-.006,1.802,.276,body,[.8,.8,.35]);
-   addLine([[x-.045,1.86,.258],[x,1.88,.268],[x+.045,1.86,.258]],brow,body);
+ // Neck and a subtle collarbone transition.
+ capsuleMesh(.078,.13,skin,body,0,1.385,0);
+ dollTube([[-.12,1.30,.15],[0,1.265,.205],[.12,1.30,.15]],.012,skinLight,body,18);
+ // Face pivot supports subtle head turns and nods during idle.
+ const head=new THREE.Group();head.position.set(0,1.59,0);body.add(head);
+ const face=dollSphere(.276,skinLight,0,.16,.008,head,[.91,1.12,.88]);
+ // Ears with inner warmth.
+ for(const side of [-1,1]){
+  dollSphere(.061,skin,side*.252,.15,0,head,[.67,.95,.55]);
+  dollSphere(.027,skinShadow,side*.268,.15,.025,head,[.55,.8,.36]);
  }
- sphere(.032,skin,-.015,1.72,.282,body,[.72,.72,.72]);
- const smile=new THREE.QuadraticBezierCurve3(new THREE.Vector3(-.055,1.675,.267),new THREE.Vector3(0,1.65,.292),new THREE.Vector3(.055,1.675,.267));
- body.add(new THREE.Mesh(new THREE.TubeGeometry(smile,12,.009,6,false),lip));
- // Hair is built as a shell around the scalp with rear volume kept behind the head.
- // This prevents the old oversized rear clump from crossing the neck, face and shoulders.
+ const eyeGroups=[];
+ for(const x of [-.096,.096]){
+  const eg=new THREE.Group();eg.position.set(x,.205,.232);head.add(eg);
+  dollSphere(.047,eyeWhite,0,0,0,eg,[1,.82,.46]);
+  dollSphere(.027,iris,0,-.003,.019,eg,[.92,1,.48]);
+  dollSphere(.015,pupil,0,-.003,.031,eg,[1,1,.5]);
+  dollSphere(.008,glint,-.008,.011,.039,eg,[1,1,.45]);
+  dollSphere(.0035,glint,.009,-.009,.039,eg,[1,1,.4]);
+  dollTube([[-.05,.018,.01],[-.027,.037,.023],[0,.041,.027],[.03,.032,.02],[.05,.012,.008]],.007,brow,eg,16);
+  // Upper eyelid and two fine outer lashes.
+  dollTube([[-.052,.017,.032],[-.028,.045,.035],[0,.052,.035],[.03,.039,.03],[.052,.012,.022]],.009,skinShadow,eg,18);
+  dollTube([[.032,.033,.025],[.05,.049,.027],[.061,.052,.023]],.004,brow,eg,8);
+  eyeGroups.push(eg);
+ }
+ // Natural nose bridge, soft tip, cheek tint and a small curved smile.
+ capsuleMesh(.012,.048,skin,head,0,.135,.246);
+ dollSphere(.025,skinLight,0,.112,.256,head,[.85,.72,.68]);
+ for(const x of [-.145,.145])dollSphere(.045,blush,x,.075,.194,head,[1.12,.55,.18]);
+ dollTube([[-.058,.045,.235],[-.028,.028,.247],[0,.025,.251],[.03,.029,.247],[.058,.045,.235]],.009,lip,head,20);
+ dollTube([[-.027,.018,.248],[0,.013,.253],[.027,.018,.248]],.006,skinShadow,head,12);
+ // Hair cap and back mass follow the skull; individual curved locks create a softer silhouette.
  const hairStyle=look.hair;
  if(female){
-   sphere(.267,hair,0,1.91,-.035,body,[1.03,.69,.82]);
-   sphere(.258,hair,0,1.69,-.145,body,[1.0,1.02,.52]);
-   const isLong=hairStyle==='long',isPony=hairStyle==='ponytail',isBun=hairStyle==='bun';
-   const lockLength=isLong?.72:(isBun?.18:.30),lockY=isLong?1.34:(isBun?1.61:1.54);
-   for(const x of [-.235,.235]){
-     const lock=capsuleMesh(isLong?.068:.066,lockLength,hair,body,x,lockY,-.105);
-     lock.rotation.z=x<0?-.035:.035;
-     sphere(.068,hairLight,x,lockY-lockLength*.5-.055,-.105,body,[.95,.65,.8]);
-   }
-   // A thin fringe sits on the forehead instead of intersecting the face.
-   const fringe=sphere(.185,hairLight,-.045,1.925,.205,body,[1.16,.30,.34]);fringe.rotation.z=-.10;
-   if(isPony){
-     const pony=capsuleMesh(.085,.56,hair,body,.16,1.43,-.265);pony.rotation.z=-.12;
-     sphere(.075,hairLight,.16,1.76,-.27,body,[1,.65,.9]);
-   }
-   if(isBun){sphere(.145,hairLight,0,2.105,-.17,body,[1.05,.9,.95]);sphere(.095,hair,0,2.16,-.18,body,[1,.75,.9]);}
+  dollSphere(.278,hair,0,.365,-.035,head,[1.03,.68,.93]);
+  dollSphere(.254,hairDark,0,.145,-.155,head,[1.02,1.02,.62]);
+  const isLong=hairStyle==='long',isPony=hairStyle==='ponytail',isBun=hairStyle==='bun';
+  const bottomY=isLong?-.12:(isBun?.03:-.005),lockLen=isLong?.62:(isBun?.20:.29);
+  for(const side of [-1,1]){
+   const x=side*.235;
+   const lock=capsuleMesh(.055,lockLen,hair,head,x,bottomY+lockLen*.48,-.035);
+   lock.rotation.z=side*-.035;
+   dollSphere(.055,hairLight,x,bottomY-.02,-.035,head,[.95,.72,.92]);
+   dollTube([[x, .30,.02],[x+side*.012,.18,.06],[x+side*.018,.02,.035],[x-side*.008,bottomY+.035,-.005]],.008,hairLight,head,20);
+  }
+  // Layered fringe sweeps diagonally across the forehead without cutting into the face.
+  dollSphere(.19,hairLight,-.055,.355,.194,head,[1.12,.31,.34]).rotation.z=-.14;
+  dollTube([[-.20,.40,.13],[-.12,.34,.205],[-.035,.31,.234],[.07,.335,.205],[.17,.39,.13]],.014,hairDark,head,24);
+  dollTube([[-.15,.415,.155],[-.075,.37,.218],[.02,.35,.231],[.12,.385,.18]],.008,hairLight,head,20);
+  if(isPony){
+   const pony=dollTube([[.12,.22,-.19],[.19,.08,-.25],[.21,-.14,-.27],[.18,-.34,-.22]],.071,hair,head,28);
+   dollSphere(.055,hairLight,.13,.20,-.20,head,[1,.8,.75]);
+  }
+  if(isBun){dollSphere(.13,hair,0,.56,-.19,head,[1,.85,.92]);dollSphere(.07,hairLight,.02,.59,-.20,head,[1,.8,.9]);}
  }else{
-   const short=hairStyle==='short',long=hairStyle==='long',sidepart=hairStyle==='sidepart';
-   sphere(.284,hair,0,1.91,-.045,body,[1.02,short?.57:.65,.82]);
-   sphere(.255,hair,0,1.70,-.15,body,[1,.88,.5]);
-   const tuftCount=short?3:(sidepart?3:5);
-   for(let i=0;i<tuftCount;i++){
-     const x=-(tuftCount-1)*.047+i*.094;
-     const tuft=sphere(short?.071:.082,hairLight,x,2.075+(i%2)*.012,.105,body,[1.08,.34,.55]);
-     tuft.rotation.z=(i-(tuftCount-1)/2)*-.08+(sidepart?.12:0);
-   }
-   if(long)for(const x of [-.23,.23]){const lock=capsuleMesh(.064,.40,hair,body,x,1.54,-.17);lock.rotation.z=x<0?-.08:.08;}
-   if(sidepart){const sweep=sphere(.145,hairLight,.075,1.99,.17,body,[1.18,.30,.38]);sweep.rotation.z=-.18;}
+  dollSphere(.284,hair,0,.365,-.04,head,[1.02,.63,.91]);
+  dollSphere(.25,hairDark,0,.13,-.16,head,[1,.95,.58]);
+  const sidepart=hairStyle==='sidepart',short=hairStyle==='short',long=hairStyle==='long';
+  const count=short?4:5;
+  for(let i=0;i<count;i++){
+   const x=(i-(count-1)/2)*.083;
+   const y=.42+(i%2)*.025,z=.165+(i%3)*.008;
+   const tuft=dollSphere(short?.064:.075,hairLight,x,y,z,head,[1.15,.38,.62]);tuft.rotation.z=(i-(count-1)/2)*-.07+(sidepart?.12:0);
+  }
+  dollTube([[-.20,.40,.14],[-.10,.34,.22],[.015,.32,.24],[.13,.36,.20],[.22,.42,.12]],.012,hairDark,head,24);
+  if(sidepart){dollSphere(.145,hairLight,.075,.43,.19,head,[1.15,.3,.38]).rotation.z=-.22;}
+  if(long){for(const side of [-1,1])capsuleMesh(.052,.38,hair,head,side*.225,-.005,-.14).rotation.z=side*-.04;}
  }
+ // Legs are articulated at hips and knees; this prevents the rigid plank-like sitting pose.
  const legs=[];
- for(const x of [-.13,.13]){
-   const legPivot=new THREE.Group();legPivot.position.set(x,.52,0);body.add(legPivot);
-   const legMaterial=female&&['shorts','overalls'].includes(outfit.bottom)?skin:trouser;
-   capsuleMesh(.095,.38,legMaterial,legPivot,0,-.19,0);
-   capsuleMesh(.105,.12,shoe,legPivot,0,-.43,.055);
-   sphere(.11,sole,0,-.485,.07,legPivot,[1,.18,1.35]);
-   legs.push(legPivot);
+ for(const x of [-.125,.125]){
+  const hip=new THREE.Group();hip.position.set(x,.55,0);body.add(hip);
+  const legMat=(female&&['shorts','overalls'].includes(outfit.bottom))?skin:(female&&outfit.bottom==='dress'?skin:trouser);
+  capsuleMesh(.077,.21,legMat,hip,0,-.115,0);
+  const knee=new THREE.Group();knee.position.set(0,-.21,0);hip.add(knee);
+  capsuleMesh(.066,.22,legMat,knee,0,-.115,0);
+  // Soft ankle, shoe upper and a subtly contrasting sole.
+  dollSphere(.067,skin,0,-.235,.005,knee,[.92,.75,.95]);
+  dollSphere(.098,shoe,0,-.285,.065,knee,[1.0,.72,1.42]);
+  dollSphere(.099,sole,0,-.335,.075,knee,[1.0,.16,1.4]);
+  hip.userData.knee=knee;legs.push(hip);
  }
+ // Sleeves taper toward the wrist; fingers are small, separated details rather than mittens.
  const arms=[];
  for(const side of [-1,1]){
-   const pivot=new THREE.Group();pivot.position.set(side*.265,1.22,0);body.add(pivot);
-   const sleeve=capsuleMesh(.105,.28,sleeveMat,pivot,side*.025,-.19,0);sleeve.rotation.z=side*-.12;
-   capsuleMesh(.073,.24,skin,pivot,side*.045,-.43,.015).rotation.z=side*-.08;
-   sphere(.079,skin,side*.045,-.57,.035,pivot,[.9,1,.8]);
-   arms.push(pivot);
+  const arm=new THREE.Group();arm.position.set(side*.285,1.205,0);body.add(arm);
+  const upper=capsuleMesh(.087,.27,sleeveMat,arm,side*.018,-.145,0);upper.rotation.z=side*-.12;
+  const cuff=new THREE.Mesh(new THREE.TorusGeometry(.061,.009,6,24),trim);cuff.rotation.x=Math.PI/2;cuff.position.set(side*.035,-.29,.005);arm.add(cuff);
+  capsuleMesh(.056,.22,skin,arm,side*.043,-.405,.018).rotation.z=side*-.06;
+  dollSphere(.061,skin,side*.048,-.535,.032,arm,[.9,.95,.84]);
+  for(let f=0;f<3;f++)capsuleMesh(.011,.055,skin,arm,side*.048+(f-1)*.022,-.575,.06);
+  arms.push(arm);
  }
+ // Accessory-like fabric details and soft seam highlights.
  root.userData.look={outfit:look.outfit,hair:look.hair,skin:look.skin};
- root.userData.motion={body,arms,legs,phase:Math.random()*6.28};
- root.userData.isSitting=false;root.userData.motionAction=null;
+ root.userData.motion={body,head,arms,legs,eyes:eyeGroups,phase:Math.random()*6.28,blinkAt:performance.now()+1800+Math.random()*2600,blinkUntil:0};
+ root.userData.isSitting=false;root.userData.motionAction=null;root.userData.sitBodyOffset=.28;
  return root;
 }
 function addFarmDolls(state){
- const dolls=[];
- const looks=state.dollLooks||{};const you=createDollCharacter('you',looks.you||{}),xu=createDollCharacter('xu',looks.xu||{});
- // Keep the pair in the open foreground so they remain visible among room furniture.
+ const dolls=[];const looks=state.dollLooks||{};
+ const you=createDollCharacter('you',looks.you||{}),xu=createDollCharacter('xu',looks.xu||{});
  you.position.set(-.72,0,1.72);you.rotation.y=-.12;you.userData.homePosition=you.position.clone();you.userData.homeRotation=you.rotation.y;
  xu.position.set(.78,0,1.48);xu.rotation.y=.10;xu.userData.homePosition=xu.position.clone();xu.userData.homeRotation=xu.rotation.y;
  you.scale.setScalar(.88);xu.scale.setScalar(.91);
@@ -443,7 +496,13 @@ function pickFurniture(ev){const rect=active.renderer.domElement.getBoundingClie
 function floorPoint(ev){const rect=active.renderer.domElement.getBoundingClientRect();const p=new THREE.Vector2((ev.clientX-rect.left)/rect.width*2-1,-((ev.clientY-rect.top)/rect.height)*2+1);active.raycaster.setFromCamera(p,active.camera);const hits=active.raycaster.intersectObject(active.floor);return hits[0]?.point||null}
 function interactionLabel(obj){const type=obj?.userData?.itemType;return ({sofa:'沙发',armchair:'扶手椅',chair:'椅子',chairbal:'藤椅',bed:'床边'})[type]||''}
 function closeInteractionPanel(){if(active?.interactionPanel){active.interactionPanel.remove();active.interactionPanel=null}}
-function setSittingPose(ch,blend=1){const m=ch.userData.motion;if(!m)return;const sitOffset=Number(ch.userData.sitBodyOffset??.18);m.body.position.y=sitOffset*blend;m.body.rotation.x=-.035*blend;m.legs.forEach(l=>{l.rotation.x=-.70*blend});m.arms[0].rotation.z=.10*blend;m.arms[1].rotation.z=-.10*blend;}
+function setSittingPose(ch,blend=1){
+ const m=ch.userData.motion;if(!m)return;
+ const offset=Number(ch.userData.sitBodyOffset??.28);
+ m.body.position.y=offset*blend;m.body.rotation.x=-.025*blend;
+ m.legs.forEach(hip=>{hip.rotation.x=-1.02*blend;if(hip.userData.knee){hip.userData.knee.rotation.x=1.02*blend;hip.userData.knee.scale.y=1+0.8*blend;}});
+ m.arms[0].rotation.z=.16*blend;m.arms[1].rotation.z=-.16*blend;
+}
 function showFurnitureInteraction(obj){
  if(!active||active.state.decorMode)return;
  const label=interactionLabel(obj);if(!label)return;
@@ -472,41 +531,64 @@ function startFurnitureAction(obj,choice){
  obj.updateWorldMatrix(true,false);const q=obj.getWorldQuaternion(new THREE.Quaternion());
  const facing=new THREE.Vector3(0,0,1).applyQuaternion(q).normalize(),yaw=Math.atan2(facing.x,facing.z);
  actors.forEach((ch,index)=>{
-  const x=sofa?(choice==='both'?(index===0?-.50:.50):(ch.userData.kind==='you'?- .50:.50)):(bed?(ch.userData.kind==='you'?- .43:.43):0);
-  const z=bed?.40:(sofa?.13:.06);
-  const seat=obj.localToWorld(new THREE.Vector3(x,.02,z));seat.y=0;
-  startCharacterWalk(ch,seat,yaw,bed?.38:.18);
+  // Match each person to an actual sofa cushion instead of the gap between cushions.
+  const x=sofa?(choice==='both'?(index===0?-.62:.62):(ch.userData.kind==='you'?-.62:.62)):(bed?(ch.userData.kind==='you'?- .43:.43):0);
+  const z=bed?.43:(sofa?.12:.02);
+  const rootLift=.025;
+  const seatTop=bed?1.055:(sofa?.898:(type==='chairbal'?.80:.88));
+  const sitOffset=Math.max(.12,seatTop-.60-rootLift);
+  const seat=obj.localToWorld(new THREE.Vector3(x,rootLift,z));
+  startCharacterWalk(ch,seat,yaw,sitOffset);
  });
 }
 function startCharacterStand(ch){
  if(!active||!ch.userData.isSitting)return;
  const sitOffset=Number(ch.userData.sitBodyOffset??.18),m=ch.userData.motion,q=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,ch.rotation.y,0));
- const step=new THREE.Vector3(0,0,.34).applyQuaternion(q);const start=ch.position.clone();
+ const step=new THREE.Vector3(0,0,.34).applyQuaternion(q);const start=ch.position.clone();const destination=start.clone().add(step);destination.y=0;
  ch.userData.isSitting=false;
- ch.userData.motionAction={type:'stand',from:start,to:start.clone().add(step),sitOffset,startedAt:performance.now(),duration:560};
+ ch.userData.motionAction={type:'stand',from:start,to:destination,sitOffset,startedAt:performance.now(),duration:680};
 }
 function updateCharacterMotion(ch,t){
  const m=ch.userData.motion;if(!m)return;const a=ch.userData.motionAction;
+ // Natural asynchronous blinking keeps the dolls from feeling like static figurines.
+ if(m.eyes){
+  if(t>=m.blinkAt&&!m.blinkUntil)m.blinkUntil=t+125;
+  const blink=m.blinkUntil?Math.max(.08,1-(t-(m.blinkUntil-125))/125):1;
+  m.eyes.forEach(eye=>eye.scale.y=blink);
+  if(m.blinkUntil&&t>=m.blinkUntil){m.blinkUntil=0;m.blinkAt=t+2200+Math.random()*3000;}
+ }
  if(a?.type==='walk'){
   const p=Math.min(1,(t-a.startedAt)/a.duration),e=p*p*(3-2*p);
   ch.position.lerpVectors(a.from,a.to,e);
   let diff=((a.toYaw-a.fromYaw+Math.PI*3)%(Math.PI*2))-Math.PI;
   ch.rotation.y=a.fromYaw+diff*e;
-  const swing=Math.sin(t*.012)*.18*(1-p*.35);
-  m.body.position.y=a.wasSitting?a.fromSitOffset*(1-e):Math.abs(Math.sin(p*Math.PI*7))*.018;
-  m.body.rotation.x=0;m.legs[0].rotation.x=(a.wasSitting?-.70*(1-e):0)+swing;m.legs[1].rotation.x=(a.wasSitting?-.70*(1-e):0)-swing;
-  m.arms[0].rotation.z=.10*(a.wasSitting?1-e:0)+swing*.65;m.arms[1].rotation.z=-.10*(a.wasSitting?1-e:0)-swing*.65;
+  const swing=Math.sin(p*Math.PI*7)*.22*(1-p*.35);
+  m.body.position.y=(a.wasSitting?a.fromSitOffset*(1-e):0)+Math.abs(Math.sin(p*Math.PI*7))*.014;
+  m.body.rotation.x=0;
+  m.legs[0].rotation.x=(a.wasSitting?-1.02*(1-e):0)+swing;
+  m.legs[1].rotation.x=(a.wasSitting?-1.02*(1-e):0)-swing;
+  m.legs.forEach((leg,i)=>{if(leg.userData.knee){leg.userData.knee.rotation.x=(a.wasSitting?1.02*(1-e):0)+Math.max(0,-swing)*.7;leg.userData.knee.scale.y=1+0.8*(a.wasSitting?1-e:0);}});
+  m.arms[0].rotation.z=.16*(a.wasSitting?1-e:0)+swing*.58;
+  m.arms[1].rotation.z=-.16*(a.wasSitting?1-e:0)-swing*.58;
+  if(m.head)m.head.rotation.y=Math.sin(t*.004+m.phase)*.08;
   if(p>=1){ch.userData.motionAction=null;ch.userData.isSitting=true;ch.userData.sitBodyOffset=a.sitOffset;setSittingPose(ch,1)}
   return;
  }
  if(a?.type==='stand'){
   const p=Math.min(1,(t-a.startedAt)/a.duration),e=p*p*(3-2*p);
-  ch.position.lerpVectors(a.from,a.to,e);m.body.position.y=a.sitOffset*(1-e);m.body.rotation.x=-.035*(1-e);m.legs.forEach((l,i)=>l.rotation.x=-.70*(1-e));m.arms[0].rotation.z=.10*(1-e);m.arms[1].rotation.z=-.10*(1-e);
-  if(p>=1){ch.userData.motionAction=null;ch.userData.isSitting=false;ch.userData.sitBodyOffset=.18;}
+  ch.position.lerpVectors(a.from,a.to,e);
+  m.body.position.y=a.sitOffset*(1-e);m.body.rotation.x=-.025*(1-e);
+  m.legs.forEach(l=>{l.rotation.x=-1.02*(1-e);if(l.userData.knee)l.userData.knee.rotation.x=1.02*(1-e)});
+  m.arms[0].rotation.z=.16*(1-e);m.arms[1].rotation.z=-.16*(1-e);
+  if(p>=1){ch.userData.motionAction=null;ch.userData.isSitting=false;ch.userData.sitBodyOffset=.28;m.body.position.y=0;m.body.rotation.x=0;}
   return;
  }
- if(ch.userData.isSitting){setSittingPose(ch,1);return;}
- const p=t*.00115+m.phase;m.body.position.y=Math.sin(p)*.012;m.body.rotation.y=Math.sin(p*.55)*.025;m.arms[0].rotation.z=-.035+Math.sin(p*.8)*.018;m.arms[1].rotation.z=.035-Math.sin(p*.8)*.018;m.legs[0].rotation.x=Math.sin(p*.7)*.008;m.legs[1].rotation.x=-Math.sin(p*.7)*.008;
+ if(ch.userData.isSitting){setSittingPose(ch,1);if(m.head)m.head.rotation.y=Math.sin(t*.0009+m.phase)*.045;return;}
+ const p=t*.00115+m.phase;
+ m.body.position.y=Math.sin(p)*.009;m.body.rotation.z=Math.sin(p*.55)*.008;
+ m.arms[0].rotation.z=-.025+Math.sin(p*.8)*.025;m.arms[1].rotation.z=.025-Math.sin(p*.8)*.025;
+ m.legs[0].rotation.x=Math.sin(p*.7)*.01;m.legs[1].rotation.x=-Math.sin(p*.7)*.01;
+ if(m.head){m.head.rotation.y=Math.sin(p*.43)*.045;m.head.rotation.z=Math.sin(p*.31)*.012;}
 }
 function updateRoomWallVisibility(){if(!active?.roomWalls)return;const p=active.camera.position;active.roomWalls.back.visible=p.z>=-0.15;active.roomWalls.left.visible=p.x>=-0.15;}
 function cameraState(){if(!active)return null;const target=active.cameraTarget||new THREE.Vector3(0,1.05,0);const spherical=new THREE.Spherical().setFromVector3(active.camera.position.clone().sub(target));return {version:2,theta:spherical.theta,phi:spherical.phi,radius:spherical.radius,zoom:active.camera.zoom,target:{x:target.x,y:target.y,z:target.z}}}
