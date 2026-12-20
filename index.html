@@ -1960,7 +1960,7 @@ body.music-accounts-open{overflow:hidden!important}
         <button class="launcher-app" data-launch-weather type="button" data-drag-id="app-weather"><span class="app-icon app-icon-weather">☼</span><span>天气</span></button>
         <button class="launcher-app" data-launch-zodiac type="button" data-drag-id="app-zodiac"><span class="app-icon" style="background:linear-gradient(145deg,#f8fbfe,#d9e4ef);color:#6682a0;box-shadow:0 8px 24px rgba(102,130,160,.16)">✶</span><span>星盘</span></button>
         <button class="launcher-app" type="button" data-lr-store-launch data-drag-id="app-lr-store"><span class="app-icon" style="background:linear-gradient(145deg,#f7f1fb,#e7ddec);color:#826d98;box-shadow:0 8px 24px rgba(132,103,169,.13)">✧</span><span>LR STORE</span></button>
-        <button class="launcher-app" type="button" data-drag-id="app-mail" aria-label="邮箱"><span class="app-icon" style="background:linear-gradient(145deg,#fffaff,#e5d9f2);color:#8c75aa;box-shadow:0 8px 24px rgba(132,103,169,.15)"><svg class="lr-home-app-symbol" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><rect x="6.5" y="10" width="35" height="28" rx="5.5"/><path d="m8.5 13 15.5 13L39.5 13"/><path d="M7 35.5 18.5 25M41 35.5 29.5 25"/></svg></span><span>邮箱</span></button>
+        <button class="launcher-app" type="button" data-launch-mail data-drag-id="app-mail" aria-label="邮箱"><span class="app-icon" style="background:linear-gradient(145deg,#fffaff,#e5d9f2);color:#8c75aa;box-shadow:0 8px 24px rgba(132,103,169,.15)"><svg class="lr-home-app-symbol" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><rect x="6.5" y="10" width="35" height="28" rx="5.5"/><path d="m8.5 13 15.5 13L39.5 13"/><path d="M7 35.5 18.5 25M41 35.5 29.5 25"/></svg></span><span>邮箱</span></button>
         <button class="launcher-app" type="button" data-drag-id="app-browser" aria-label="浏览器"><span class="app-icon" style="background:linear-gradient(145deg,#f8fbff,#d9e6f5);color:#718eaf;box-shadow:0 8px 24px rgba(103,134,171,.15)"><svg class="lr-home-app-symbol" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><rect x="5.5" y="7.5" width="37" height="33" rx="6"/><path d="M5.5 16h37"/><path d="M11 11.8h.1m5.1 0h.1m5.1 0h.1"/><circle cx="26" cy="28" r="7"/><path d="m31 33 5 5M26 23.5V28l3 2"/></svg></span><span>浏览器</span></button>
         <button class="launcher-app" type="button" data-drag-id="app-mini-games" aria-label="小游戏"><span class="app-icon" style="background:linear-gradient(145deg,#fffaf5,#f1dfd2);color:#b07d65;box-shadow:0 8px 24px rgba(176,125,101,.14)"><svg class="lr-home-app-symbol" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M14 16.5h20c4.4 0 7.4 2.8 8.4 7.1l2.1 9.1c.9 4-3.1 6.6-6.3 4.2L31.8 32H16.2l-6.4 4.9c-3.2 2.4-7.2-.2-6.3-4.2l2.1-9.1c1-4.3 4-7.1 8.4-7.1Z"/><path d="M15 22.5v8m-4-4h8"/><circle cx="32.5" cy="24.5" r="1.5"/><circle cx="36.5" cy="29" r="1.5"/></svg></span><span>小游戏</span></button>
         <button class="launcher-app" type="button" data-drag-id="app-vent" aria-label="吐槽大会"><span class="app-icon" style="background:linear-gradient(145deg,#fff8fa,#f0dce5);color:#a97891;box-shadow:0 8px 24px rgba(169,120,145,.14)"><svg class="lr-home-app-symbol" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M7 9.5h25a5 5 0 0 1 5 5v12a5 5 0 0 1-5 5H18l-8.5 6v-6.3A5 5 0 0 1 5 26V14.5a5 5 0 0 1 2-4Z"/><path d="M15 17h15M15 22.5h10"/><path d="M30.5 36H38l5 4v-8a4 4 0 0 0-4-4h-2"/><path d="M18 27.5h.1"/></svg></span><span>吐槽大会</span></button>
@@ -4378,7 +4378,7 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPro
 $('installBtn').onclick=async()=>{if(!deferredPrompt){toast('请打开浏览器菜单 → 添加到主屏幕');return}deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;$('installBox').classList.remove('show')};
 window.addEventListener('appinstalled',()=>{$('installBox').classList.remove('show');toast('已经加入主屏幕啦')});
  
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=42',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=43',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
 
 // Explicitly selected background context provider. Only text/profile fields are exported.
 window.__LOVE_RECORD_GET_BACKGROUND_CONTEXT = async (options = {}) => {
@@ -4711,6 +4711,8 @@ body.lr-external-app-open{overflow:hidden}
  document.addEventListener('click',function(event){
   // Check-in must open in the persistent app iframe. A top-level navigation
   // unloads the homepage document and destroys its global audio element.
+  const mail=event.target.closest('[data-launch-mail],[data-drag-id="app-mail"]');
+  if(mail){event.preventDefault();event.stopImmediatePropagation();openApp('./mail.html');return}
   const checkin=event.target.closest('[data-checkin-placeholder],[data-drag-id="app-checkin"]');
   if(checkin){event.preventDefault();event.stopImmediatePropagation();openApp('./checkin.html');return}
   const albumRoom=event.target.closest('[data-launch-album-room],[data-drag-id="app-album-room"]');

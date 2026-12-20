@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f7f5fa">
+  <title>邮箱 · LOVE RECORD</title>
+  <style>
+    :root{--mail-accent:#9b87a8;--mail-ink:#29262d;--mail-muted:#8a858e;--mail-line:rgba(78,68,84,.12);--mail-paper:rgba(255,255,255,.88);--mail-shadow:0 12px 34px rgba(38,30,44,.07);--mail-font:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif}
+    *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+    html,body{margin:0;min-height:100%;font-family:var(--mail-font);color:var(--mail-ink)}
+    body{min-height:100vh;background:linear-gradient(145deg,#f2e8f5,#e9dfee);background-attachment:fixed;padding:0 14px calc(28px + env(safe-area-inset-bottom));}
+    #mailWallpaper{position:fixed;inset:0;z-index:-2;background-position:center;background-size:cover;background-repeat:no-repeat;pointer-events:none}
+    #mailTint{position:fixed;inset:0;z-index:-1;background:rgba(248,247,250,.32);pointer-events:none}
+    .mail-shell{width:min(100%,760px);margin:0 auto;min-height:100vh;padding-top:env(safe-area-inset-top)}
+    .mail-top{height:64px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:15;padding:0 2px;background:rgba(250,249,251,.78);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border-bottom:1px solid var(--mail-line)}
+    .mail-back,.mail-icon-btn{width:38px;height:38px;flex:0 0 38px;display:grid;place-items:center;border:1px solid var(--mail-line);border-radius:50%;background:rgba(255,255,255,.78);color:inherit;font-size:20px;cursor:pointer}
+    .mail-brand{min-width:0;flex:1}.mail-kicker{font-size:9px;letter-spacing:2.6px;color:var(--mail-muted);font-weight:700}.mail-brand h1{font-size:21px;line-height:1.2;letter-spacing:.2px;margin:2px 0 0;font-weight:750}
+    .mail-top-action{min-height:36px;padding:0 13px;border:1px solid color-mix(in srgb,var(--mail-accent) 22%,white);border-radius:999px;background:color-mix(in srgb,var(--mail-accent) 10%,white);color:var(--mail-accent);font:inherit;font-size:12px;font-weight:650;cursor:pointer;white-space:nowrap}
+    .mail-main{padding:21px 0 36px}.mail-welcome{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin:5px 2px 17px}.mail-welcome h2{font-size:24px;line-height:1.3;letter-spacing:-.6px;margin:0 0 5px;font-weight:760}.mail-welcome p{margin:0;color:var(--mail-muted);font-size:12px;line-height:1.7}.mail-welcome .mail-privacy-note{font-size:10px;line-height:1.65;max-width:420px;margin-top:4px;opacity:.82}.mail-unread{flex:0 0 auto;min-width:72px;padding:10px 12px;border:1px solid var(--mail-line);border-radius:16px;background:rgba(255,255,255,.68);text-align:center}.mail-unread strong{display:block;font-size:20px;line-height:1.2;font-weight:750}.mail-unread span{font-size:10px;color:var(--mail-muted)}
+    .mail-persona-card{display:flex;align-items:center;gap:12px;padding:13px 14px;border:1px solid rgba(255,255,255,.85);border-radius:18px;background:rgba(255,255,255,.76);box-shadow:0 5px 18px rgba(45,35,52,.035);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);margin-bottom:15px}
+    .mail-avatar{width:42px;height:42px;flex:0 0 42px;border-radius:14px;display:grid;place-items:center;background:color-mix(in srgb,var(--mail-accent) 12%,white);color:var(--mail-accent);font-size:16px;font-weight:700;overflow:hidden}.mail-avatar img{width:100%;height:100%;object-fit:cover}.mail-persona-info{min-width:0;flex:1}.mail-persona-info small{display:block;font-size:10px;color:var(--mail-muted);margin-bottom:2px}.mail-persona-info strong{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mail-persona-info span{display:block;font-size:11px;color:var(--mail-muted);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mail-persona-select{max-width:47%;min-width:95px;border:1px solid var(--mail-line);border-radius:11px;background:rgba(255,255,255,.88);color:inherit;padding:9px 24px 9px 9px;font:inherit;font-size:11px;outline:none}
+    .mail-toolbar{display:flex;align-items:center;gap:8px;margin:0 1px 12px}.mail-tab{border:0;border-radius:999px;padding:9px 14px;background:rgba(255,255,255,.56);color:#77717b;font:inherit;font-size:12px;cursor:pointer}.mail-tab.active{background:#fff;color:var(--mail-ink);box-shadow:0 3px 12px rgba(40,33,46,.06);font-weight:700}.mail-toolbar .spacer{flex:1}.mail-sources-btn{border:1px solid var(--mail-line);border-radius:999px;padding:8px 11px;background:rgba(255,255,255,.6);color:#77717b;font:inherit;font-size:11px;cursor:pointer;white-space:nowrap}
+    .mail-filter-row{display:flex;gap:7px;overflow:auto;padding:1px 1px 10px;scrollbar-width:none}.mail-filter-row::-webkit-scrollbar{display:none}.mail-filter{border:1px solid transparent;border-radius:999px;padding:7px 11px;background:rgba(255,255,255,.45);color:#827c86;font:inherit;font-size:10px;white-space:nowrap;cursor:pointer}.mail-filter.active{border-color:color-mix(in srgb,var(--mail-accent) 25%,white);background:color-mix(in srgb,var(--mail-accent) 10%,white);color:var(--mail-accent);font-weight:650}
+    .mail-list{display:grid;gap:8px}.mail-row{width:100%;display:flex;align-items:flex-start;gap:11px;padding:14px 13px;border:1px solid rgba(255,255,255,.88);border-radius:17px;background:rgba(255,255,255,.79);box-shadow:0 4px 15px rgba(45,35,52,.035);text-align:left;color:inherit;cursor:pointer;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}.mail-row.unread{background:rgba(255,255,255,.94);border-color:color-mix(in srgb,var(--mail-accent) 18%,white)}.mail-row .mail-avatar{width:40px;height:40px;flex-basis:40px;border-radius:13px;font-size:14px}.mail-row-main{min-width:0;flex:1}.mail-row-head{display:flex;align-items:center;gap:8px}.mail-row-sender{font-size:13px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mail-row-time{margin-left:auto;font-size:10px;color:#99939d;white-space:nowrap}.mail-row-subject{display:flex;align-items:center;gap:6px;margin-top:5px;font-size:12px;font-weight:650;min-width:0}.mail-row-subject span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mail-row-preview{font-size:11px;color:var(--mail-muted);line-height:1.6;margin:4px 0 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.mail-tag{display:inline-flex;align-items:center;flex:0 0 auto;padding:3px 6px;border-radius:6px;background:rgba(125,115,132,.09);color:#817985;font-size:9px;font-weight:600}.mail-unread-dot{width:6px;height:6px;border-radius:50%;background:var(--mail-accent);display:inline-block;flex:0 0 6px}
+    .mail-empty{padding:42px 20px;border:1px dashed rgba(110,100,118,.22);border-radius:19px;background:rgba(255,255,255,.48);text-align:center;color:var(--mail-muted)}.mail-empty svg{width:31px;height:31px;stroke:#aaa1ad;fill:none;stroke-width:1.5;margin-bottom:12px}.mail-empty strong{display:block;color:#66606a;font-size:13px;font-weight:650}.mail-empty p{font-size:11px;line-height:1.7;margin:6px auto 14px;max-width:260px}.mail-empty button{border:0;border-radius:999px;background:var(--mail-accent);color:#fff;padding:10px 16px;font:inherit;font-size:11px;font-weight:650}
+    .mail-detail{display:none}.mail-detail.active{display:block}.mail-list-view.hidden{display:none}.mail-detail-back{display:inline-flex;align-items:center;gap:6px;border:0;background:transparent;color:#76707b;font:inherit;font-size:12px;padding:8px 0 14px;cursor:pointer}.mail-detail-card{padding:18px 17px;border:1px solid rgba(255,255,255,.9);border-radius:20px;background:rgba(255,255,255,.86);box-shadow:var(--mail-shadow);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}.mail-detail-meta{display:flex;align-items:center;gap:11px;padding-bottom:14px;border-bottom:1px solid var(--mail-line)}.mail-detail-meta .mail-avatar{width:44px;height:44px;flex-basis:44px}.mail-detail-person{flex:1;min-width:0}.mail-detail-person strong{font-size:13px;display:block}.mail-detail-person span{font-size:10px;color:var(--mail-muted);display:block;margin-top:3px}.mail-detail-actions{display:flex;gap:6px}.mail-detail-actions button{width:32px;height:32px;border:1px solid var(--mail-line);border-radius:50%;background:#fff;color:#777;cursor:pointer}.mail-detail-title{font-size:20px;line-height:1.45;letter-spacing:-.3px;margin:17px 0 8px;font-weight:760;overflow-wrap:anywhere}.mail-detail-labels{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.mail-detail-date{font-size:10px;color:#99939d}.mail-detail-body{font-size:14px;line-height:1.95;white-space:pre-wrap;overflow-wrap:anywhere;margin:22px 0 0;color:#48434b}.mail-replies{margin-top:18px;border-top:1px solid var(--mail-line);padding-top:14px}.mail-reply{padding:12px 13px;border-radius:14px;background:rgba(245,243,247,.76);margin-top:8px}.mail-reply small{font-size:10px;color:var(--mail-muted)}.mail-reply p{font-size:12px;line-height:1.8;white-space:pre-wrap;margin:5px 0 0}.mail-reply-box{margin-top:17px}.mail-reply-box label{display:block;font-size:11px;color:#77717b;margin-bottom:7px}.mail-reply-box textarea{display:block;width:100%;min-height:105px;resize:vertical;border:1px solid var(--mail-line);border-radius:14px;background:rgba(255,255,255,.76);padding:12px;color:inherit;font:inherit;font-size:13px;line-height:1.7;outline:none}.mail-reply-actions{display:flex;align-items:center;gap:9px;margin-top:9px}.mail-reply-note{font-size:10px;color:#99939d;line-height:1.5;flex:1}.mail-send-reply{border:0;border-radius:999px;padding:10px 16px;background:var(--mail-accent);color:white;font:inherit;font-size:11px;font-weight:650;cursor:pointer}.mail-send-reply:disabled{opacity:.5}
+    .mail-source-overlay{position:fixed;inset:0;z-index:40;display:none;align-items:flex-end;justify-content:center;padding:16px;background:rgba(30,25,34,.28);backdrop-filter:blur(5px)}.mail-source-overlay.open{display:flex}.mail-source-panel{width:min(100%,620px);max-height:min(78vh,680px);overflow:auto;border-radius:22px;background:rgba(255,255,255,.97);padding:19px 17px calc(18px + env(safe-area-inset-bottom));box-shadow:0 20px 70px rgba(20,15,26,.22)}.mail-source-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.mail-source-head h3{font-size:16px;margin:0}.mail-source-close{width:32px;height:32px;border:1px solid var(--mail-line);border-radius:50%;background:#fff;font-size:18px;color:#777}.mail-source-hint{font-size:11px;color:var(--mail-muted);line-height:1.7;margin:7px 0 13px}.mail-source-list{display:grid;gap:8px}.mail-source-item{display:flex;align-items:center;gap:10px;padding:11px 12px;border:1px solid var(--mail-line);border-radius:13px;background:#fff}.mail-source-item input{width:17px;height:17px;accent-color:var(--mail-accent)}.mail-source-item span{min-width:0;flex:1}.mail-source-item strong{display:block;font-size:12px}.mail-source-item small{display:block;font-size:10px;color:var(--mail-muted);margin-top:3px}.mail-source-save{width:100%;margin-top:14px;border:0;border-radius:13px;background:var(--mail-accent);color:#fff;padding:12px;font:inherit;font-size:12px;font-weight:700}
+    .mail-status{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));z-index:60;max-width:calc(100% - 32px);transform:translate(-50%,12px);opacity:0;pointer-events:none;background:rgba(38,34,42,.9);color:#fff;border-radius:999px;padding:9px 15px;font-size:11px;transition:opacity .18s,transform .18s}.mail-status.show{opacity:1;transform:translate(-50%,0)}
+    .mail-generating{display:none;align-items:center;gap:10px;margin:0 1px 12px;padding:12px 13px;border:1px solid var(--mail-line);border-radius:14px;background:rgba(255,255,255,.78);font-size:11px;color:#777}.mail-generating.show{display:flex}.mail-spinner{width:15px;height:15px;border:2px solid rgba(130,115,140,.18);border-top-color:var(--mail-accent);border-radius:50%;animation:mail-spin .8s linear infinite}@keyframes mail-spin{to{transform:rotate(360deg)}}
+    body.mail-dark{--mail-ink:#eeeaf0;--mail-muted:#aaa3ae;--mail-line:rgba(255,255,255,.13);--mail-paper:rgba(37,33,41,.9);--mail-shadow:0 12px 34px rgba(0,0,0,.22)}body.mail-dark #mailTint{background:rgba(21,18,25,.48)}body.mail-dark .mail-top{background:rgba(31,28,35,.76)}body.mail-dark .mail-back,body.mail-dark .mail-icon-btn,body.mail-dark .mail-top-action,body.mail-dark .mail-persona-card,body.mail-dark .mail-unread,body.mail-dark .mail-tab,body.mail-dark .mail-sources-btn,body.mail-dark .mail-row,body.mail-dark .mail-detail-card,body.mail-dark .mail-reply-box textarea{background:rgba(38,34,42,.88);color:var(--mail-ink);border-color:var(--mail-line)}body.mail-dark .mail-tab.active{background:#514a57;color:#fff}body.mail-dark .mail-filter{background:rgba(40,36,44,.8);color:#c2bac8}body.mail-dark .mail-filter.active{background:rgba(180,158,195,.18);color:#e4d6ec;border-color:rgba(220,201,232,.25)}body.mail-dark .mail-empty{background:rgba(38,34,42,.68)}body.mail-dark .mail-detail-body{color:#ddd6e0}body.mail-dark .mail-reply{background:rgba(255,255,255,.07)}body.mail-dark .mail-source-panel{background:#27232b;color:#eee}body.mail-dark .mail-source-item{background:#302b35;color:#eee}body.mail-dark .mail-source-close{background:#302b35;color:#eee}
+    @media(min-width:650px){body{padding-left:22px;padding-right:22px}.mail-main{padding-top:26px}.mail-welcome h2{font-size:28px}.mail-list{gap:9px}.mail-row{padding:15px 16px}}
+    @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+  </style>
+</head>
+<body>
+  <div id="mailWallpaper" aria-hidden="true"></div><div id="mailTint" aria-hidden="true"></div>
+  <div class="mail-shell">
+    <header class="mail-top">
+      <button class="mail-back" id="mailClose" type="button" aria-label="返回主页">‹</button>
+      <div class="mail-brand"><div class="mail-kicker">LOVE RECORD · PERSONAL MAIL</div><h1>邮箱</h1></div>
+      <button class="mail-top-action" id="mailGenerate" type="button">生成新邮件</button>
+    </header>
+    <main class="mail-main">
+      <section class="mail-welcome">
+        <div><h2>收件箱</h2><p>来自你的小世界的来信。</p></div>
+        <div class="mail-unread"><strong id="mailUnreadCount">0</strong><span>未读邮件</span></div>
+      </section>
+      <section class="mail-persona-card" aria-label="当前邮箱身份">
+        <div class="mail-avatar" id="mailPersonaAvatar">我</div>
+        <div class="mail-persona-info"><small>当前收件身份</small><strong id="mailPersonaName">默认身份</strong><span id="mailPersonaRole">切换自设，查看不同身份的来信</span></div>
+        <select class="mail-persona-select" id="mailPersonaSelect" aria-label="切换自设"></select>
+      </section>
+      <div class="mail-toolbar">
+        <button class="mail-tab active" type="button" data-mail-tab="inbox">收件箱</button>
+        <button class="mail-tab" type="button" data-mail-tab="sent">已发送</button>
+        <span class="spacer"></span>
+        <button class="mail-sources-btn" id="mailSourcesOpen" type="button">记忆来源 · <span id="mailSourceCount">0</span></button>
+      </div>
+      <div class="mail-generating" id="mailGenerating" role="status"><i class="mail-spinner" aria-hidden="true"></i><span id="mailGeneratingText">正在整理你的记忆与来信……</span></div>
+      <section class="mail-list-view" id="mailListView">
+        <div class="mail-filter-row" id="mailFilters" aria-label="邮件分类">
+          <button class="mail-filter active" type="button" data-mail-filter="all">全部</button>
+          <button class="mail-filter" type="button" data-mail-filter="family">家人</button>
+          <button class="mail-filter" type="button" data-mail-filter="friend">朋友</button>
+          <button class="mail-filter" type="button" data-mail-filter="stranger">陌生人</button>
+          <button class="mail-filter" type="button" data-mail-filter="unread">未读</button>
+        </div>
+        <div class="mail-list" id="mailList"></div>
+      </section>
+      <section class="mail-detail" id="mailDetail" aria-live="polite"></section>
+    </main>
+  </div>
+  <div class="mail-source-overlay" id="mailSourceOverlay" role="dialog" aria-modal="true" aria-labelledby="mailSourceTitle">
+    <section class="mail-source-panel">
+      <div class="mail-source-head"><h3 id="mailSourceTitle">选择记忆来源</h3><button class="mail-source-close" id="mailSourcesClose" type="button" aria-label="关闭">×</button></div>
+      <p class="mail-source-hint">勾选要参与本次来信生成的 CHAR。系统会结合这些角色的资料、长期记忆和近期聊天内容；不同自设的收件箱与记忆来源分别保存。</p>
+      <div class="mail-source-list" id="mailSourceList"></div>
+      <button class="mail-source-save" id="mailSourcesSave" type="button">保存记忆来源</button>
+    </section>
+  </div>
+  <div class="mail-status" id="mailStatus" role="status" aria-live="polite"></div>
+  <script src="./mail-app.js?v=1"></script>
+</body>
+</html>
