@@ -4711,6 +4711,8 @@ body.lr-external-app-open{overflow:hidden}
  document.addEventListener('click',function(event){
   // Check-in must open in the persistent app iframe. A top-level navigation
   // unloads the homepage document and destroys its global audio element.
+  const browser=event.target.closest('[data-drag-id="app-browser"]');
+  if(browser){event.preventDefault();event.stopImmediatePropagation();openApp('./browser.html');return}
   const mail=event.target.closest('[data-launch-mail],[data-drag-id="app-mail"]');
   if(mail){event.preventDefault();event.stopImmediatePropagation();openApp('./mail.html');return}
   const checkin=event.target.closest('[data-checkin-placeholder],[data-drag-id="app-checkin"]');
