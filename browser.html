@@ -107,8 +107,69 @@
     body.br-dark .br-mock-dialog strong{color:#e1e5eb}
     body.br-dark .br-mock-ok{background:#3b4552;color:#e0e8f2}
     body.br-dark .br-sheet{background:#242428;color:#eee}body.br-dark .br-sheet-row{background:#303035;border-color:#44444a}body.br-dark .br-sheet-row small{color:#a7a7ae}body.br-dark .br-sheet-tab{color:#aaa}body.br-dark .br-sheet-tab.active{color:#dbe6f2;border-color:#8ea8c4}body.br-dark .br-sheet-tabs{border-color:#414149}body.br-dark .br-sheet-actions button{background:#303035;border-color:#45454b;color:#eee}
+    .br-tool-ai{color:#607d9c}
+    .br-mock-dialog{width:min(100%,280px);padding:25px 22px 18px}
+    .br-mock-dialog h2{font-size:15px}
+    .br-mock-dialog p{margin:12px 0 18px;font-size:13px;line-height:1.6;color:#6f7680}
+    .br-companion-backdrop{position:fixed;inset:0;z-index:90;display:none;align-items:flex-end;justify-content:center;padding:0;background:rgba(18,22,28,.30);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+    .br-companion-backdrop.show{display:flex}
+    .br-companion-sheet{width:min(100%,720px);height:min(88dvh,820px);min-height:420px;display:flex;flex-direction:column;gap:0;padding:8px 15px calc(9px + env(safe-area-inset-bottom));border:1px solid rgba(225,228,232,.96);border-bottom:0;border-radius:23px 23px 0 0;background:rgba(250,250,251,.985);box-shadow:0 -12px 45px rgba(20,25,32,.16);color:#25292e;overflow:hidden}
+    .br-companion-handle{width:35px;height:4px;border-radius:9px;background:#d8dadd;margin:0 auto 10px;flex:0 0 auto}
+    .br-companion-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:3px 2px 10px;flex:0 0 auto}
+    .br-companion-head strong{display:block;font-size:16px;letter-spacing:.2px}
+    .br-companion-head small{display:block;margin-top:3px;color:#92979e;font-size:10px}
+    .br-companion-head button{width:32px;height:32px;border:0;border-radius:50%;background:#f0f2f4;color:#737980;font-size:22px;line-height:1}
+    .br-companion-modes{display:flex;gap:7px;padding:0 0 11px;flex:0 0 auto}
+    .br-companion-modes button{height:31px;padding:0 15px;border:1px solid #e6e8eb;border-radius:999px;background:#fff;color:#7c8289;font-size:11px}
+    .br-companion-modes button.active{background:#eaf0f6;border-color:#d8e1eb;color:#4e6681;font-weight:700}
+    .br-companion-char-area{flex:0 0 auto;padding:0 0 9px}
+    .br-companion-label{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;color:#747b84;font-size:10px;font-weight:650;letter-spacing:.3px}
+    .br-companion-label span{font-weight:400;color:#a0a5ab}
+    .br-companion-people{display:flex;gap:7px;overflow-x:auto;padding:1px 0 2px;scrollbar-width:none}
+    .br-companion-people::-webkit-scrollbar{display:none}
+    .br-char-chip{display:flex;align-items:center;gap:7px;max-width:150px;flex:0 0 auto;padding:5px 10px 5px 5px;border:1px solid #e6e8eb;border-radius:999px;background:#fff;color:#656c74;font-size:11px;white-space:nowrap}
+    .br-char-chip.active{background:#eaf0f6;border-color:#bfcddd;color:#3f5670}
+    .br-char-avatar{width:25px;height:25px;display:grid;place-items:center;flex:0 0 25px;border-radius:50%;overflow:hidden;background:#e9edf2;color:#617a95;font-size:11px;font-weight:700}
+    .br-char-avatar img{width:100%;height:100%;object-fit:cover}
+    .br-companion-empty-people{padding:8px 10px;color:#999fa6;font-size:11px}
+    .br-companion-pagebar{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid #e7e9ec;border-radius:12px;background:rgba(255,255,255,.84);flex:0 0 auto;min-width:0}
+    .br-companion-page-icon{width:22px;height:22px;flex:0 0 22px;display:grid;place-items:center;color:#8293a7}
+    .br-companion-page-icon svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+    .br-companion-page-text{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#737b84;font-size:10px}
+    .br-companion-pagebar button{flex:0 0 auto;border:0;border-radius:8px;background:#edf2f7;color:#536c87;padding:6px 10px;font-size:10px;font-weight:650}
+    .br-companion-excerpt-wrap{flex:0 0 auto;padding-top:8px}
+    .br-companion-excerpt-wrap[hidden]{display:none}
+    .br-companion-excerpt-wrap label{display:block;margin-bottom:5px;color:#8a9097;font-size:10px}
+    .br-companion-excerpt-wrap textarea{width:100%;max-height:76px;resize:vertical;padding:8px 10px;border:1px solid #e5e8eb;border-radius:10px;outline:none;background:#fff;color:#3b4148;font-size:11px;line-height:1.5}
+    .br-companion-messages{flex:1;min-height:90px;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:12px 2px 10px;overscroll-behavior:contain}
+    .br-companion-empty{text-align:center;margin:auto;padding:22px 18px;color:#a0a5ab;font-size:11px;line-height:1.8}
+    .br-companion-msg{max-width:88%;display:flex;align-items:flex-start;gap:7px}
+    .br-companion-msg.user{align-self:flex-end;flex-direction:row-reverse}
+    .br-companion-msg .br-char-avatar{width:27px;height:27px;flex-basis:27px}
+    .br-companion-bubble-wrap{min-width:0}
+    .br-companion-sender{margin:0 2px 4px;color:#9298a0;font-size:9px}
+    .br-companion-msg.user .br-companion-sender{text-align:right}
+    .br-companion-bubble{padding:9px 11px;border:1px solid #e8eaed;border-radius:13px;background:#fff;color:#3d434a;font-size:12px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:0 2px 8px rgba(30,40,50,.025)}
+    .br-companion-msg.user .br-companion-bubble{background:#eaf0f6;border-color:#e0e8f0;color:#40566e}
+    .br-companion-shared-page{margin-top:5px;padding:6px 8px;border-radius:8px;background:rgba(120,140,160,.08);color:#738092;font-size:9px;line-height:1.5;overflow-wrap:anywhere}
+    .br-companion-msg.notice{max-width:100%;align-self:center;color:#a0a4aa;font-size:10px;text-align:center}
+    .br-companion-compose{display:flex;align-items:flex-end;gap:7px;padding:8px 0 4px;border-top:1px solid #e8e9eb;flex:0 0 auto}
+    .br-companion-compose textarea{min-width:0;flex:1;max-height:90px;resize:none;padding:10px 12px;border:1px solid #e5e8eb;border-radius:14px;outline:none;background:#fff;color:#30363d;font-size:12px;line-height:1.5}
+    .br-companion-compose textarea:focus,.br-companion-excerpt-wrap textarea:focus{border-color:#b8c7d7;box-shadow:0 0 0 2px rgba(113,142,175,.1)}
+    .br-companion-compose button{height:39px;min-width:58px;padding:0 13px;border:0;border-radius:12px;background:#e8eef5;color:#4b6480;font-size:11px;font-weight:700}
+    .br-companion-compose button:disabled{opacity:.5}
+    .br-companion-footnote{padding:3px 0 0;color:#a1a5ab;font-size:9px;text-align:center;flex:0 0 auto}
+    body.br-dark .br-companion-sheet{background:rgba(35,35,40,.985);border-color:#414149;color:#eee}
+    body.br-dark .br-companion-head small,body.br-dark .br-companion-label,body.br-dark .br-companion-label span,body.br-dark .br-companion-footnote{color:#a5a6ae}
+    body.br-dark .br-companion-head button,body.br-dark .br-companion-modes button,body.br-dark .br-char-chip,body.br-dark .br-companion-pagebar,body.br-dark .br-companion-bubble,body.br-dark .br-companion-compose textarea,body.br-dark .br-companion-excerpt-wrap textarea{background:#303036;border-color:#45454d;color:#e9e9ed}
+    body.br-dark .br-companion-modes button.active,body.br-dark .br-char-chip.active,body.br-dark .br-companion-msg.user .br-companion-bubble{background:#394554;border-color:#4a5b70;color:#e1eaf4}
+    body.br-dark .br-companion-pagebar button,body.br-dark .br-companion-compose button{background:#3c4857;color:#e1eaf4}
+    body.br-dark .br-companion-page-text,body.br-dark .br-companion-sender{color:#aeb2b9}
+    body.br-dark .br-char-avatar{background:#454b55;color:#e1eaf4}
+    body.br-dark .br-companion-shared-page{background:rgba(160,180,200,.1);color:#b6c2d0}
     @media(min-width:700px){.browser-app{border-left:1px solid rgba(30,35,40,.06);border-right:1px solid rgba(30,35,40,.06)}.br-home{padding-top:10vh}.br-shortcuts{grid-template-columns:repeat(6,minmax(0,1fr))}}
-    @media(max-width:360px){.br-address-row{gap:5px;padding-left:8px;padding-right:8px}.browser-head{padding-left:8px;padding-right:8px}.br-tool{width:35px}.br-shortcuts{gap:10px 4px}.br-shortcut-icon{width:43px;height:43px}}
+    @media(max-width:420px){.br-toolbar{gap:1px;padding-left:5px;padding-right:5px}.br-tool{width:32px;height:34px;flex:0 1 32px}.br-tool svg{width:18px;height:18px}.br-divider{margin:0 1px}}
+    @media(max-width:360px){.br-address-row{gap:5px;padding-left:8px;padding-right:8px}.browser-head{padding-left:8px;padding-right:8px}.br-tool{width:29px;flex-basis:29px}.br-shortcuts{gap:10px 4px}.br-shortcut-icon{width:43px;height:43px}}
     @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
   </style>
 </head>
@@ -138,6 +199,8 @@
         <button class="br-tool" id="brBookmark" type="button" aria-label="添加书签"><svg viewBox="0 0 24 24"><path d="M6 4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21l-6-4-6 4Z"/></svg></button>
         <button class="br-tool" id="brLibrary" type="button" aria-label="书签和历史记录"><svg viewBox="0 0 24 24"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v17H6.5A1.5 1.5 0 0 1 5 18.5Z"/><path d="M5 17.5A2.5 2.5 0 0 1 7.5 15H19M9 7h6m-6 4h6"/></svg></button>
         <button class="br-tool" id="brExternal" type="button" aria-label="在系统浏览器打开"><svg viewBox="0 0 24 24"><path d="M13 4h7v7M20 4l-9 9"/><path d="M18 13v5.5A1.5 1.5 0 0 1 16.5 20h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H11"/></svg></button>
+        <button class="br-tool br-tool-ai" id="brCompanion" type="button" aria-label="CHAR 陪逛" title="CHAR 陪逛"><svg viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H7l-3.5 2v-5.2A7.5 7.5 0 1 1 20 11.5Z"/><path d="M8 11h8M8 14.5h5"/></svg></button>
+        <button class="br-tool br-tool-ai" id="brShare" type="button" aria-label="分享网页给 CHAR" title="分享网页给 CHAR"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.5-4.5M8.2 13.2l7.5 4.5"/></svg></button>
       </nav>
     </header>
     <main class="br-view" id="brView">
@@ -182,13 +245,44 @@
   </div>
   <div class="br-mock-backdrop" id="brMockNotice" aria-hidden="true">
     <section class="br-mock-dialog" role="dialog" aria-modal="true" aria-labelledby="brMockTitle" aria-describedby="brMockDescription">
-      <span class="br-mock-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8 12h8M12 8v8"/></svg></span>
-      <h2 id="brMockTitle">模拟网站</h2>
-      <p id="brMockDescription"><strong id="brMockSiteName">此网站</strong> 目前只是浏览器里的模拟快捷入口，暂不支持访问真实网站。后续可以在 LOVE RECORD 内制作对应的互动体验。</p>
+      <h2 id="brMockTitle">提示</h2>
+      <p id="brMockDescription">此为模拟入口。</p>
       <button class="br-mock-ok" id="brMockClose" type="button">知道了</button>
     </section>
   </div>
+  <div class="br-companion-backdrop" id="brCompanionBackdrop" aria-hidden="true">
+    <section class="br-companion-sheet" role="dialog" aria-modal="true" aria-labelledby="brCompanionTitle">
+      <div class="br-companion-handle"></div>
+      <header class="br-companion-head">
+        <div><strong id="brCompanionTitle">CHAR 陪逛</strong><small id="brCompanionStatus">选择一到两位 CHAR，一起看看网页。</small></div>
+        <button id="brCompanionClose" type="button" aria-label="关闭">×</button>
+      </header>
+      <div class="br-companion-modes" id="brCompanionModes">
+        <button type="button" class="active" data-companion-mode="stroll">陪逛</button>
+        <button type="button" data-companion-mode="share">分享网页</button>
+      </div>
+      <div class="br-companion-char-area">
+        <div class="br-companion-label">选择 CHAR <span>最多 2 位</span></div>
+        <div class="br-companion-people" id="brCompanionPeople"><div class="br-companion-empty-people">正在读取聊天联系人…</div></div>
+      </div>
+      <div class="br-companion-pagebar">
+        <span class="br-companion-page-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span>
+        <span class="br-companion-page-text" id="brCompanionPageText">当前页面：新标签页</span>
+        <button id="brCompanionSharePage" type="button">分享</button>
+      </div>
+      <div class="br-companion-excerpt-wrap" id="brCompanionExcerptWrap" hidden>
+        <label for="brCompanionExcerpt">网页内容 / 选中的文字（可选）</label>
+        <textarea id="brCompanionExcerpt" rows="2" maxlength="2500" placeholder="把想讨论的网页内容粘贴在这里（可选）"></textarea>
+      </div>
+      <div class="br-companion-messages" id="brCompanionMessages" aria-live="polite"></div>
+      <form class="br-companion-compose" id="brCompanionForm">
+        <textarea id="brCompanionInput" rows="1" maxlength="2000" placeholder="和 CHAR 说点什么…"></textarea>
+        <button id="brCompanionSend" type="submit">发送</button>
+      </form>
+      <div class="br-companion-footnote">会使用当前 LOVE RECORD API，并参考所选 CHAR 的资料、世界书和聊天记忆。</div>
+    </section>
+  </div>
   <div class="br-toast" id="brToast" role="status" aria-live="polite"></div>
-  <script src="./browser-app.js?v=2"></script>
+  <script src="./browser-app.js?v=4"></script>
 </body>
 </html>
