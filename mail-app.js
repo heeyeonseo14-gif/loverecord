@@ -72,7 +72,25 @@
  function openMail(id){const item=box().find(m=>String(m.id)===String(id));if(!item)return;item.read=true;activeMailId=String(id);saveMailbox();renderShell();}
  function categoryFrom(value){return ['family','friend','stranger'].includes(String(value))?String(value):'friend'}
  function currentSourcePeople(){const ids=selectedContactIds();return usablePeople().filter(p=>ids.has(String(p.id)))}
- function buildMemoryContext(){const p=persona()||{},selected=currentSourcePeople();const personaContext={name:safeText(p.name||appState.name||'用户'),nickname:safeText(p.nickname),role:safeText(p.role),persona:safeText(p.persona||p.personality).slice(0,2600),background:safeText(p.background).slice(0,2200)};const sources=selected.map(person=>{const id=String(person.id),meta=metadata[id]||{},history=Array.isArray(threads[id])?threads[id]:[];const memory=[meta.longTermMemory,meta.longMemory,meta.memory,meta.memories,meta.summary,meta.notes,person.longTermMemory,person.longMemory,person.memory,person.memories,person.importantMemories,person.summary,person.notes].filter(Boolean).map(safeText).filter(Boolean).join('\n').slice(0,2600);const recent=history.slice(-18).map(m=>({role:m.role==='user'?'user':'char',text:safeText(m.text||m.content).slice(0,520)})).filter(m=>m.text&&!/^\[(?:图片|语音|表情包)/.test(m.text));return {name:safeText(person.name),role:safeText(person.role),personality:safeText(person.personality||person.persona).slice(0,1000),background:safeText(person.background).slice(0,800),memory,recentChat:recent}});return {self:personaContext,characterMemories:sources}}
+ function buildMemoryContext(){
+  const p=persona()||{},selected=currentSourcePeople();
+  const personaContext={name:safeText(p.name||appState.name||'用户'),nickname:safeText(p.nickname),role:safeText(p.role),persona:safeText(p.persona||p.personality).slice(0,2600),background:safeText(p.background).slice(0,2200)};
+  const sources=selected.map(person=>{
+   const id=String(person.id),meta=metadata[id]||{},history=Array.isArray(threads[id])?threads[id]:[];
+   const memory=[meta.longTermMemory,meta.longMemory,meta.memory,meta.memories,meta.summary,meta.notes,person.longTermMemory,person.longMemory,person.memory,person.memories,person.importantMemories,person.summary,person.notes].filter(x=>typeof x==='string'||typeof x==='number').map(safeText).filter(Boolean).join('\n').slice(0,2200);
+   const recent=history.map(m=>{
+    const kind=String(m?.kind||'text').toLowerCase();
+    if(kind!=='text'&&kind!=='')return null;
+    const text=safeText(m?.text||m?.content);
+    if(!text||/^\[(?:图片|语音|表情包|视频|文件)/.test(text)||text==='已结束通话')return null;
+    return {speaker:m?.role==='user'?'用户':safeText(person.name||'CHAR'),at:Number(m?.at||m?.timestamp)||0,text:text.slice(0,360)};
+   }).filter(Boolean).slice(-14);
+   const relation=safeText(meta.relationship||meta.relation||meta.remark||person.relationship||person.relation).slice(0,320);
+   return {id,name:safeText(person.name),role:safeText(person.role),relationshipNote:relation,personality:safeText(person.personality||person.persona).slice(0,800),background:safeText(person.background).slice(0,600),memory,recentChat:recent,chatMessageCount:history.length};
+  });
+  const recentMail=box().slice(-28).map(m=>({category:labels[m.category]||'来信',sender:safeText(m.senderName),subject:safeText(m.subject),preview:m.deleted?'':safeText(m.body).slice(0,100),deleted:!!m.deleted}));
+  return {self:personaContext,characterMemories:sources,recentMail};
+ }
  function sourceListMarkup(){const p=usablePeople(),selected=selectedContactIds();if(!p.length)return '<div class="mail-empty"><strong>还没有 CHAR 联系人</strong><p>添加联系人并进行聊天后，邮箱就可以参考这些角色记忆生成来信。</p></div>';return p.map(person=>{const meta=metadata[String(person.id)]||{},count=(threads[String(person.id)]||[]).length;return `<label class="mail-source-item"><input type="checkbox" data-mail-source="${esc(person.id)}" ${selected.has(String(person.id))?'checked':''}><span><strong>${esc(person.name||'未命名 CHAR')}</strong><small>${esc(person.role||'CHAR')} · ${count} 条聊天记录${meta.personaId?' · 已关联自设':''}</small></span></label>`}).join('')}
  function openSources(){sourceDraft=selectedContactIds();$('mailSourceList').innerHTML=sourceListMarkup();$('mailSourceOverlay').classList.add('open')}
  function closeSources(){ $('mailSourceOverlay').classList.remove('open') }
@@ -80,9 +98,62 @@
  function extractAIText(payload){const content=payload?.choices?.[0]?.message?.content;if(typeof content==='string')return content.trim();if(Array.isArray(content))return content.map(x=>typeof x==='string'?x:(x?.text||'')).join('').trim();if(typeof payload?.choices?.[0]?.text==='string')return payload.choices[0].text.trim();return ''}
  function parseJSONList(raw){const clean=String(raw||'').replace(/```\s*(?:json)?/gi,'').replace(/```/g,'').trim();try{const parsed=JSON.parse(clean);if(Array.isArray(parsed))return parsed;if(Array.isArray(parsed?.emails))return parsed.emails}catch(_){}const start=clean.indexOf('['),end=clean.lastIndexOf(']');if(start>=0&&end>start){const parsed=JSON.parse(clean.slice(start,end+1));if(Array.isArray(parsed))return parsed}throw new Error('AI 返回的邮件格式无法识别，请再试一次')}
  function getApiConfig(){if(appState.apiBase&&appState.apiKey&&appState.apiModel)return {apiBase:appState.apiBase,apiKey:appState.apiKey,apiModel:appState.apiModel,temperature:appState.temperature};for(const key of [API_ACTIVE_KEY,API_FALLBACK_KEY]){try{const c=JSON.parse(localStorage.getItem(key)||'{}');if(c.apiBase&&c.apiKey&&c.apiModel)return {apiBase:String(c.apiBase).replace(/\/+$/,''),apiKey:String(c.apiKey),apiModel:String(c.apiModel),temperature:Number(c.temperature)||.8}}catch(_){}}return null}
- async function generateEmails(){if(busy)return;const config=getApiConfig();if(!config){showStatus('请先到主页「设置 → AI / API」连接模型');return}const memory=buildMemoryContext();const selectedCount=memory.characterMemories.length;if(!memory.self.persona&&!memory.self.role&&!memory.self.background&&appState.selfPersonas.length===0){showStatus('先在设置里创建一个自设，来信会更贴合它');return}const prompt=`请为一个私人角色扮演世界生成 3 封“发给用户”的新邮件，写成自然、生活化、像真实收件箱里的来信。\n收件人自设资料：${JSON.stringify(memory.self)}\n可参考的 CHAR 资料与聊天记忆：${JSON.stringify(memory.characterMemories)}\n\n规则：\n1. 三封邮件的 category 必须各一封：family（家人）、friend（朋友）、stranger（陌生人）。\n2. 必须把收件人的自设身份、背景和 CHAR 聊天记忆融入来信，但不能把 CHAR 本人强行写成寄件人；可让来信来自用户生活圈里合理的家人、朋友或陌生人。\n3. 只使用资料明确支持的细节。没有提供具体家人姓名或关系时，不要编造明确亲属姓名、重大家庭事件、住址、电话号码、疾病、债务或其他敏感事实；可以用“妈妈”“一位朋友”“陌生来信人”等自然称呼。\n4. 陌生人来信要像偶然联系、活动邀请、工作/兴趣相关询问或善意提醒；避免诈骗、钓鱼、付款链接、索取验证码或密码。\n5. 三封邮件主题和语气要有区别，正文每封约 70–180 个汉字，具体、温暖、有生活感，不要像系统通知或小说旁白。不要声称真实发送，不要提到 AI 或生成。\n6. 只返回 JSON 数组，不要 Markdown、不要代码围栏。字段：category、senderName、senderRole、subject、body。`;
-  busy=true;$('mailGenerate').disabled=true;$('mailGenerate').textContent='正在生成…';$('mailGeneratingText').textContent=`正在结合 ${memory.self.name||'当前自设'}${selectedCount?' 与 '+selectedCount+' 位 CHAR 的记忆':''} 整理来信……`;$('mailGenerating').classList.add('show');
-  try{const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),45000);let response;try{response=await fetch(config.apiBase+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+config.apiKey,'Accept':'application/json'},body:JSON.stringify({model:config.apiModel,temperature:Math.max(.4,Math.min(1.1,Number(config.temperature)||.8)),stream:false,messages:[{role:'system',content:'你是一位细腻、克制的私人邮件写作助手。请严格遵守用户提供的虚构世界资料与输出格式。'}, {role:'user',content:prompt}] }),signal:controller.signal})}finally{clearTimeout(timeout)}const raw=await response.text();if(!response.ok)throw new Error('HTTP '+response.status+' · '+raw.slice(0,220));let payload;try{payload=JSON.parse(raw)}catch(_){throw new Error('API 返回格式无法读取')}const parsed=parseJSONList(extractAIText(payload));const allowed=['family','friend','stranger'];const result=[],used=new Set();for(const category of allowed){const item=parsed.find(x=>x&&String(x.category||'').toLowerCase()===category&&!used.has(x))||parsed.find(x=>x&&!used.has(x));if(!item)continue;used.add(item);const body=safeText(item.body||item.content).slice(0,1600);if(!body)continue;result.push({id:makeId('mail'),category,senderName:safeText(item.senderName||item.sender||labels[category]).slice(0,36),senderRole:safeText(item.senderRole||labels[category]).slice(0,32),subject:safeText(item.subject||'一封来信').slice(0,90),body,createdAt:now(),read:false,starred:false,replies:[],deleted:false})}if(result.length<3)throw new Error('AI 没有生成完整的三类来信，请再试一次');box().push(...result);if(!saveMailbox())return;activeTab='inbox';activeFilter='all';activeMailId='';renderShell();showStatus('收到了 3 封新邮件')}catch(error){const message=error?.name==='AbortError'?'请求超时，请检查 API 或稍后重试':(error?.message||'生成失败');showStatus('生成失败：'+message);console.error('[LR Mail] generation failed',error)}finally{busy=false;$('mailGenerate').disabled=false;$('mailGenerate').textContent='生成新邮件';$('mailGenerating').classList.remove('show')}
+ async function generateEmails(){
+  if(busy)return;
+  const config=getApiConfig();
+  if(!config){showStatus('请先到主页「设置 → AI / API」连接模型');return}
+  const memory=buildMemoryContext(),selectedCount=memory.characterMemories.length;
+  if(!memory.self.persona&&!memory.self.role&&!memory.self.background&&appState.selfPersonas.length===0){showStatus('先在设置里创建一个自设，来信会更贴合它');return}
+  // 每批随机生成 5–7 封，并固定让陌生来信占多数。
+  const batchSize=5+Math.floor(Math.random()*3);
+  const friendCount=batchSize===7?2:1;
+  const strangerCount=batchSize-1-friendCount;
+  const quotas={family:1,friend:friendCount,stranger:strangerCount};
+  const categoryQueue=[];
+  Object.entries(quotas).forEach(([category,count])=>{for(let i=0;i<count;i++)categoryQueue.push(category)});
+  for(let i=categoryQueue.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[categoryQueue[i],categoryQueue[j]]=[categoryQueue[j],categoryQueue[i]]}
+  const prompt=`请为一个私人角色扮演世界生成恰好 ${batchSize} 封“发给用户”的新邮件。必须严格遵守分类数量：family（家人）1 封、friend（朋友）${friendCount} 封、stranger（陌生人）${strangerCount} 封。陌生人邮件必须占多数。邮件要像不同的人在不同情境下写来的真实邮件，而不是同一个模板换名字。
+
+【收件人当前自设】\n${JSON.stringify(memory.self)}
+
+【用户选中的 CHAR 资料、长期记忆与近期聊天原文】\n${JSON.stringify(memory.characterMemories)}
+
+【这个邮箱近期已经收到的邮件，仅用于避重复】\n${JSON.stringify(memory.recentMail)}
+
+写作要求：
+1. 最重要：认真阅读 CHAR 的 recentChat 和 memory。优先从近期对话里提取具体话题、共同经历、用户提过的计划/作品/兴趣、CHAR 曾经问过或答应过的事，写出能自然承接这些内容的邮件。不要只泛泛地说“想你了”“最近怎么样”。同一批不同邮件尽量承接不同话题；不要伪造聊天原句或把推测说成已发生的事实。
+2. 邮件可以来自 CHAR 本人，也可以来自用户小世界里的家人、朋友、同事、活动组织者、店家、兴趣社群或完全陌生的人。只有当资料或聊天关系足以支持时，才让 CHAR 本人直接寄信；不要把所有 CHAR 都硬塞成寄件人。陌生人邮件可以围绕 CHAR 对话中透露的兴趣和事件，形成自然的新联系。
+3. 陌生人邮件要多样化，至少覆盖不同类型：活动/展览/演出邀请、兴趣社群交流、工作或合作询问、作品反馈、课程/分享会邀约、失物或日常事务、资源推荐、普通咨询等。每封应有不同目的、背景和表达方式，不要连续写成四封“听说你喜欢音乐所以邀请你参加活动”。
+4. 严禁重复以下套路：天气降温/下雨、寄东西、问吃饭、单纯想念、泛泛问候。除非 CHAR 聊天记录明确谈到，否则不要主动使用天气作为主题。避免每封都以“最近怎么样”“打扰了”“亲爱的”开头。
+5. 每封信的寄件人姓名、身份、主题、语气和结构要有明显区别；不要重复近期邮件中的寄件人、主题或情节。主题要具体，不要只写“问候”“一封来信”。正文约 70–180 个汉字，写出必要背景和明确来意，但不要写成长篇小说。
+6. 只使用资料明确支持的自设身份与事实。未知的家人姓名、住址、电话号码、疾病、债务、工作单位等一律不要编造；没有依据时使用自然但不具体的称呼。不得索取验证码、密码、银行卡信息，不得添加付款链接或制造诈骗情节。
+7. 让邮件像现实生活里的收件箱：可以有温度、礼貌、偶尔简短直接，也可以有陌生人写来的正式邮件；不要所有邮件都过分煽情或使用小说旁白。
+8. 只返回 JSON 数组，不要 Markdown、不要代码围栏。数组必须恰好 ${batchSize} 项。每项字段：category（只能是 family/friend/stranger）、senderName、senderRole、subject、body、relatedChar（如确实关联某个 CHAR 可填写其名字，否则空字符串）。`;
+  busy=true;$('mailGenerate').disabled=true;$('mailGenerate').textContent='正在生成…';$('mailGeneratingText').textContent=`正在根据 ${memory.self.name||'当前自设'}${selectedCount?'、'+selectedCount+' 位 CHAR 的聊天记录':''} 生成 ${batchSize} 封新邮件（陌生来信较多）……`;$('mailGenerating').classList.add('show');
+  try{
+   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),60000);let response;
+   try{response=await fetch(config.apiBase+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+config.apiKey,'Accept':'application/json'},body:JSON.stringify({model:config.apiModel,temperature:Math.max(.65,Math.min(1.2,Number(config.temperature)||.9)),stream:false,messages:[{role:'system',content:'你是一位擅长现实生活细节、人物关系连续性和多样化邮件写作的私人邮箱编辑。必须读取用户提供的聊天原文与记忆，严格遵守分类配额和 JSON 输出要求。'}, {role:'user',content:prompt}] }),signal:controller.signal})}finally{clearTimeout(timeout)}
+   const raw=await response.text();if(!response.ok)throw new Error('HTTP '+response.status+' · '+raw.slice(0,220));let payload;try{payload=JSON.parse(raw)}catch(_){throw new Error('API 返回格式无法读取')}
+   const parsed=parseJSONList(extractAIText(payload)).filter(x=>x&&typeof x==='object');
+   if(parsed.length<batchSize)throw new Error(`AI 只返回了 ${parsed.length} 封，未达到本批 ${batchSize} 封，请再生成一次`);
+   const oldSubjects=new Set(box().map(m=>safeText(m.subject).toLocaleLowerCase().replace(/[\s\p{P}\p{S}]/gu,'')));
+   const used=new Set(),batchSubjects=new Set(),result=[],batchId=makeId('batch');
+   for(const desiredCategory of categoryQueue){
+    const isFresh=item=>{const subject=safeText(item?.subject||'一封来信').toLocaleLowerCase().replace(/[\s\p{P}\p{S}]/gu,'');return subject&&!oldSubjects.has(subject)&&!batchSubjects.has(subject)};
+    let index=parsed.findIndex((item,i)=>!used.has(i)&&String(item.category||'').toLowerCase()===desiredCategory&&isFresh(item));
+    if(index<0)index=parsed.findIndex((item,i)=>!used.has(i)&&isFresh(item));
+    if(index<0)index=parsed.findIndex((item,i)=>!used.has(i));
+    if(index<0)continue;
+    used.add(index);const item=parsed[index],subject=safeText(item.subject||'一封来信').slice(0,90),body=safeText(item.body||item.content).slice(0,1600);
+    if(!body)continue;
+    const senderName=safeText(item.senderName||item.sender||labels[desiredCategory]).slice(0,36);
+    result.push({id:makeId('mail'),category:desiredCategory,senderName,senderRole:safeText(item.senderRole||labels[desiredCategory]).slice(0,48),subject,body,relatedChar:safeText(item.relatedChar).slice(0,36),sourceCharacterIds:memory.characterMemories.map(x=>x.id),sourceCharacterNames:memory.characterMemories.map(x=>x.name),generationBatch:batchId,createdAt:now(),read:false,starred:false,replies:[],deleted:false});
+    batchSubjects.add(subject.toLocaleLowerCase().replace(/[\s\p{P}\p{S}]/gu,''));
+   }
+   if(result.length<5)throw new Error('本批邮件有重复主题或空内容，未能凑足 5 封，请再点一次生成');
+   box().push(...result);if(!saveMailbox())return;activeTab='inbox';activeFilter='all';activeMailId='';renderShell();showStatus(`收到了 ${result.length} 封新邮件 · 陌生来信 ${result.filter(m=>m.category==='stranger').length} 封`);
+  }catch(error){const message=error?.name==='AbortError'?'请求超时，请检查 API 或稍后重试':(error?.message||'生成失败');showStatus('生成失败：'+message);console.error('[LR Mail] generation failed',error)}
+  finally{busy=false;$('mailGenerate').disabled=false;$('mailGenerate').textContent='生成新邮件';$('mailGenerating').classList.remove('show')}
  }
  function saveReply(text){const mail=currentMail();if(!mail)return;const body=safeText(text).slice(0,3000);if(!body){showStatus('先写点回复内容吧');return}mail.replies=Array.isArray(mail.replies)?mail.replies:[];mail.replies.push({id:makeId('reply'),body,createdAt:now()});if(!saveMailbox())return;$('mailReplyText').value='';renderDetail();showStatus('回复已保存到已发送')}
  function handleClick(event){const target=event.target.closest('button');if(!target)return;if(target.id==='mailClose'){closeApp();return}if(target.id==='mailGenerate'||target.hasAttribute('data-mail-empty-generate')){generateEmails();return}if(target.id==='mailSourcesOpen'){openSources();return}if(target.id==='mailSourcesClose'){closeSources();return}if(target.id==='mailSourcesSave'){saveSources();return}if(target.hasAttribute('data-mail-tab')){activeTab=target.dataset.mailTab;activeFilter='all';activeMailId='';renderShell();return}if(target.hasAttribute('data-mail-filter')){activeFilter=target.dataset.mailFilter;renderShell();return}if(target.hasAttribute('data-mail-open')){openMail(target.dataset.mailOpen);return}if(target.hasAttribute('data-mail-back')){activeMailId='';renderShell();return}if(target.hasAttribute('data-mail-star')){const m=box().find(x=>String(x.id)===String(target.dataset.mailStar));if(m){m.starred=!m.starred;saveMailbox();renderDetail()}return}if(target.hasAttribute('data-mail-delete')){const m=box().find(x=>String(x.id)===String(target.dataset.mailDelete));if(m){if(!confirm('删除这封邮件？'))return;m.deleted=true;saveMailbox();activeMailId='';renderShell();showStatus('邮件已删除')}return}}
