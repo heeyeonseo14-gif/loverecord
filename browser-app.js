@@ -18,6 +18,8 @@
  function saveState(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(state));return true}catch(_){toast('保存失败：浏览器本地空间不足');return false}}
  function safeUrl(value){const raw=String(value||'').trim();if(!raw)return '';try{const u=new URL(raw);return ['http:','https:'].includes(u.protocol)?u.href:''}catch(_){return ''}}
  function toast(message){const el=$('brToast');if(!el)return;el.textContent=message;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2200)}
+ function openMockNotice(siteName){const modal=$('brMockNotice');if(!modal)return;$('brMockSiteName').textContent=siteName||'此网站';modal.classList.add('show');modal.setAttribute('aria-hidden','false');$('brMockClose').focus()}
+ function closeMockNotice(){const modal=$('brMockNotice');if(!modal)return;modal.classList.remove('show');modal.setAttribute('aria-hidden','true')}
  function closeApp(){try{window.parent.postMessage({type:'LR_CLOSE_EXTERNAL_APP'},location.origin)}catch(_){try{window.parent.LRCloseExternalApp?.()}catch(__){}}}
  function iconForUrl(url){try{return new URL(url).hostname.replace(/^www\./,'')}catch(_){return ''}}
  function findTab(){return state.tabs.find(t=>t.id===state.activeTabId)||state.tabs[0]}
@@ -67,10 +69,11 @@
  $('brAddress').addEventListener('input',()=>{$('brAddressClear').style.display=$('brAddress').value?'grid':'none'});
  $('brAddressClear').addEventListener('click',()=>{updateAddress('');$('brAddress').focus()});
  $('brHomeSearch').addEventListener('submit',e=>{e.preventDefault();navigate($('brHomeInput').value);$('brHomeInput').blur()});
- $('brShortcuts').addEventListener('click',e=>{const b=e.target.closest('[data-url]');if(b)navigate(b.dataset.url)});$('brHomeBookmarks').addEventListener('click',e=>{const b=e.target.closest('[data-home-bookmark]');if(b){const item=state.bookmarks[Number(b.dataset.homeBookmark)];if(item)navigate(item.url)}});
+ $('brShortcuts').addEventListener('click',e=>{const b=e.target.closest('[data-mock-site]');if(b){openMockNotice(b.dataset.mockSite);return}});$('brHomeBookmarks').addEventListener('click',e=>{const b=e.target.closest('[data-home-bookmark]');if(b){const item=state.bookmarks[Number(b.dataset.homeBookmark)];if(item)navigate(item.url)}});
  $('brBack').addEventListener('click',goBack);$('brForward').addEventListener('click',goForward);$('brHome').addEventListener('click',goHome);$('brReload').addEventListener('click',reload);$('brBookmark').addEventListener('click',toggleBookmark);$('brLibrary').addEventListener('click',()=>openSheet('bookmarks'));$('brTabs').addEventListener('click',()=>openSheet('tabs'));$('brExternal').addEventListener('click',()=>openExternal());
  $('brSheetClose').addEventListener('click',closeSheet);$('brSheetBackdrop').addEventListener('click',e=>{if(e.target===$('brSheetBackdrop'))closeSheet()});$('brSheetTabs').addEventListener('click',e=>{const b=e.target.closest('[data-sheet-tab]');if(b){sheetTab=b.dataset.sheetTab;renderSheet()}});
- document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('brSheetBackdrop').classList.contains('show'))closeSheet();else closeApp()}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='l'){e.preventDefault();$('brAddress').focus();$('brAddress').select()}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='t'){e.preventDefault();newTab()}});
+ $('brMockClose').addEventListener('click',closeMockNotice);$('brMockNotice').addEventListener('click',e=>{if(e.target===$('brMockNotice'))closeMockNotice()});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('brMockNotice').classList.contains('show'))closeMockNotice();else if($('brSheetBackdrop').classList.contains('show'))closeSheet();else closeApp()}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='l'){e.preventDefault();$('brAddress').focus();$('brAddress').select()}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='t'){e.preventDefault();newTab()}});
  window.addEventListener('message',e=>{if(e.origin!==location.origin)return;if(e.data?.type==='LR_APPEARANCE_SETTINGS_UPDATED'){applyAppearance()}});
  renderHomeBookmarks();init();
 })();
