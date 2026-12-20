@@ -78,15 +78,17 @@
   const sources=selected.map(person=>{
    const id=String(person.id),meta=metadata[id]||{},history=Array.isArray(threads[id])?threads[id]:[];
    const memory=[meta.longTermMemory,meta.longMemory,meta.memory,meta.memories,meta.summary,meta.notes,person.longTermMemory,person.longMemory,person.memory,person.memories,person.importantMemories,person.summary,person.notes].filter(x=>typeof x==='string'||typeof x==='number').map(safeText).filter(Boolean).join('\n').slice(0,2200);
-   const recent=history.map(m=>{
+   const textHistory=history.map(m=>{
     const kind=String(m?.kind||'text').toLowerCase();
     if(kind!=='text'&&kind!=='')return null;
     const text=safeText(m?.text||m?.content);
     if(!text||/^\[(?:图片|语音|表情包|视频|文件)/.test(text)||text==='已结束通话')return null;
-    return {speaker:m?.role==='user'?'用户':safeText(person.name||'CHAR'),at:Number(m?.at||m?.timestamp)||0,text:text.slice(0,360)};
-   }).filter(Boolean).slice(-14);
+    return {speaker:m?.role==='user'?'用户':safeText(person.name||'CHAR'),at:Number(m?.at||m?.timestamp)||0,text:text.slice(0,320)};
+   }).filter(Boolean);
+   // Give every selected character an independent, sufficiently large conversation window.
+   const recent=textHistory.slice(-18);
    const relation=safeText(meta.relationship||meta.relation||meta.remark||person.relationship||person.relation).slice(0,320);
-   return {id,name:safeText(person.name),role:safeText(person.role),relationshipNote:relation,personality:safeText(person.personality||person.persona).slice(0,800),background:safeText(person.background).slice(0,600),memory,recentChat:recent,chatMessageCount:history.length};
+   return {id,name:safeText(person.name),role:safeText(person.role),relationshipNote:relation,personality:safeText(person.personality||person.persona).slice(0,800),background:safeText(person.background).slice(0,600),memory,recentChat:recent,textMessageCount:textHistory.length,chatMessageCount:history.length,hasUsableContext:!!(memory||recent.length)};
   });
   const recentMail=box().slice(-28).map(m=>({category:labels[m.category]||'来信',sender:safeText(m.senderName),subject:safeText(m.subject),preview:m.deleted?'':safeText(m.body).slice(0,100),deleted:!!m.deleted}));
   return {self:personaContext,characterMemories:sources,recentMail};
@@ -103,6 +105,7 @@
   const config=getApiConfig();
   if(!config){showStatus('请先到主页「设置 → AI / API」连接模型');return}
   const memory=buildMemoryContext(),selectedCount=memory.characterMemories.length;
+  const coveredSources=memory.characterMemories.filter(source=>source.hasUsableContext);
   if(!memory.self.persona&&!memory.self.role&&!memory.self.background&&appState.selfPersonas.length===0){showStatus('先在设置里创建一个自设，来信会更贴合它');return}
   // 每批随机生成 5–7 封，并固定让陌生来信占多数。
   const batchSize=5+Math.floor(Math.random()*3);
@@ -118,40 +121,77 @@
 
 【用户选中的 CHAR 资料、长期记忆与近期聊天原文】\n${JSON.stringify(memory.characterMemories)}
 
+【本批必须逐一覆盖的 CHAR 清单】\n${JSON.stringify(coveredSources.map(source=>({id:source.id,name:source.name,textMessageCount:source.textMessageCount,recentChat:source.recentChat,memory:source.memory}))) }
+
 【这个邮箱近期已经收到的邮件，仅用于避重复】\n${JSON.stringify(memory.recentMail)}
 
 写作要求：
-1. 最重要：认真阅读 CHAR 的 recentChat 和 memory。优先从近期对话里提取具体话题、共同经历、用户提过的计划/作品/兴趣、CHAR 曾经问过或答应过的事，写出能自然承接这些内容的邮件。不要只泛泛地说“想你了”“最近怎么样”。同一批不同邮件尽量承接不同话题；不要伪造聊天原句或把推测说成已发生的事实。
-2. 邮件可以来自 CHAR 本人，也可以来自用户小世界里的家人、朋友、同事、活动组织者、店家、兴趣社群或完全陌生的人。只有当资料或聊天关系足以支持时，才让 CHAR 本人直接寄信；不要把所有 CHAR 都硬塞成寄件人。陌生人邮件可以围绕 CHAR 对话中透露的兴趣和事件，形成自然的新联系。
-3. 陌生人邮件要多样化，至少覆盖不同类型：活动/展览/演出邀请、兴趣社群交流、工作或合作询问、作品反馈、课程/分享会邀约、失物或日常事务、资源推荐、普通咨询等。每封应有不同目的、背景和表达方式，不要连续写成四封“听说你喜欢音乐所以邀请你参加活动”。
-4. 严禁重复以下套路：天气降温/下雨、寄东西、问吃饭、单纯想念、泛泛问候。除非 CHAR 聊天记录明确谈到，否则不要主动使用天气作为主题。避免每封都以“最近怎么样”“打扰了”“亲爱的”开头。
-5. 每封信的寄件人姓名、身份、主题、语气和结构要有明显区别；不要重复近期邮件中的寄件人、主题或情节。主题要具体，不要只写“问候”“一封来信”。正文约 70–180 个汉字，写出必要背景和明确来意，但不要写成长篇小说。
-6. 只使用资料明确支持的自设身份与事实。未知的家人姓名、住址、电话号码、疾病、债务、工作单位等一律不要编造；没有依据时使用自然但不具体的称呼。不得索取验证码、密码、银行卡信息，不得添加付款链接或制造诈骗情节。
-7. 让邮件像现实生活里的收件箱：可以有温度、礼貌、偶尔简短直接，也可以有陌生人写来的正式邮件；不要所有邮件都过分煽情或使用小说旁白。
-8. 只返回 JSON 数组，不要 Markdown、不要代码围栏。数组必须恰好 ${batchSize} 项。每项字段：category（只能是 family/friend/stranger）、senderName、senderRole、subject、body、relatedChar（如确实关联某个 CHAR 可填写其名字，否则空字符串）。`;
-  busy=true;$('mailGenerate').disabled=true;$('mailGenerate').textContent='正在生成…';$('mailGeneratingText').textContent=`正在根据 ${memory.self.name||'当前自设'}${selectedCount?'、'+selectedCount+' 位 CHAR 的聊天记录':''} 生成 ${batchSize} 封新邮件（陌生来信较多）……`;$('mailGenerating').classList.add('show');
+1. 最重要：认真阅读每一位 CHAR 自己的 recentChat 和 memory。不能只挑其中一位反复使用。上面的“必须逐一覆盖清单”中，每个 CHAR 都必须至少关联一封邮件；如果有两位 CHAR，就必须分别有邮件承接两个人各自不同的聊天话题，不能把其中一人的事情挪给另一人。被关联的邮件必须从对应 CHAR 的具体聊天、共同经历、用户提过的计划/作品/兴趣、CHAR 曾经问过或答应过的事自然延伸，不能只是邮件里顺带提到名字。不要只泛泛地说“想你了”“最近怎么样”，也不要伪造聊天原句或把推测说成已发生的事实。
+2. 每封邮件必须返回 relatedCharId（对应 CHAR 清单中的原始 id）和 relatedChar（对应 CHAR 的准确姓名）；没有关联 CHAR 的邮件两项都返回空字符串。每位必须覆盖的 CHAR 至少出现一次，relatedCharId 不得重复指向错误角色。其余邮件可以是独立的生活来信。
+3. 邮件可以来自 CHAR 本人，也可以来自用户小世界里的家人、朋友、同事、活动组织者、店家、兴趣社群或完全陌生的人。只有当资料或聊天关系足以支持时，才让 CHAR 本人直接寄信；不要把所有 CHAR 都硬塞成寄件人。陌生人邮件可以围绕不同 CHAR 的聊天内容透露的兴趣和事件，形成自然的新联系。
+4. 陌生人邮件要多样化，至少覆盖不同类型：活动/展览/演出邀请、兴趣社群交流、工作或合作询问、作品反馈、课程/分享会邀约、失物或日常事务、资源推荐、普通咨询等。每封应有不同目的、背景和表达方式，不要连续写成四封“听说你喜欢音乐所以邀请你参加活动”。
+5. 严禁重复以下套路：天气降温/下雨、寄东西、问吃饭、单纯想念、泛泛问候。除非 CHAR 聊天记录明确谈到，否则不要主动使用天气作为主题。避免每封都以“最近怎么样”“打扰了”“亲爱的”开头。
+6. 每封信的寄件人姓名、身份、主题、语气和结构要有明显区别；不要重复近期邮件中的寄件人、主题或情节。主题要具体，不要只写“问候”“一封来信”。正文约 70–180 个汉字，写出必要背景和明确来意，但不要写成长篇小说。
+7. 只使用资料明确支持的自设身份与事实。未知的家人姓名、住址、电话号码、疾病、债务、工作单位等一律不要编造；没有依据时使用自然但不具体的称呼。不得索取验证码、密码、银行卡信息，不得添加付款链接或制造诈骗情节。
+8. 让邮件像现实生活里的收件箱：可以有温度、礼貌、偶尔简短直接，也可以有陌生人写来的正式邮件；不要所有邮件都过分煽情或使用小说旁白。
+9. 只返回 JSON 数组，不要 Markdown、不要代码围栏。数组必须恰好 ${batchSize} 项。每项字段：category（只能是 family/friend/stranger）、senderName、senderRole、subject、body、relatedCharId、relatedChar。必须覆盖清单里每个 CHAR 至少一次。`;
+  busy=true;$('mailGenerate').disabled=true;$('mailGenerate').textContent='正在生成…';const sourceNames=coveredSources.map(x=>x.name).filter(Boolean);$('mailGeneratingText').textContent=`正在参考 ${sourceNames.length?sourceNames.join('、'):selectedCount+' 位 CHAR'} 的独立聊天记忆，生成 ${batchSize} 封新邮件……`;$('mailGenerating').classList.add('show');
   try{
    const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),60000);let response;
    try{response=await fetch(config.apiBase+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+config.apiKey,'Accept':'application/json'},body:JSON.stringify({model:config.apiModel,temperature:Math.max(.65,Math.min(1.2,Number(config.temperature)||.9)),stream:false,messages:[{role:'system',content:'你是一位擅长现实生活细节、人物关系连续性和多样化邮件写作的私人邮箱编辑。必须读取用户提供的聊天原文与记忆，严格遵守分类配额和 JSON 输出要求。'}, {role:'user',content:prompt}] }),signal:controller.signal})}finally{clearTimeout(timeout)}
    const raw=await response.text();if(!response.ok)throw new Error('HTTP '+response.status+' · '+raw.slice(0,220));let payload;try{payload=JSON.parse(raw)}catch(_){throw new Error('API 返回格式无法读取')}
    const parsed=parseJSONList(extractAIText(payload)).filter(x=>x&&typeof x==='object');
    if(parsed.length<batchSize)throw new Error(`AI 只返回了 ${parsed.length} 封，未达到本批 ${batchSize} 封，请再生成一次`);
+   // Reject a batch that silently ignores one of the selected, chat-enabled characters.
+   const normalizeName=value=>safeText(value).toLocaleLowerCase().replace(/[\s\p{P}\p{S}]/gu,'');
+   const sourceForItem=item=>{
+    const id=safeText(item?.relatedCharId),relation=normalizeName(item?.relatedChar),combined=normalizeName([item?.senderName,item?.subject,item?.body].join(' '));
+    return coveredSources.find(source=>id&&id===String(source.id))||coveredSources.find(source=>relation&&normalizeName(source.name)===relation)||coveredSources.find(source=>normalizeName(source.name)&&combined.includes(normalizeName(source.name)))||null;
+   };
+   const missingSources=coveredSources.filter(source=>!parsed.some(item=>sourceForItem(item)?.id===source.id));
+   if(missingSources.length)throw new Error(`本次生成遗漏了 CHAR：${missingSources.map(x=>x.name||x.id).join('、')}。为了避免只使用一位 CHAR 的记忆，本批邮件没有保存，请再点一次生成。`);
    const oldSubjects=new Set(box().map(m=>safeText(m.subject).toLocaleLowerCase().replace(/[\s\p{P}\p{S}]/gu,'')));
-   const used=new Set(),batchSubjects=new Set(),result=[],batchId=makeId('batch');
-   for(const desiredCategory of categoryQueue){
-    const isFresh=item=>{const subject=safeText(item?.subject||'一封来信').toLocaleLowerCase().replace(/[\s\p{P}\p{S}]/gu,'');return subject&&!oldSubjects.has(subject)&&!batchSubjects.has(subject)};
-    let index=parsed.findIndex((item,i)=>!used.has(i)&&String(item.category||'').toLowerCase()===desiredCategory&&isFresh(item));
-    if(index<0)index=parsed.findIndex((item,i)=>!used.has(i)&&isFresh(item));
-    if(index<0)index=parsed.findIndex((item,i)=>!used.has(i));
-    if(index<0)continue;
-    used.add(index);const item=parsed[index],subject=safeText(item.subject||'一封来信').slice(0,90),body=safeText(item.body||item.content).slice(0,1600);
-    if(!body)continue;
-    const senderName=safeText(item.senderName||item.sender||labels[desiredCategory]).slice(0,36);
-    result.push({id:makeId('mail'),category:desiredCategory,senderName,senderRole:safeText(item.senderRole||labels[desiredCategory]).slice(0,48),subject,body,relatedChar:safeText(item.relatedChar).slice(0,36),sourceCharacterIds:memory.characterMemories.map(x=>x.id),sourceCharacterNames:memory.characterMemories.map(x=>x.name),generationBatch:batchId,createdAt:now(),read:false,starred:false,replies:[],deleted:false});
-    batchSubjects.add(subject.toLocaleLowerCase().replace(/[\s\p{P}\p{S}]/gu,''));
+   const used=new Set(),batchSubjects=new Set(),picked=[],batchId=makeId('batch'),remaining={...quotas};
+   const subjectKey=item=>safeText(item?.subject||'一封来信').toLocaleLowerCase().replace(/[\s\p{P}\p{S}]/gu,'');
+   const isFresh=item=>{const key=subjectKey(item);return key&&!oldSubjects.has(key)&&!batchSubjects.has(key)};
+   const take=(predicate)=>parsed.findIndex((item,i)=>!used.has(i)&&isFresh(item)&&predicate(item));
+   const categoriesWithRoom=()=>['stranger','friend','family'].find(category=>remaining[category]>0)||'';
+   const reserve=(index,category,requiredSource=null)=>{
+    if(index<0||!category||remaining[category]<=0)return false;
+    used.add(index);remaining[category]--;batchSubjects.add(subjectKey(parsed[index]));
+    picked.push({item:parsed[index],category,requiredSource});return true;
+   };
+   // Reserve one separate message for every selected character that has actual chat or memory.
+   for(const source of coveredSources){
+    const index=take(item=>sourceForItem(item)?.id===source.id);
+    if(index<0)throw new Error(`AI 虽然返回了邮件，但没有为 ${source.name||'某位 CHAR'} 单独生成来信。为避免漏掉角色记忆，本批没有保存，请再生成一次。`);
+    const itemCategory=['family','friend','stranger'].includes(String(parsed[index].category||'').toLowerCase())?String(parsed[index].category).toLowerCase():'';
+    const category=itemCategory&&remaining[itemCategory]>0?itemCategory:categoriesWithRoom();
+    if(!reserve(index,category,source))throw new Error(`本批邮件数量不足，无法覆盖 ${source.name||'某位 CHAR'}。请再生成一次。`);
    }
+   // Fill the remaining category quotas with fresh, non-repeating messages.
+   for(const category of ['family','friend','stranger']){
+    while(remaining[category]>0){
+     let index=take(item=>String(item.category||'').toLowerCase()===category);
+     if(index<0)index=take(()=>true);
+     if(index<0)index=parsed.findIndex((item,i)=>!used.has(i));
+     if(index<0)break;
+     reserve(index,category,null);
+    }
+   }
+   // Shuffle the batch so messages from different sources/categories do not appear in blocks.
+   for(let i=picked.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[picked[i],picked[j]]=[picked[j],picked[i]]}
+   const result=[];
+   for(const pickedItem of picked){
+    const {item,category:desiredCategory,requiredSource}=pickedItem,subject=safeText(item.subject||'一封来信').slice(0,90),body=safeText(item.body||item.content).slice(0,1600);
+    if(!body)continue;
+    const senderName=safeText(item.senderName||item.sender||labels[desiredCategory]).slice(0,36),relatedSource=sourceForItem(item)||requiredSource;
+    result.push({id:makeId('mail'),category:desiredCategory,senderName,senderRole:safeText(item.senderRole||labels[desiredCategory]).slice(0,48),subject,body,relatedChar:relatedSource?.name||safeText(item.relatedChar).slice(0,36),relatedCharId:relatedSource?.id||safeText(item.relatedCharId),sourceCharacterIds:relatedSource?[relatedSource.id]:[],sourceCharacterNames:relatedSource?[relatedSource.name]:[],generationBatch:batchId,createdAt:now(),read:false,starred:false,replies:[],deleted:false});
+   }
+   const missingChosen=coveredSources.filter(source=>!result.some(mail=>String(mail.relatedCharId)===String(source.id)));
+   if(missingChosen.length)throw new Error(`最终邮件未包含这些 CHAR：${missingChosen.map(x=>x.name||x.id).join('、')}。本批没有保存，请再生成一次。`);
    if(result.length<5)throw new Error('本批邮件有重复主题或空内容，未能凑足 5 封，请再点一次生成');
-   box().push(...result);if(!saveMailbox())return;activeTab='inbox';activeFilter='all';activeMailId='';renderShell();showStatus(`收到了 ${result.length} 封新邮件 · 陌生来信 ${result.filter(m=>m.category==='stranger').length} 封`);
+   box().push(...result);if(!saveMailbox())return;activeTab='inbox';activeFilter='all';activeMailId='';renderShell();showStatus(`收到了 ${result.length} 封新邮件 · 已覆盖 ${new Set(result.map(m=>m.relatedCharId).filter(Boolean)).size} 位 CHAR · 陌生来信 ${result.filter(m=>m.category==='stranger').length} 封`);
   }catch(error){const message=error?.name==='AbortError'?'请求超时，请检查 API 或稍后重试':(error?.message||'生成失败');showStatus('生成失败：'+message);console.error('[LR Mail] generation failed',error)}
   finally{busy=false;$('mailGenerate').disabled=false;$('mailGenerate').textContent='生成新邮件';$('mailGenerating').classList.remove('show')}
  }
