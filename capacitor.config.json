@@ -1,0 +1,11 @@
+{
+  "appId": "com.loverecord.app",
+  "appName": "LOVE RECORD",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "InAppBrowser": {}
+  }
+}

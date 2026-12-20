@@ -1,0 +1,10 @@
+node_modules/
+www/
+.DS_Store
+android/.gradle/
+android/.idea/
+android/local.properties
+android/app/build/
+ios/App/Pods/
+ios/Pods/
+ios/build/
