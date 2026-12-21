@@ -745,18 +745,43 @@
     profile.communityNotifications=(profile.communityNotifications||[]).map(n=>({...n,actorName:idToName.get(String(n.actorId||''))||rename.get(n.actorName)||n.actorName}));
     await persistCommunityProfile();
   }
+  let initPromise = null;
   async function init() {
+    if (initialized) return true;
+    if (initPromise) return initPromise;
     getProfile(); ensureRoot(); installStyle();
-    try { await openDatabase(); await loadProfileImages(); await refreshPosts(); await migrateLegacy(); await migrateNumericAINames(); }
-    catch(e) { console.error('[Community] IndexedDB unavailable',e); toast('社区本地数据库暂时无法打开，请检查浏览器存储权限。'); }
-    initialized=true;
+    initPromise = (async () => {
+      try {
+        await openDatabase();
+        await loadProfileImages();
+        await refreshPosts();
+        await migrateLegacy();
+        await migrateNumericAINames();
+      } catch(e) {
+        console.error('[Community] IndexedDB unavailable',e);
+        toast('社区本地数据库暂时无法打开，请检查浏览器存储权限。');
+      } finally {
+        initialized = true;
+        const root = $('lrCommunityApp');
+        if (root && !root.hidden) {
+          try { if (db) await refreshPosts(); } catch(e) { console.warn('[Community] post refresh skipped', e); }
+          render();
+        }
+      }
+      return true;
+    })();
+    return initPromise;
   }
-  document.addEventListener('click', async e => {
-    const launch=e.target.closest('[data-launch-module="forum"],[data-open-module="forum"]');
+  document.addEventListener('click', e => {
+    const target = e.target instanceof Element ? e.target : e.target?.parentElement;
+    const launch=target?.closest('[data-launch-module="forum"],[data-open-module="forum"]');
     if(!launch)return;
     e.preventDefault();e.stopImmediatePropagation();
-    if(!initialized) await init();
-    open();
+    // Open the community shell immediately. Database warm-up continues in the
+    // background so a slow/blocked IndexedDB in Edge cannot fall through to the
+    // legacy forum screen or make the launcher appear unresponsive.
+    ensureRoot(); installStyle(); open();
+    if(!initialized) init().catch(err=>console.error('[Community] init failed',err));
   }, true);
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('lrCommunityApp')?.hidden)close();});
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
