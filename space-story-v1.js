@@ -179,10 +179,10 @@ body:has(#space.active) #systemAppbarAction{display:none!important}
 body.lr-space-standalone .nav,body.lr-space-standalone nav.nav{display:none!important;visibility:hidden!important;pointer-events:none!important}
 #space.lr-space-v2{display:block!important;width:100%!important;max-width:760px!important;min-width:0!important;margin:0 auto!important;padding:15px clamp(14px,4vw,22px) calc(34px + env(safe-area-inset-bottom,0px))!important;box-sizing:border-box!important;overflow-x:clip!important;overflow-y:visible!important}
 #space.lr-space-v2 .lr-space-v2-screen,#space.lr-space-v2 #lrSpaceV2Directory{display:block;width:100%;max-width:100%;min-width:0;margin:0 auto;box-sizing:border-box}
-#space.lr-space-v2 .lr-space-v2-head{display:block;width:100%;min-width:0;max-width:100%;margin:0 0 14px;padding:2px 3px 15px;box-sizing:border-box;border-bottom:1px solid rgba(135,112,139,.18)}
+#space.lr-space-v2 .lr-space-v2-head{display:block;width:100%;min-width:0;max-width:100%;margin:0 0 9px;padding:2px 3px 7px;box-sizing:border-box;border-bottom:1px solid rgba(135,112,139,.18)}
 #space.lr-space-v2 .lr-space-v2-head>div{width:100%;min-width:0;max-width:100%;box-sizing:border-box}
 #space.lr-space-v2 .lr-space-v2-kicker{font-size:9px!important;line-height:1.5;letter-spacing:.16em!important;overflow-wrap:anywhere}
-#space.lr-space-v2 .lr-space-v2-head h1{font-size:clamp(27px,7vw,34px)!important;line-height:1.15!important;letter-spacing:.17em!important;margin:7px 0 9px!important;max-width:100%;overflow-wrap:anywhere}
+#space.lr-space-v2 .lr-space-v2-head h1{font-size:clamp(27px,7vw,34px)!important;line-height:1.15!important;letter-spacing:.17em!important;margin:7px 0 3px!important;max-width:100%;overflow-wrap:anywhere}
 #space.lr-space-v2 .lr-space-v2-head p{max-width:100%;margin:0!important;font-size:12px!important;line-height:1.75!important;letter-spacing:.015em;overflow-wrap:anywhere;word-break:normal}
 #space.lr-space-v2 .lr-story-hub{width:100%;max-width:100%;min-width:0;margin:0 auto 18px;padding:14px;box-sizing:border-box;border-width:2px;border-radius:13px;box-shadow:3px 3px 0 #d4bfd0}
 #space.lr-space-v2 .lr-story-hub-head{gap:9px;min-width:0}

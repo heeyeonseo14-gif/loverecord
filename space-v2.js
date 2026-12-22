@@ -135,7 +135,6 @@
           <div>
             <div class="lr-space-v2-kicker">LOVE RECORD · SPACE</div>
             <h1>SPACE</h1>
-            <p>把 CHAR、你的自设与世界书带进故事，开启一段可以长期保存的长篇剧情。</p>
           </div>
         </header>
       </div>`;
