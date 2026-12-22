@@ -1,0 +1,16 @@
+LOVE RECORD · ETERNAL VOWS
+
+新增模块：SPACE > 永恒誓约 Eternal Vows
+
+内容：
+- 六章固定婚礼视觉小说，不调用 API、不提供自由输入。
+- 选择 CHAR、自设、婚礼场地与季节。
+- 只有点击最终“确认礼成，永久保存”后才会创建婚姻档案并锁定该自设。
+- 一个自设只能完成一次婚礼；离婚只更新关系状态，不删除档案、不释放名额。
+- 婚姻档案保存 CHAR / 自设快照、场地、季节、六章选择与回应；支持导出 JSON。
+- IndexedDB 与 localStorage 双存储；浏览器站点数据被手动清除仍可能导致本地数据丢失，建议定期导出备份。
+- BGM：She Said We Are Stardust. (a much better mix).mp3，独立循环播放与音量。
+- 本地合成按钮、章节、戒指和礼成音效。
+
+部署：覆盖 index.html、sw.js；新增 space-eternal-vows.js、assets/audio/eternal-vows-theme.mp3、assets/wedding/eternal-chapel.jpg。
+不要删除现有 SPACE / With You / 剧情工作台文件。
