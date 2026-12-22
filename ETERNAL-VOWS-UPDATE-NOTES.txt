@@ -1,16 +1,15 @@
-LOVE RECORD · ETERNAL VOWS
+LOVE RECORD · ETERNAL VOWS · CINEMATIC INTERACTIVE UPGRADE
 
-新增模块：SPACE > 永恒誓约 Eternal Vows
+本次更新：
+- 音乐与音效页的返回按钮回到「永恒誓约」主界面，不再跳出到 SPACE。
+- 婚礼故事页改为完整沉浸式可视区域背景，加入入场亮光、粒子、飘落花瓣、对话面板升起与章节转场。
+- 固定剧情从六章扩展为八章：求婚、共同制作请柬、婚礼筹备、婚纱礼服、婚礼前夜、婚礼当天、交换戒指、永恒誓言。
+- 请柬章节增加纸张风格选择与封蜡互动；交换戒指章节增加可点击戴戒指互动动画。
+- 婚礼 BGM 持续循环，章节切换不会重置音乐；新增纸张、封蜡、戒指、礼成等本地合成音效。
+- 婚姻档案新增 AI 婚纱照生成：复用已配置的 LRMoments 生图 API，读取 CHAR 与本次绑定自设各自的生图提示词/参考图，并加上华丽婚纱、正式礼服与婚礼摄影要求。生成结果保存到对应婚姻档案，可重新生成、下载与在纪念馆查看。
+- 保留唯一婚姻绑定规则：只有最终礼成才锁定自设；离婚不释放名额，档案不可删除。
 
-内容：
-- 六章固定婚礼视觉小说，不调用 API、不提供自由输入。
-- 选择 CHAR、自设、婚礼场地与季节。
-- 只有点击最终“确认礼成，永久保存”后才会创建婚姻档案并锁定该自设。
-- 一个自设只能完成一次婚礼；离婚只更新关系状态，不删除档案、不释放名额。
-- 婚姻档案保存 CHAR / 自设快照、场地、季节、六章选择与回应；支持导出 JSON。
-- IndexedDB 与 localStorage 双存储；浏览器站点数据被手动清除仍可能导致本地数据丢失，建议定期导出备份。
-- BGM：She Said We Are Stardust. (a much better mix).mp3，独立循环播放与音量。
-- 本地合成按钮、章节、戒指和礼成音效。
-
-部署：覆盖 index.html、sw.js；新增 space-eternal-vows.js、assets/audio/eternal-vows-theme.mp3、assets/wedding/eternal-chapel.jpg。
-不要删除现有 SPACE / With You / 剧情工作台文件。
+新增资源：assets/wedding/invitation-desk.jpg
+覆盖文件：index.html、sw.js、space-eternal-vows.js
+缓存版本：v87
+注意：婚纱照生图调用用户已配置的图片 API，会按该 API 的计费规则消耗额度；固定婚礼剧情本身仍不调用文字 API。
