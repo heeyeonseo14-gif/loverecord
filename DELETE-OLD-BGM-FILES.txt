@@ -1,0 +1,7 @@
+When applying the partial update ZIP to an existing hosting folder, delete these old bundled BGM files if they still exist:
+
+assets/audio/eternal-vows-theme.mp3
+assets/audio/heart-bgm-old-school.mp3
+assets/audio/ddz-bgm-kenny-g-going-home.mp3
+
+They are intentionally absent from the new full project ZIP and no longer referenced by the updated app or Service Worker precache list.
