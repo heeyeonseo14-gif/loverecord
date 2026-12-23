@@ -2642,7 +2642,7 @@ body.music-accounts-open{overflow:hidden!important}
   <section class="settings-subpage" id="settingsAbout" aria-labelledby="settingsAboutTitle" hidden>
     <div class="settings-subpage-head"><button class="settings-back" type="button" data-settings-back aria-label="返回设置">‹</button><div><div class="eyebrow">ABOUT LOVE RECORD</div><h2 id="settingsAboutTitle">关于 LOVE RECORD</h2></div></div>
     <div class="card settings-about-hero"><div class="settings-brand-mark">LR</div><div><div class="settings-section-kicker">YOUR LITTLE WORLD</div><h3>LOVE RECORD</h3><p>一个可自定义的 AI 互动与生活空间。</p></div></div>
-    <div class="card settings-info-card"><h3>项目信息</h3><div class="settings-about-row"><span>项目版本</span><strong id="settingsBuildValue">1.0（最新）</strong></div><div class="settings-about-row"><span>运行平台</span><strong>Web App / PWA</strong></div><div class="settings-about-row"><span>产品定位</span><strong>完全免费</strong></div></div>
+    <div class="card settings-info-card"><h3>项目信息</h3><div class="settings-about-row"><span>项目版本</span><strong id="settingsBuildValue">1.0（最新）</strong></div><div class="settings-about-row"><span>运行平台</span><strong>Web App / PWA</strong></div></div>
     <div class="card settings-info-card settings-update-card"><h3>更新</h3><p>这里记录 LOVE RECORD 已发布的功能更新。版本号固定为 1.0，后续新增内容会继续按日期追加。</p><details class="settings-update-fold"><summary><span><strong>查看更新记录</strong><small>最近更新 · 2026-12-23</small></span><i aria-hidden="true">＋</i></summary><div class="settings-update-list">
       <article class="settings-update-item"><time datetime="2026-12-23">2026-12-23</time><b>心动俱乐部</b><p>新增「与你」约会与「永恒誓约」婚礼入口，让关系互动拥有独立空间。</p></article>
       <article class="settings-update-item"><time datetime="2026-12-23">2026-12-23</time><b>与你 · With You</b><p>支持选择 CHAR、自设、季节与约会地点；互动剧情、自由回应和约会回忆可保存管理。</p></article>
@@ -2650,6 +2650,10 @@ body.music-accounts-open{overflow:hidden!important}
       <article class="settings-update-item"><time datetime="2026-12-23">2026-12-23</time><b>场景专属音乐</b><p>婚礼、约会、SPACE、斗地主与心计牌均可在各自场景上传 MP3，本地保存；未设置音乐时默认静音。</p></article>
       <article class="settings-update-item"><time datetime="2026-12-23">2026-12-23</time><b>小游戏</b><p>包含五子棋、狼人杀、默契搭档、斗地主与心计牌；牌局音乐可独立设置。</p></article>
       <article class="settings-update-item"><time datetime="2026-12-23">2026-12-23</time><b>星星助手与功能导览</b><p>同步 1.0 功能知识，补充心动俱乐部、婚礼、约会、小游戏与场景音乐说明。</p></article>
+      <article class="settings-update-item"><time datetime="2026-12-23">2026-12-23</time><b>外观主题与强调色</b><p>修复黑白主题在主设置和独立页面中的颜色同步，并统一主要按钮、选中状态、进度条与强调图标的颜色。</p></article>
+      <article class="settings-update-item"><time datetime="2026-12-23">2026-12-23</time><b>更新提醒</b><p>新版本首次进入时，会在开场动画与功能导览结束后展示更新内容；弹窗至少停留 10 秒才可关闭。</p></article>
+      <article class="settings-update-item"><time datetime="2026-12-23">2026-12-23</time><b>数据备份与恢复</b><p>新增轻量与全量两种压缩备份，覆盖当前浏览器下所有可读取的 LOVE RECORD 应用数据、IndexedDB、上传音乐及图片；全量备份另含离线缓存。</p></article>
+      <article class="settings-update-item"><time datetime="2026-12-23">2026-12-23</time><b>外观安全操作</b><p>恢复外观默认前增加二次确认，避免误触导致主题、壁纸等外观设置被重置。</p></article>
     </div></details></div>
   </section>
 
@@ -4039,8 +4043,8 @@ async function getAppearanceAsset(key){const db=await openAppearanceAssetsDB();r
 async function putAppearanceAsset(key,value){const db=await openAppearanceAssetsDB();return new Promise((resolve,reject)=>{const tx=db.transaction(APPEARANCE_STORE,'readwrite');tx.objectStore(APPEARANCE_STORE).put(value,key);tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>{db.close();reject(tx.error||new Error('外观保存失败'))};tx.onabort=()=>{db.close();reject(tx.error||new Error('外观保存中断'))}})}
 const fontChoices={system:{name:'SYSTEM',value:'-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif'},clean:{name:'CLEAN',value:'Inter,-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif'},serif:{name:'SERIF',value:'Georgia,"Times New Roman",serif'},round:{name:'ROUND',value:'ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif'}};
 const accentChoices=[['#b79bc7','#b79bc7'],['#c89bb0','#c89bb0'],['#9faed0','#9faed0'],['#a9c4a2','#a9c4a2'],['#c7ad8b','#c7ad8b'],['#8e6fae','#8e6fae']];
-const bgChoices={soft:{name:'SOFT PURPLE',a:'#f2e8f5',b:'#e9dfee'},cream:{name:'CREAM',a:'#f8f1e7',b:'#eee4d7'},mist:{name:'MIST BLUE',a:'#e8eef7',b:'#dfe7f1'},rose:{name:'SOFT ROSE',a:'#f6e9ef',b:'#eadce5'},plain:{name:'CLEAN',a:'#f7f3f9',b:'#f7f3f9'}};
-const presetChoices={purple:{name:'柔雾紫',font:'system',fontSize:15,titleScale:1,accent:'#b79bc7',bg:'soft',radius:29,blur:8,opacity:.92,dark:false,motion:true},night:{name:'夜色紫',font:'serif',fontSize:15,titleScale:1.04,accent:'#9f83bd',bg:'soft',radius:26,blur:14,opacity:.78,dark:true,motion:true},cream:{name:'清晨奶油',font:'round',fontSize:16,titleScale:1.02,accent:'#b79bc7',bg:'cream',radius:32,blur:4,opacity:.96,dark:false,motion:false}};
+const bgChoices={soft:{name:'SOFT PURPLE',a:'#f2e8f5',b:'#e9dfee'},cream:{name:'CREAM',a:'#f8f1e7',b:'#eee4d7'},mist:{name:'MIST BLUE',a:'#e8eef7',b:'#dfe7f1'},rose:{name:'SOFT ROSE',a:'#f6e9ef',b:'#eadce5'},plain:{name:'CLEAN',a:'#f3f3f1',b:'#ededeb'}};
+const presetChoices={purple:{name:'柔雾紫',font:'system',fontSize:15,titleScale:1,accent:'#b79bc7',bg:'soft',radius:29,blur:8,opacity:.92,dark:false,themeMode:'purple',motion:true},night:{name:'夜色紫',font:'serif',fontSize:15,titleScale:1.04,accent:'#9f83bd',bg:'soft',radius:26,blur:14,opacity:.78,dark:true,themeMode:'dark',motion:true},cream:{name:'清晨奶油',font:'round',fontSize:16,titleScale:1.02,accent:'#81796e',bg:'cream',radius:32,blur:4,opacity:.96,dark:false,themeMode:'cream',motion:false},monochrome:{name:'极简黑白',font:'system',fontSize:15,titleScale:1,accent:'#383838',bg:'plain',radius:29,blur:4,opacity:.96,dark:false,themeMode:'monochrome',motion:false}};
 function saveAppearance(){const cfg={...appearance};delete cfg.bgData;try{localStorage.removeItem(APPEARANCE_KEY);localStorage.setItem(APPEARANCE_KEY,JSON.stringify(cfg))}catch(e){}if(appearanceAssetsReady)putAppearanceAsset('settings',cfg).catch(()=>{})}
 function applyAppearance(){const root=document.documentElement;
   if(appearance.preset==='ios'||appearance.ios||appearance.bg==='ios'){appearance.preset='purple';appearance.ios=false;if(appearance.accent==='#007aff')appearance.accent='#b79bc7';if(appearance.bg==='ios')appearance.bg='soft';}
@@ -4052,7 +4056,7 @@ function applyAppearance(){const root=document.documentElement;
     monochrome:{bg:'#f2f2f0',card:'#ffffff',ink:'#242424',muted:'#777773',line:'#dededb',soft:'#e9e9e6',accent:appearance.accent||'#383838',surface:'#ffffff',surface2:'#eeeeeb'},
     dark:{bg:'#191919',card:'#262626',ink:'#f1f1ee',muted:'#aaa9a3',line:'#41413e',soft:'#333330',accent:appearance.accent||'#d0cec5',surface:'#292927',surface2:'#343431'}
   };
-  const themeKey=appearance.themeMode||({'purple':'purple','night':'dark','cream':'cream','monochrome':'monochrome'}[appearance.preset]||'purple');
+  const presetTheme=({'purple':'purple','night':'dark','cream':'cream','monochrome':'monochrome','dark':'dark'}[appearance.preset]||null);const themeKey=((!appearance.themeMode||appearance.themeMode==='purple')&&presetTheme&&presetTheme!=='purple')?presetTheme:(appearance.themeMode||presetTheme||'purple');appearance.themeMode=themeKey;
   const palette=themePalettes[themeKey]||themePalettes.purple;
   palette.purple=palette.accent;
   Object.entries(palette).forEach(([k,v])=>root.style.setProperty('--'+k,v));
@@ -4162,7 +4166,7 @@ $('useCustomAccent').onclick=()=>{appearance.accent=$('customAccent').value;appe
 $('lightModeBtn').onclick=()=>{appearance.dark=false;appearance.preset='custom';applyAppearance();renderAppearanceControls()};
 $('darkModeBtn').onclick=()=>{appearance.dark=true;appearance.preset='custom';applyAppearance();renderAppearanceControls()};
 $('motionToggle').onclick=()=>{appearance.motion=!appearance.motion;appearance.preset='custom';applyAppearance()};
-$('resetAppearance').onclick=()=>{appearance=Object.assign({},appearanceDefaults);applyAppearance();renderAppearanceControls();toast('已经恢复默认外观')};
+$('resetAppearance').onclick=()=>{if(!confirm('确定要恢复 LOVE RECORD 的外观默认设置吗？\n主题、强调色、字体、字号、卡片效果和背景设置将恢复默认；聊天记录、角色资料、音乐及其他应用数据不会删除。'))return;appearance=Object.assign({},appearanceDefaults);applyAppearance();renderAppearanceControls();toast('已经恢复默认外观')};
 $('appearanceBgFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const url=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(f)});const img=await new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=reject;i.src=url});const max=1400;const scale=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.width*scale));c.height=Math.max(1,Math.round(img.height*scale));const ctx=c.getContext('2d');ctx.drawImage(img,0,0,c.width,c.height);appearance.bgData=c.toDataURL('image/jpeg',.76);appearance.bg='plain';appearance.preset='custom';applyAppearance();renderAppearanceControls();toast('背景已换成你的照片')}catch(err){toast('背景照片读取失败，请换一张试试')}};
 applyAppearance();
 
@@ -4781,8 +4785,9 @@ body.lr-external-app-open{overflow:hidden}
 
 
 
-  <script src="./welcome-tour-v1.js?v=9"></script>
-<script src="./lr-full-backup-v1.js?v=6"></script>
+  <script src="./welcome-tour-v1.js?v=10"></script>
+<script src="./lr-release-announcement-v1.js?v=1"></script>
+<script src="./lr-full-backup-v1.js?v=7"></script>
 
 
 
@@ -4888,6 +4893,33 @@ input[type=range],input[type=checkbox],input[type=radio],select:focus{accent-col
 /* Accent markers across common app surfaces */
 .status-dot,.nav-btn.active .nav-dot,.comment-author,.history-label{color:var(--lr-accent)!important}
 .chat-settings-back,.settings-back{color:var(--lr-accent)!important;border-color:var(--lr-accent-border)!important}
+</style>
+<style id="lr-theme-global-emphasis-fix-v1">
+:root{--lr-accent:var(--accent,#b79bc7);--lr-accent-soft:color-mix(in srgb,var(--lr-accent) 13%,white);--lr-accent-border:color-mix(in srgb,var(--lr-accent) 34%,white);--lr-accent-contrast:#fff}
+/* Every semantic primary action follows the selected emphasis color. */
+button.primary,.btn.primary,a.primary,.action.primary,.btn-primary,button[class*="primary"],[data-accent-role="primary"],.settings-save,.submit-button,.save-button,.send-button{background:var(--lr-accent)!important;border-color:var(--lr-accent)!important;color:var(--lr-accent-contrast)!important}
+button.primary:disabled,.btn.primary:disabled,.action.primary:disabled{opacity:.55}
+/* Selected tabs, chips, cards, switches and option states. */
+[aria-pressed="true"],[aria-selected="true"],.tab.active,.tabs .active,.nav-item.active,.choice.active,.chip.active,.option.active,.swatch.active,.is-selected,.is-active,.selected,.active-option{border-color:var(--lr-accent)!important;outline-color:var(--lr-accent)!important}
+[aria-pressed="true"],.tab.active,.tabs .active,.nav-item.active,.choice.active,.chip.active,.option.active,.is-selected,.is-active,.selected,.active-option{background-color:var(--lr-accent-soft)!important;color:var(--lr-accent)!important}
+input[type="range"],input[type="checkbox"],input[type="radio"],progress{accent-color:var(--lr-accent)!important}
+:where(button,a,input,textarea,select,[tabindex]):focus-visible{outline-color:var(--lr-accent)!important}
+.btn:not(.primary):hover,.action:not(.primary):hover,button.secondary:hover{border-color:var(--lr-accent-border)!important;color:var(--lr-accent)!important}
+/* Settings, about, update folds and personalization controls. */
+#settings .settings-entry-icon{background:var(--lr-accent-soft)!important;border-color:var(--lr-accent-border)!important;color:var(--lr-accent)!important}
+#settings .settings-entry-icon svg,#settings .settings-entry-arrow,#settings .settings-section-kicker,#settings .settings-back{color:var(--lr-accent)!important;stroke:var(--lr-accent)!important}
+#settings .settings-about-hero{background:linear-gradient(135deg,var(--lr-accent-soft),var(--card,#fff))!important}
+#settings .settings-brand-mark{background:linear-gradient(145deg,color-mix(in srgb,var(--lr-accent) 68%,white),var(--lr-accent))!important;box-shadow:0 9px 20px color-mix(in srgb,var(--lr-accent) 20%,transparent)!important}
+#settings .settings-update-fold>summary i,.settings-accordion-mark{background:var(--lr-accent-soft)!important;color:var(--lr-accent)!important}
+.settings-update-item time,.settings-update-item b{color:var(--lr-accent)!important}
+/* Avoid lavender residue when the black-and-white preset is selected. */
+body.lr-theme-monochrome{--lr-accent:#383838;--accent:#383838;--purple:#383838;--soft:#e9e9e6;--lr-accent-soft:#eeeeec;--lr-accent-border:#c9c9c6;--line:#dededb}
+body.lr-theme-monochrome .settings-entry,.lr-theme-monochrome .settings-info-card{border-color:#dededb!important}
+body.lr-theme-monochrome .settings-entry-icon,.lr-theme-monochrome .settings-back{background:#eeeeec!important;color:#383838!important}
+body.lr-theme-monochrome .settings-entry-arrow,.lr-theme-monochrome .settings-section-kicker,.lr-theme-monochrome .settings-about-row strong{color:#383838!important}
+body.lr-theme-monochrome .settings-update-fold{background:#f5f5f3!important;border-color:#dededb!important}
+body.lr-theme-monochrome .settings-update-fold>summary i{background:#e8e8e5!important;color:#383838!important}
+body.lr-theme-monochrome .lr-home-actions button.primary,body.lr-theme-monochrome button.primary{background:#383838!important;border-color:#383838!important;color:#fff!important}
 </style>
 <style id="lr-contact-image-profile-style">
 .person-image-profile{margin:18px 0 16px;padding:15px;border:1px solid rgba(184,161,195,.28);border-radius:18px;background:linear-gradient(145deg,rgba(255,255,255,.78),rgba(247,242,250,.72))}
