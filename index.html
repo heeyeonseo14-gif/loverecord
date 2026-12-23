@@ -1426,6 +1426,22 @@ body.launcher-open .system-appbar{display:none!important}
 .settings-about-row{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);font-size:12px}
 .settings-about-row:last-child{border-bottom:0}
 .settings-about-row span{color:var(--muted)}
+
+.settings-update-fold{margin-top:10px;border:1px solid rgba(151,125,169,.18);border-radius:16px;background:rgba(250,246,252,.72);overflow:hidden}
+.settings-update-fold>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 15px;cursor:pointer}
+.settings-update-fold>summary::-webkit-details-marker{display:none}
+.settings-update-fold>summary span{display:grid;gap:4px}
+.settings-update-fold>summary strong{font-size:13px;font-weight:650}
+.settings-update-fold>summary small{font-size:10px;color:var(--muted,#93869a)}
+.settings-update-fold>summary i{width:26px;height:26px;flex:none;display:grid;place-items:center;border-radius:50%;background:#eee5f3;color:#92769e;font-style:normal;transition:transform .2s}
+.settings-update-fold[open]>summary{border-bottom:1px solid rgba(151,125,169,.14)}
+.settings-update-fold[open]>summary i{transform:rotate(45deg)}
+.settings-update-list{display:grid;gap:0;padding:2px 15px 8px}
+.settings-update-item{padding:12px 0;border-bottom:1px solid rgba(151,125,169,.13)}
+.settings-update-item:last-child{border-bottom:0}
+.settings-update-item time{display:block;margin-bottom:4px;color:#a18bac;font:10px Georgia,serif;letter-spacing:.08em}
+.settings-update-item b{display:block;font-size:12px;color:var(--ink,#39333f)}
+.settings-update-item p{margin:4px 0 0;font-size:11px;line-height:1.75;color:var(--muted,#827587)}
 .settings-data-slot:empty{display:none}
 @media(max-width:370px){#settings .settings-grid{gap:9px}#settings .settings-entry{min-height:132px;padding:14px 12px;border-radius:20px}#settings .settings-entry-copy strong{font-size:10px}}
 </style>
@@ -2472,7 +2488,7 @@ body.music-accounts-open{overflow:hidden!important}
     <button class="settings-entry" type="button" data-settings-open="settingsPrivacy"><span class="settings-entry-icon"><svg viewBox="0 0 24 24"><path d="M12 3 19 6v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg></span><span class="settings-entry-copy"><strong>PRIVACY &amp; SECURITY</strong><small>隐私边界与安全操作</small></span><span class="settings-entry-arrow">›</span></button>
     <button class="settings-entry" type="button" data-settings-open="settingsData"><span class="settings-entry-icon"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="7" ry="2.5"/><path d="M5 5v7c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V5M5 12v7c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-7"/></svg></span><span class="settings-entry-copy"><strong>DATA &amp; BACKUP</strong><small>备份、恢复与数据管理</small></span><span class="settings-entry-arrow">›</span></button>
     <button class="settings-entry" type="button" data-settings-open="settingsAdvanced"><span class="settings-entry-icon"><svg viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg></span><span class="settings-entry-copy"><strong>ADVANCED</strong><small>运行环境与开发者诊断</small></span><span class="settings-entry-arrow">›</span></button>
-    <button class="settings-entry" type="button" data-settings-open="settingsAbout"><span class="settings-entry-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5h.01"/></svg></span><span class="settings-entry-copy"><strong>ABOUT</strong><small>版本、更新与开源信息</small></span><span class="settings-entry-arrow">›</span></button>
+    <button class="settings-entry" type="button" data-settings-open="settingsAbout"><span class="settings-entry-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5h.01"/></svg></span><span class="settings-entry-copy"><strong>ABOUT</strong><small>项目版本与更新记录</small></span><span class="settings-entry-arrow">›</span></button>
   </div>
 
   <section class="settings-subpage" id="settingsPersonalization" aria-labelledby="settingsPersonalizationTitle" hidden>
@@ -2626,8 +2642,15 @@ body.music-accounts-open{overflow:hidden!important}
   <section class="settings-subpage" id="settingsAbout" aria-labelledby="settingsAboutTitle" hidden>
     <div class="settings-subpage-head"><button class="settings-back" type="button" data-settings-back aria-label="返回设置">‹</button><div><div class="eyebrow">ABOUT LOVE RECORD</div><h2 id="settingsAboutTitle">关于 LOVE RECORD</h2></div></div>
     <div class="card settings-about-hero"><div class="settings-brand-mark">LR</div><div><div class="settings-section-kicker">YOUR LITTLE WORLD</div><h3>LOVE RECORD</h3><p>一个可自定义的 AI 互动与生活空间。</p></div></div>
-    <div class="card settings-info-card"><h3>项目信息</h3><div class="settings-about-row"><span>当前构建</span><strong id="settingsBuildValue">读取中</strong></div><div class="settings-about-row"><span>运行平台</span><strong>Web App / PWA</strong></div><div class="settings-about-row"><span>产品定位</span><strong>完全免费</strong></div></div>
-    <div class="card settings-info-card"><h3>开源与更新</h3><p>项目源码与版本更新以实际发布的仓库内容为准。请通过项目维护者提供的官方仓库地址查看开源许可和更新记录。</p></div>
+    <div class="card settings-info-card"><h3>项目信息</h3><div class="settings-about-row"><span>项目版本</span><strong id="settingsBuildValue">1.0（最新）</strong></div></div>
+    <div class="card settings-info-card settings-update-card"><h3>更新</h3><p>这里记录 LOVE RECORD 已发布的功能更新。版本号固定为 1.0，后续新增内容会继续按日期追加。</p><details class="settings-update-fold"><summary><span><strong>查看更新记录</strong><small>最近更新 · 2026-12-23</small></span><i aria-hidden="true">＋</i></summary><div class="settings-update-list">
+      <article class="settings-update-item"><time datetime="2026-12-23">2026-12-23</time><b>心动俱乐部</b><p>新增「与你」约会与「永恒誓约」婚礼入口，让关系互动拥有独立空间。</p></article>
+      <article class="settings-update-item"><time datetime="2026-12-23">2026-12-23</time><b>与你 · With You</b><p>支持选择 CHAR、自设、季节与约会地点；互动剧情、自由回应和约会回忆可保存管理。</p></article>
+      <article class="settings-update-item"><time datetime="2026-12-23">2026-12-23</time><b>永恒誓约 · Eternal Vows</b><p>六章三十六段婚礼剧情，包含请柬设计、双人交换戒指、婚纱纪念照与永久婚姻档案；每个自设只能完成一次婚礼。</p></article>
+      <article class="settings-update-item"><time datetime="2026-12-23">2026-12-23</time><b>场景专属音乐</b><p>婚礼、约会、SPACE、斗地主与心计牌均可在各自场景上传 MP3，本地保存；未设置音乐时默认静音。</p></article>
+      <article class="settings-update-item"><time datetime="2026-12-23">2026-12-23</time><b>小游戏</b><p>包含五子棋、狼人杀、默契搭档、斗地主与心计牌；牌局音乐可独立设置。</p></article>
+      <article class="settings-update-item"><time datetime="2026-12-23">2026-12-23</time><b>星星助手与功能导览</b><p>同步 1.0 功能知识，补充心动俱乐部、婚礼、约会、小游戏与场景音乐说明。</p></article>
+    </div></details></div>
   </section>
 
   <!-- Legacy OUR SPACE fields retained hidden for existing state-save compatibility; no visible settings category. -->
@@ -2766,7 +2789,7 @@ window.__LOVE_RECORD_GET_API_CONFIG=()=>{
  return cfg;
 };
 window.__LOVE_RECORD_GET_PEOPLE=()=>Array.isArray(state.people)?state.people:[];
-window.__LOVE_RECORD_GET_RUNTIME_INFO=()=>({version:String(state.version||state.appVersion||state.buildVersion||'20261205-v77'),page:'星星助手'});
+window.__LOVE_RECORD_GET_RUNTIME_INFO=()=>({version:'1.0（最新）',page:'星星助手'});
 // Contact-save recovery store: protects contacts if the main settings blob hits storage quota.
 const CONTACT_RECOVERY_KEY='love-record-people-recovery-v1';
 try {
@@ -4758,7 +4781,7 @@ body.lr-external-app-open{overflow:hidden}
 
 
 
-  <script src="./welcome-tour-v1.js?v=8"></script>
+  <script src="./welcome-tour-v1.js?v=9"></script>
 <script src="./lr-full-backup-v1.js?v=6"></script>
 
 
@@ -4788,7 +4811,7 @@ body.lr-external-app-open{overflow:hidden}
  }
  $('settingsRefreshDiagnostics')?.addEventListener('click',refreshDiagnostics);
  $('settingsCopyDiagnostics')?.addEventListener('click',async()=>{if(!latestReport)await refreshDiagnostics();try{await navigator.clipboard.writeText(latestReport);if(typeof window.toast==='function')toast('诊断报告已复制（不含私人内容）');else alert('诊断报告已复制')}catch(e){const ta=document.createElement('textarea');ta.value=latestReport;document.body.append(ta);ta.select();try{document.execCommand('copy');if(typeof window.toast==='function')toast('诊断报告已复制')}finally{ta.remove()}}});
- const about=$('settingsBuildValue');if(about)about.textContent=(window.__LOVE_RECORD_GET_RUNTIME_INFO?.().version)||'当前发布版本';
+ const about=$('settingsBuildValue');if(about)about.textContent='1.0（最新）';
  // Move the existing backup panel into the dedicated data category after its script creates it.
  const moveBackup=()=>{const card=$('lrBackupCard'),slot=$('settingsDataBackupSlot');if(card&&slot&&card.parentElement!==slot)slot.append(card)};
  moveBackup();new MutationObserver(moveBackup).observe(document.body,{childList:true,subtree:true});
