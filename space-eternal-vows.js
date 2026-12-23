@@ -14,6 +14,7 @@
   const DRAFT_KEY='love-record-eternal-vows-draft-v1';
   const PREF_KEY='love-record-eternal-vows-prefs-v1';
   const CHAPEL='./assets/wedding/eternal-chapel.jpg';
+  const RING_ART={box:'./assets/wedding/ring-box-scene.webp',toYou:'./assets/wedding/ring-to-bride-scene.webp',toChar:'./assets/wedding/ring-to-groom-scene.webp',together:'./assets/wedding/ring-promise-hands-portrait.webp'};
   const SEASONS=[{id:'spring',name:'春',icon:'✿'},{id:'summer',name:'夏',icon:'☀'},{id:'autumn',name:'秋',icon:'🍂'},{id:'winter',name:'冬',icon:'❄'}];
   const VENUES=[
     {id:'glass',name:'梦幻玻璃花房',en:'THE GLASS CONSERVATORY',desc:'在洒满金色光芒的花拱门下交换誓言。',image:CHAPEL,icon:'✧'},
@@ -260,6 +261,21 @@
 #${ROOT_ID} .lr-ev-story-stage{flex:0 0 clamp(14px,4vh,42px)!important;min-height:14px!important;overflow:visible!important}
 #${ROOT_ID} .lr-ev-dialogue{flex:0 0 auto!important;margin-bottom:18px}
 #${ROOT_ID} .lr-ev-screen.active{overflow:visible!important}
+/* Wedding ring exchange artwork: replace placeholder vector hands and CSS rings with bundled illustrations. */
+#${ROOT_ID} .lr-ev-ring-art-wrap{display:block;width:min(100%,430px);margin:7px auto 9px;padding:6px;border:1px solid rgba(255,255,255,.95);border-radius:20px;background:linear-gradient(145deg,rgba(255,255,255,.86),rgba(242,226,247,.72));box-shadow:0 12px 28px rgba(104,75,120,.13),inset 0 1px 0 #fff;overflow:hidden;animation:lrEvRingArtEnter .7s cubic-bezier(.2,.8,.2,1) both}
+#${ROOT_ID} .lr-ev-ring-art-wrap img{display:block;width:100%;height:auto;max-height:290px;object-fit:cover;border-radius:15px;transform:scale(1.015);animation:lrEvRingArtDrift 7s ease-in-out infinite alternate}
+#${ROOT_ID} .lr-ev-ring-art-wrap.ring-box-photo img{aspect-ratio:2.8/1;object-fit:cover;object-position:center 46%}
+#${ROOT_ID} .lr-ev-ring-art-wrap.ring-box-photo.is-closed img{filter:brightness(.82) blur(.65px);transform:scale(1.04)}
+#${ROOT_ID} .lr-ev-ring-art-wrap.ring-box-photo.is-opened img{filter:none;transform:scale(1.015)}
+#${ROOT_ID} .lr-ev-ring-hand-card{width:min(100%,430px);padding:10px 9px 8px;border:1px solid rgba(255,255,255,.95);border-radius:20px;background:linear-gradient(145deg,rgba(255,255,255,.78),rgba(246,232,248,.58));box-shadow:0 10px 24px rgba(104,75,120,.1);animation:lrEvRingArtEnter .7s cubic-bezier(.2,.8,.2,1) both}
+#${ROOT_ID} .lr-ev-ring-hand-card .lr-ev-ring-art-wrap{width:100%;margin:8px auto 5px;padding:4px}
+#${ROOT_ID} .lr-ev-ring-hand-card .lr-ev-ring-art-wrap img{aspect-ratio:2.65/1;max-height:210px;object-fit:cover}
+#${ROOT_ID} .lr-ev-ring-complete{padding:10px 10px 14px!important}
+#${ROOT_ID} .lr-ev-ring-complete-art{display:block;width:min(100%,340px);margin:2px auto 5px;border:1px solid rgba(255,255,255,.96);border-radius:18px;box-shadow:0 12px 28px rgba(104,75,120,.15);object-fit:cover;aspect-ratio:1.22/1;animation:lrEvRingArtEnter .8s cubic-bezier(.2,.8,.2,1) both}
+#${ROOT_ID} .lr-ev-ring-complete .lr-ev-ring-complete-halo,#${ROOT_ID} .lr-ev-ring-complete .lr-ev-ring-complete-band{display:none}
+@keyframes lrEvRingArtEnter{from{opacity:0;transform:translateY(15px) scale(.975);filter:blur(3px)}to{opacity:1;transform:none;filter:none}}
+@keyframes lrEvRingArtDrift{from{transform:scale(1.015) translateY(0)}to{transform:scale(1.045) translateY(-2px)}}
+@media(prefers-reduced-motion:reduce){#${ROOT_ID} .lr-ev-ring-art-wrap img,#${ROOT_ID} .lr-ev-ring-complete-art{animation:none!important;transform:none!important}}
 `;document.head.appendChild(cinematic)}
 
   function ensureApp(){const space=$('space');if(!space)return null;let app=$(ROOT_ID);if(!app){app=document.createElement('div');app.id=ROOT_ID;app.innerHTML=`<section class="lr-ev-screen" data-ev-screen="home"></section><section class="lr-ev-screen" data-ev-screen="setup"></section><section class="lr-ev-screen" data-ev-screen="story"></section><section class="lr-ev-screen" data-ev-screen="archive"></section><section class="lr-ev-screen" data-ev-screen="record"></section><section class="lr-ev-screen" data-ev-screen="gallery"></section><div class="lr-ev-persona-modal" id="lrEvPersonaModal"><section class="lr-ev-sheet"><h3>选择本次使用的自设</h3><p class="lr-ev-muted">本次档案会记录你选择的身份；测试期间可重复选择同一自设。</p><div class="lr-ev-persona-list" id="lrEvPersonaList"></div><div style="display:flex;gap:8px"><button type="button" class="lr-ev-secondary" data-ev-action="persona-cancel">取消</button><button type="button" class="lr-ev-primary" data-ev-action="persona-confirm">确认使用</button></div></section></div><div class="lr-ev-confirm" id="lrEvConfirm"><section class="lr-ev-confirm-card"><div class="ring">♢ ♡ ♢</div><h3>确认礼成</h3><p>按下确认后，这份婚姻档案将永久写入「我的婚姻档案」。当前为测试模式：本次婚礼只会新增一份独立档案，不会锁定自设；之后仍可重复测试。</p><div style="display:grid;gap:8px"><button type="button" class="lr-ev-primary" data-ev-action="seal-confirm">我确认礼成，永久保存</button><button type="button" class="lr-ev-secondary" data-ev-action="seal-cancel">再确认一下</button></div></section></div>`;space.appendChild(app)}
@@ -281,16 +297,20 @@
 
     function petalsMarkup(){return `<div class="lr-ev-petal-layer" aria-hidden="true">${Array.from({length:13},(_,i)=>`<i class="lr-ev-petal" style="--x:${(i*37)%100}%;--delay:${(i%7)*-.8}s;--duration:${7+(i%5)}s;--size:${7+(i%4)*3}px"></i>`).join('')}</div><div class="lr-ev-light-orbs" aria-hidden="true"></div>`}
   function invitationMarkup(){const designs=[{id:'lavender',name:'紫藤花箋',sub:'柔雾紫 · 银金细边',tone:'lavender'},{id:'ivory',name:'玫瑰香槟',sub:'奶油白 · 香槟金',tone:'ivory'},{id:'midnight',name:'星夜誓约',sub:'暮色蓝紫 · 星点烫金',tone:'midnight'}];const chosen=designs.find(x=>x.id===inviteDesign)||designs[0];return `<div class="lr-ev-invite-maker"><div class="lr-ev-invite-preview ${chosen.tone}"><div class="lr-ev-invite-kicker">TOGETHER, FOREVER</div><div class="lr-ev-invite-ornament">❀</div><div class="lr-ev-invite-title">Our Wedding</div><div class="lr-ev-invite-names">${esc(selectedPersona?.name||'我')} <span>♡</span> ${esc(selectedChar?.name||'你')}</div><div class="lr-ev-invite-line"></div><div class="lr-ev-invite-date">WITH LOVE · ALWAYS</div><div class="lr-ev-invite-wax">✦</div></div><div class="lr-ev-invite-options">${designs.map(d=>`<button type="button" class="lr-ev-invite-style ${inviteDesign===d.id?'active':''}" data-ev-invite-style="${d.id}"><span class="lr-ev-invite-swatch ${d.tone}"></span><b>${d.name}</b><small>${d.sub}</small></button>`).join('')}</div><button type="button" class="lr-ev-primary" data-ev-action="seal-invite">盖下我们的封蜡，完成请柬 ♡</button></div>`}
+  function ringImageMarkup(src,alt,cls=''){return `<figure class="lr-ev-ring-art-wrap ${cls}"><img src="${esc(src)}" alt="${esc(alt)}" loading="eager" decoding="async"></figure>`}
+  function ringBoxMarkup(opened=false){return ringImageMarkup(RING_ART.box,'两枚婚戒静静放在淡紫色丝绒戒指盒中',`ring-box-photo ${opened?'is-opened':'is-closed'}`)}
   function ringHandMarkup(recipient){
     const isYou=recipient==='you';
     const label=isYou?'你的手':'他的手';
     const ringLabel=isYou?'他为你戴上戒指':'你为他戴上戒指';
-    return `<div class="lr-ev-ring-hand-card ${isYou?'is-you':'is-char'}"><div class="lr-ev-ring-hand-title"><span>${isYou?'♡':'♢'}</span><b>${ringLabel}</b><small>${label}</small></div><svg class="lr-ev-ring-hand-svg" viewBox="0 0 230 150" role="img" aria-label="戒指轻轻戴在${label}的无名指上"><defs><linearGradient id="lrEvHandSkin${isYou?'You':'Char'}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${isYou?'#fff0e8':'#f6e3dc'}"/><stop offset="1" stop-color="${isYou?'#e8bfc0':'#d7a9a5'}"/></linearGradient><linearGradient id="lrEvHandGold${isYou?'You':'Char'}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff4c9"/><stop offset=".48" stop-color="#c39b57"/><stop offset="1" stop-color="#f7e2a4"/></linearGradient></defs><path class="lr-ev-hand-shape" d="M8 119 C34 117 53 105 73 88 L112 49 C120 41 130 47 125 56 L106 78 L139 46 C147 38 158 46 151 55 L123 86 L155 63 C164 57 175 66 166 75 L137 100 L168 83 C178 78 187 88 177 97 L139 122 C124 132 107 139 84 141 L8 141 Z" fill="url(#lrEvHandSkin${isYou?'You':'Char'})" stroke="#bd9299" stroke-width="2" stroke-linejoin="round"/><path d="M20 125 C48 120 65 108 86 89" fill="none" stroke="rgba(255,255,255,.7)" stroke-width="3" stroke-linecap="round"/><g class="lr-ev-hand-ring"><ellipse cx="119" cy="76" rx="9" ry="5.5" transform="rotate(-43 119 76)" fill="none" stroke="url(#lrEvHandGold${isYou?'You':'Char'})" stroke-width="5"/><path d="M115 68 L119 59 L124 68 Z" fill="#fff4cf" stroke="#c7a15f" stroke-width="1.2"/><circle cx="119" cy="61" r="2.2" fill="#fff"/></g><path d="M193 29 l3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 7 -3z" fill="#fff6d8" opacity=".9"/></svg><p>${isYou?'他托住你的指尖，将戒指缓缓推过指节。':'你牵起他的手，把另一枚戒指轻轻戴在他的无名指上。'}</p></div>`;
+    const art=isYou?RING_ART.toYou:RING_ART.toChar;
+    const alt=isYou?'他轻轻托住你的手，为你戴上婚戒':'你托住他的手，为他戴上另一枚婚戒';
+    return `<div class="lr-ev-ring-hand-card ${isYou?'is-you':'is-char'}"><div class="lr-ev-ring-hand-title"><span>${isYou?'♡':'♢'}</span><b>${ringLabel}</b><small>${label}</small></div>${ringImageMarkup(art,alt)}<p>${isYou?'他托住你的指尖，将戒指缓缓推过指节。':'你牵起他的手，把另一枚戒指轻轻戴在他的无名指上。'}</p></div>`;
   }
   function ringInteractionMarkup(){
     const steps=[['打开戒指盒','OPEN THE RING BOX'],['取出属于你的戒指','THE FIRST RING'],['他为你戴上戒指','A PROMISE TO YOU'],['你为他戴上戒指','A PROMISE TO HIM']];
     const progress=steps.map((x,i)=>`<span class="${i<=ringStep?'done':''}"></span>`).join('');
-    const boxArt=`<div class="lr-ev-ring-box ${ringStep>=1?'opened':''}" aria-label="${ringStep>=1?'已经打开的':'合上的'}丝绒戒指盒"><div class="lr-ev-ring-box-lid"><i>♡</i></div><div class="lr-ev-ring-box-tray"><span class="lr-ev-box-ring ring-one"></span><span class="lr-ev-box-ring ring-two"></span></div></div>`;
+    const boxArt=ringBoxMarkup(ringStep>=1);
     let detail='';
     if(ringStep===0){detail=`${boxArt}<p>司仪将丝绒戒指盒轻轻递到你们面前。现在，由你亲手揭开这份只属于彼此的心意。</p><button type="button" class="lr-ev-primary" data-ev-action="ring-open-box">轻轻打开戒指盒 ♡</button>`}
     else if(ringStep===1){detail=`${boxArt}<p>盒盖缓缓展开，两枚刻着彼此名字的戒指在柔光下闪烁。先让他为你戴上第一枚吧。</p><button type="button" class="lr-ev-primary" data-ev-action="ring-char-wear">请他为我戴上戒指 ♡</button>`}
@@ -310,7 +330,7 @@
       const hist=currentHistory()||{};
       body=`${textMarkup}<div class="lr-ev-reaction">${esc(hist.reply||'')}</div>${ringInteractionMarkup()}`;
     }else{
-      const hist=currentHistory()||{};const inviteExtra=segment.kind==='invitation'?`<div class="lr-ev-invite-sealed ${esc(inviteDesign)}"><span>✧</span><b>Our Wedding</b><small>${esc(selectedPersona?.name||'我')} ♡ ${esc(n)}</small><i>SEALED WITH LOVE</i></div>`:'';const ringExtra=segment.kind==='rings'?`<div class="lr-ev-ring-complete"><span class="lr-ev-ring-complete-halo"></span><span class="lr-ev-ring-complete-band">♡</span><b>THE RINGS ARE EXCHANGED</b><small>他为你戴上戒指，你也为他戴上戒指。两份承诺，在此刻成为彼此的归处。</small></div>`:'';const ringReply=segment.kind==='rings'&&hist.ringReply?`<div class="lr-ev-reaction lr-ev-ring-reply">${esc(hist.ringReply)}</div>`:'';
+      const hist=currentHistory()||{};const inviteExtra=segment.kind==='invitation'?`<div class="lr-ev-invite-sealed ${esc(inviteDesign)}"><span>✧</span><b>Our Wedding</b><small>${esc(selectedPersona?.name||'我')} ♡ ${esc(n)}</small><i>SEALED WITH LOVE</i></div>`:'';const ringExtra=segment.kind==='rings'?`<div class="lr-ev-ring-complete"><img class="lr-ev-ring-complete-art" src="${RING_ART.together}" alt="两只戴着婚戒的手轻轻交叠相握" loading="eager" decoding="async"><b>THE RINGS ARE EXCHANGED</b><small>他为你戴上戒指，你也为他戴上戒指。两份承诺，在此刻成为彼此的归处。</small></div>`:'';const ringReply=segment.kind==='rings'&&hist.ringReply?`<div class="lr-ev-reaction lr-ev-ring-reply">${esc(hist.ringReply)}</div>`:'';
       const lastSegment=segmentIndex===5,lastChapter=chapterIndex===CHAPTERS.length-1;
       const nextLabel=lastSegment?(lastChapter?'确认誓言 · 前往礼成 ♡':'进入下一章 · '+esc(CHAPTERS[chapterIndex+1].name)+' ›'):`继续这一章 · ${segmentIndex+2}/6 段 ›`;
       body=`${textMarkup}${inviteExtra}${ringExtra}<div class="lr-ev-reaction">${esc(hist.reply||'')}</div>${ringReply}<div class="lr-ev-story-foot"><span>${lastSegment?(lastChapter?'最后一章 · 誓言':'本章六段已完成'):'已完成 '+(segmentIndex+1)+' / 6 段'}</span><button type="button" class="lr-ev-primary" data-ev-action="next-chapter">${nextLabel}</button></div>`;
