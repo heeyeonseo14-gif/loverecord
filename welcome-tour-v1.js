@@ -1,6 +1,6 @@
 /* LOVE RECORD · Welcome Tour v2 · refreshed app map, independent purple-dream visual system. */
 (()=>{'use strict';
-const KEY='lr-welcome-tour-permanently-closed-v3';
+const KEY='lr-welcome-tour-permanently-closed-v4';
 if(window.__LR_WELCOME_TOUR_V2__)return;window.__LR_WELCOME_TOUR_V2__=true;
 const slides=[
  {eyebrow:'A LITTLE WORLD OF YOUR OWN',title:'欢迎来到 LOVE RECORD',desc:'这里是一部可以陪伴、记录、探索与创造的互动手机。先认识桌面，再慢慢打开属于你的每一个小世界。',icon:'home',tags:['左右滑动切换桌面','Dock 固定在底部','应用多了自动增加页面'],note:'不用一次记住所有功能，随时都可以重新认识这里。'},
@@ -9,7 +9,7 @@ const slides=[
  {eyebrow:'03 · SPACE',title:'一起生活在自己的世界',desc:'SPACE 有城市地图与线下故事阅读两种体验：在城市中管理地点、居民、季节和生活事件；也可以进入故事档案，专注阅读与推进剧情。',icon:'space',tags:['SPACE CITY 城市地图','居民 · 建筑 · 地点','天气 · 季节 · 生活事件','线下故事 · 故事档案'],note:'线下模式指独立的故事阅读体验，不代表整个 LOVE RECORD 可在断网时运行。'},
  {eyebrow:'04 · CHECK IN',title:'看看 CHAR 的手机世界',desc:'进入联系人的独立模拟手机空间，探索 TA 的消息、相册、音乐记录、通讯录、日历与备忘录等内容。',icon:'checkin',tags:['每位 CHAR 独立空间','手机应用与生活记录','音乐 · 相册 · 日历','退出返回原主页'],note:'这里展示的是角色模拟内容，不会读取现实中任何人的真实手机数据。'},
  {eyebrow:'05 · OUR LITTLE FARM',title:'经营一座共同家园',desc:'种植、浇水、收获、照料动物，完成任务与成就；还可以拜访森林花房，照料当季花草。',icon:'farm',tags:['农田 · 作物 · 动物','任务 · 成就 · 故事','森林花房 · 小鸡窝 · 池塘','花束制作 · 季节天气'],note:'不同联系人的农场进度独立保存。'},
- {eyebrow:'06 · MUSIC',title:'让音乐陪着每一个瞬间',desc:'添加本地音乐，也可以搜索在线歌曲、建立收藏与播放列表、导入歌词。播放中的音乐支持后台持续播放，并可进入共同听歌空间。',icon:'music',tags:['本地音乐库','在线歌曲搜索','歌词与播放列表','后台播放 · 共同听歌'],note:'在线音乐资源由第三方服务提供，实际可用性受网络与资源来源影响。'},
+ {eyebrow:'06 · MUSIC',title:'让音乐陪着每一个瞬间',desc:'音乐应用可以添加本地歌曲、搜索在线音乐、建立收藏与播放列表、导入歌词；婚礼、约会、SPACE 和部分小游戏还可以在各自场景上传专属 MP3。',icon:'music',tags:['本地音乐库','在线歌曲搜索','歌词与播放列表','五个场景专属 MP3'],note:'场景 MP3 只保存在当前浏览器；没有指定歌曲时对应场景默认静音。在线音乐资源由第三方服务提供，实际可用性受网络与资源来源影响。'},
  {eyebrow:'07 · COMMUNITY & ALBUM ROOM',title:'分享兴趣，也收藏特别时刻',desc:'在社区浏览和发布帖子、参与评论互动；在 ALBUM ROOM 为 CHAR 制作专属专辑，收藏写真与不同主题的小卡。',icon:'community',tags:['社区帖子与讨论','评论 · 关注 · 收藏','CHAR 专属专辑','写真与收藏小卡'],note:'专辑内容与图片生成效果取决于你配置的相关服务和素材。'},
  {eyebrow:'08 · STICKER CENTER',title:'让聊天更有表情',desc:'导入 ZIP 或 DOCX 表情包资料，整理自定义表情包库，在单聊和群聊中发送；CHAR 也可以根据聊天情境使用已导入的表情。',icon:'sticker',tags:['ZIP 表情包导入','DOCX 资料导入','分类 · 管理 · 发送','CHAR 情境表情'],note:'导入后若图片来源失效或文件格式不受支持，可能需要重新整理素材。'},
  {eyebrow:'09 · SHIYI & DIARY',title:'把重要片段整理成回忆',desc:'拾忆帮助按联系人与日期整理记忆、回看重要事件；日记则用来记录 USER 的日常、心情与生活片段。',icon:'diary',tags:['联系人记忆时间线','重要事件整理','日记与心情记录','回看 · 编辑 · 管理'],note:'本地数据会随浏览器 / 设备隔离，迁移前请先导出备份。'},
@@ -18,7 +18,10 @@ const slides=[
  {eyebrow:'12 · APPEARANCE',title:'把整部手机变成喜欢的样子',desc:'在美化中心调整主题、强调色、全局字体与字号，上传自定义字体、主页背景和应用图标；还可设置本机锁屏背景、密码及开场动画开关。',icon:'appearance',tags:['主题与强调色','全局 / 自定义字体','主页背景与图标','应用统一视觉'],note:'部分独立页面会按各自支持范围应用设置；开场动画拥有独立品牌字体。'},
  {eyebrow:'13 · LR STORE',title:'下载应用，也创造自己的应用',desc:'在公共市场发现其他创作者分享的作品，也能用完整代码编辑器制作应用并发布。作者管理自己的代码，下载者可更换本机图标并使用独立数据。',icon:'store',tags:['公共应用市场','代码制作与即时发布','下载 · 安装 · 更新','作者代码权限 · 本机图标'],note:'公共应用包受当前 Firestore Spark 方案的大小限制；下载应用的数据保存在各自设备。'},
  {eyebrow:'14 · BACKUP & STAR GUIDE',title:'照顾好数据，也随时找到帮助',desc:'通过全量备份中心导出与恢复当前浏览器可读取的数据；遇到功能、设置或故障问题，可以向星星助手查阅 LOVE RECORD 使用说明。',icon:'backup',tags:['全量备份导出','备份文件恢复','星星助手使用指引','重要操作前先备份'],note:'不同浏览器 / 设备的数据彼此独立；外部服务端数据不一定包含在本地备份中。'},
- {eyebrow:'YOUR WORLD STARTS HERE',title:'故事，现在交给你啦',desc:'先创建 CHAR、连接文字服务，再从聊天开始。之后去朋友圈分享日常、进入 SPACE 探索故事，或到 LR STORE 创造新的应用。',icon:'launch',tags:['设置 API','认识 CHAR','探索每一个 APP','创造自己的小世界'],note:'如果之后想重新查看导览，可以在星星助手中查询使用指引。'}
+ {eyebrow:'15 · HEART CLUB',title:'把心动留在专属空间',desc:'主页的心动俱乐部集合了「与你」和「永恒誓约」。在这里，可以和喜欢的 CHAR 约会、保存共同回忆，也可以认真筹备一场只属于你们的婚礼。',icon:'heartclub',tags:['与你 · 约会互动','季节与地点选择','约会回忆册','永恒誓约入口'],note:'心动俱乐部是独立入口，不属于 SPACE 城市目录。'},
+ {eyebrow:'16 · ETERNAL VOWS',title:'亲自完成一场婚礼',desc:'选择 CHAR 与本次婚礼使用的自设，体验六章三十六段婚礼剧情；一起设计请柬、完成双人交换戒指，还能生成婚纱纪念照并保存婚姻档案。',icon:'wedding',tags:['六章 · 三十六段','婚礼请柬设计','双人交换戒指','婚姻档案 · 纪念 CG'],note:'每个自设只能正式完成一次婚礼；礼成后永久绑定对应 CHAR。未完成草稿不会占用名额。'},
+ {eyebrow:'17 · MINI GAMES',title:'一起玩几局小游戏',desc:'小游戏包含五子棋、狼人杀、默契搭档、斗地主与心计牌。斗地主和心计牌也可以分别上传自己的 MP3，让牌局拥有专属背景音乐。',icon:'games',tags:['五子棋 · 本地对弈','狼人杀 · 多人推理','默契搭档','斗地主 · 心计牌'],note:'牌局专属音乐保存在当前浏览器；没有上传时默认静音。'},
+ {eyebrow:'YOUR WORLD STARTS HERE',title:'故事，现在交给你啦',desc:'先创建 CHAR、连接文字服务，再从聊天开始。之后去朋友圈分享日常、进入 SPACE 探索故事，或到 LR STORE 创造新的应用。',icon:'launch',tags:['设置 API','认识 CHAR','探索每一个 APP','创造自己的小世界'],note:'如需了解某项功能，可以随时向设置中的星星助手提问。'}
 ];
 const style=`
 #lrWelcomeTour{--lrwt-display:"Bodoni 72","Didot","Bodoni MT","Times New Roman",Georgia,serif;--lrwt-cn:"Noto Serif SC","Songti SC","STSong","SimSun",serif;position:fixed;inset:0;z-index:200000;display:none;align-items:center;justify-content:center;padding:calc(10px + env(safe-area-inset-top)) 12px calc(10px + env(safe-area-inset-bottom));box-sizing:border-box;overflow:hidden;color:#48345f;background:radial-gradient(ellipse at 18% 12%,rgba(255,255,255,.96),transparent 35%),radial-gradient(ellipse at 86% 19%,rgba(227,204,255,.88),transparent 37%),radial-gradient(ellipse at 12% 88%,rgba(211,190,255,.82),transparent 38%),linear-gradient(145deg,#fbf8ff 0%,#f2e9ff 40%,#fceefa 72%,#e9e0ff 100%);font-family:inherit;isolation:isolate}
@@ -93,6 +96,9 @@ const iconShapes={
  appearance:'<path d="M13 22h54M13 40h54M13 58h54"/><circle cx="31" cy="22" r="6"/><circle cx="51" cy="40" r="6"/><circle cx="27" cy="58" r="6"/>',
  store:'<path d="M13 31h54v35H13Z"/><path d="m10 31 7-17h46l7 17"/><path d="M10 31a8 8 0 0 0 16 0 8 8 0 0 0 16 0 8 8 0 0 0 16 0 8 8 0 0 0 16 0"/><path d="M33 66V47h14v19"/>',
  backup:'<path d="M20 56h42a12 12 0 0 0 0-24 20 20 0 0 0-38-5 15 15 0 0 0-4 29Z"/><path d="M40 54V34m-9 9 9-9 9 9"/>',
+ heartclub:'<path d="M40 66S10 49 10 29c0-11 13-17 23-9 3 2 5 5 7 8 2-3 4-6 7-8 10-8 23-2 23 9 0 20-30 37-30 37Z"/><path d="M24 39c5 7 10 10 16 10s11-3 16-10"/>',
+ wedding:'<path d="M40 8c-8 10-15 17-15 29a15 15 0 0 0 30 0C55 25 48 18 40 8Z"/><circle cx="40" cy="39" r="7"/><path d="M14 65h52M20 58l-6 7 6 7m40-14 6 7-6 7"/>',
+ games:'<path d="M17 24h46c8 0 12 7 13 15l3 17c1 7-6 11-12 6L54 52H26L13 62c-6 5-13 1-12-6l3-17c1-8 5-15 13-15Z"/><path d="M25 33v17m-8-8h16"/><circle cx="55" cy="37" r="3"/><circle cx="64" cy="46" r="3"/>' ,
  launch:'<path d="M40 9 48 32 71 40 48 48 40 71 32 48 9 40 32 32Z"/><circle cx="40" cy="40" r="8"/><path d="M60 12v12m-6-6h12"/>'
 };
 function iconSvg(name){return `<svg class="lrwt-symbol" viewBox="0 0 80 80" aria-hidden="true">${iconShapes[name]||iconShapes.home}</svg>`}

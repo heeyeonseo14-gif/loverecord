@@ -69,9 +69,13 @@ function addMessage(role,text,imageUrl){const row=document.createElement('div');
 function getRuntime(){let x={};try{if(parent&&typeof parent.__LOVE_RECORD_GET_RUNTIME_INFO==='function')x=parent.__LOVE_RECORD_GET_RUNTIME_INFO()||{}}catch{}return x}
 function getApi(){try{if(parent&&typeof parent.__LOVE_RECORD_GET_API_CONFIG==='function')return parent.__LOVE_RECORD_GET_API_CONFIG()||{}}catch{}try{return JSON.parse(localStorage.getItem('love-record-api-settings-v1')||'{}')}catch{return {}}}
 function getVersion(){const r=getRuntime();return String(r.version||r.appVersion||'').trim()}
-async function loadKnowledge(){try{const r=await fetch('./star-guide-knowledge.json?v=13',{cache:'no-store'});if(r.ok)knowledge=await r.json()}catch{}const v=getVersion();$('versionPill').textContent=v?'当前应用版本：'+v:'应用版本：暂无法自动读取';$('chatStatus').textContent=v?'当前版本：'+v+' · 优先匹配版本知识':'版本信息暂不可用 · 回答时会说明资料范围'}
+async function loadKnowledge(){try{const r=await fetch('./star-guide-knowledge.json?v=14',{cache:'no-store'});if(r.ok)knowledge=await r.json()}catch{}const v=getVersion();$('versionPill').textContent=v?'当前应用版本：'+v:'应用版本：暂无法自动读取';$('chatStatus').textContent=v?'当前版本：'+v+' · 优先匹配版本知识':'版本信息暂不可用 · 回答时会说明资料范围'}
 function queryIntents(text){
  const rules=[
+  [/心动俱乐部|heart club/,'heart-club'],
+  [/与你|with you|约会|约会回忆|约会地点|约会季节/,'with-you'],
+  [/永恒誓约|eternal vows|婚礼|求婚|婚姻档案|交换戒指|婚纱照|婚礼请柬|自设绑定/,'eternal-vows'],
+  [/小游戏|五子棋|狼人杀|默契搭档|斗地主|心计牌|诈唬牌局/,'mini-games'],
   [/群聊|群成员|群设置|群公告|群长期记忆|群聊记忆|@成员/,'group-chat'],
   [/通话|来电|拨号|接听|拒接|挂断|麦克风|摄像头|webrtc/,'calls'],
   [/后台保活|后台活动|后台通知|前台自主|自主发消息|主动联系间隔|github actions|firebase cloud messaging/,'background-activity'],
@@ -145,7 +149,7 @@ function makeContext(q){
 }
 function systemPrompt(q){const c=makeContext(q);return `你是 LOVE RECORD 官方智能助手「星星」，负责回答整个 LOVE RECORD 的应用使用、设置、功能边界、数据管理和故障排查问题。请用自然、亲切、准确的中文回答。
 【知识来源优先级】优先使用本次随请求提供的当前运行信息、当前版本知识库和已匹配故障案例。知识库的 facts、steps、manualSteps、faq 和 cautions 是源码核对后的依据。不要把旧版本印象、用户传言或一般产品经验说成当前事实。
-【完整覆盖】用户可以询问主页、设置、聊天/群聊、角色通话、后台活动、联系人、自设、世界书、空间、社区、日记、拾忆、音乐、农场、查岗、ALBUM ROOM、寻梦、天气、星盘、LR STORE、美化、API、备份、隐私、安装和诊断。回答时只聚焦用户问的主题；当用户问整个 LOVE RECORD、全部功能或应用清单时，使用完整模块目录归纳，不要只列几个最熟悉的应用。
+【完整覆盖】用户可以询问主页、设置、星星助手、功能导览、聊天/群聊、角色通话、后台活动、联系人、自设、世界书、空间、心动俱乐部、「与你」约会、「永恒誓约」婚礼、社区、日记、拾忆、音乐、场景专属 MP3、小游戏（五子棋/狼人杀/默契搭档/斗地主/心计牌）、农场、查岗、ALBUM ROOM、寻梦、天气、星盘、LR STORE、美化、API、备份、隐私、安装和诊断。回答时只聚焦用户问的主题；当用户问整个 LOVE RECORD、全部功能或应用清单时，使用完整模块目录归纳，不要只列几个最熟悉的应用。
 【入口与状态】明确区分主页桌面入口、设置入口和聊天更多功能入口。公共服务尚未接入、功能依赖 Firebase/GitHub Actions、依赖外部 API 或页面仍显示未开放时，必须如实说明；不能把“有页面/按钮”误说成“在线服务可用”。不列出源码中已移除或没有入口的旧功能。
 【准确性】不得编造按钮名称、页面路径、数据同步能力、版本号或修复结果。版本信息以运行时返回值为准；如果知识库的源码快照与用户当前页面可能不同，先说明差异。知识库没有依据时，明确说“当前资料无法确认”，然后只问一个最有帮助的补充问题（通常是应用名称/页面截图/完整错误码）。一般技术推理必须标记为“可能原因/推测”，并给出可验证方式。
 【故障排查】按“现象判断 → 可能原因 → 安全排查 → 下一步”组织。状态码只能作为线索，不能武断归因。优先提供可逆操作；不建议直接清除全部网站数据、IndexedDB 或 localStorage。遇到保存、删除、覆盖、恢复、迁移等操作，先提示备份并解释影响范围。
