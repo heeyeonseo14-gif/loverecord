@@ -110,8 +110,10 @@
     callAPI,
     toast
   };
-  function openSpaceStoryHome(){
+  function openSpaceStoryHome(entryMode='space'){
     const root=$('space');if(!root)return;
+    const heartClub=String(entryMode||'space')==='heart-club';
+    window.__LR_SPACE_ENTRY_MODE__=heartClub?'heart-club':'space';
     // Clear stale screen modes before activating SPACE. This matters when the
     // entry is opened from a launcher/settings state restored by mobile browsers.
     document.body.classList.remove('launcher-open','settings-open','chat-directory-open','music-open','chat-conversation-open');
@@ -133,8 +135,9 @@
       <div id="lrSpaceV2Directory" class="lr-space-v2-screen">
         <header class="lr-space-v2-head">
           <div>
-            <div class="lr-space-v2-kicker">LOVE RECORD · SPACE</div>
-            <h1>SPACE</h1>
+            <div class="lr-space-v2-kicker">${heartClub?'LOVE RECORD · HEART & PROMISES':'LOVE RECORD · SPACE'}</div>
+            <h1>${heartClub?'心动俱乐部':'SPACE'}</h1>
+            ${heartClub?'<p class="lr-space-v2-subtitle">把相遇、约会与郑重的承诺，珍藏在同一个地方。</p>':''}
           </div>
         </header>
       </div>`;
@@ -149,7 +152,7 @@
     document.body.classList.add('lr-space-standalone');
     const nav=document.querySelector('.nav');if(nav){nav.style.setProperty('display','none','important');nav.style.setProperty('visibility','hidden','important');nav.style.setProperty('pointer-events','none','important');nav.setAttribute('aria-hidden','true');}
     $('systemAppbar')?.classList.add('show');
-    const appTitle=$('systemAppTitle');if(appTitle)appTitle.textContent='SPACE';
+    const appTitle=$('systemAppTitle');if(appTitle)appTitle.textContent=heartClub?'心动俱乐部':'SPACE';
     window.scrollTo(0,0);
     window.dispatchEvent(new CustomEvent('lr-space-v2-ready'));
   }

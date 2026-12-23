@@ -205,6 +205,7 @@ body.lr-space-standalone .nav,body.lr-space-standalone nav.nav{display:none!impo
   function getDir(){return $('lrSpaceV2Directory')}
   function ensureHub(){
     const dir=getDir();if(!dir)return;
+    if(window.__LR_SPACE_ENTRY_MODE__==='heart-club'){$('lrSpaceStoryHub')?.remove();return;}
     if(!$('lrSpaceStoryHub')){
       const head=dir.querySelector('.lr-space-v2-head');
       const hub=document.createElement('section');hub.id='lrSpaceStoryHub';hub.className='lr-story-hub';
