@@ -770,6 +770,8 @@
       document.head.appendChild(custom);
     }
     custom.textContent = scopePrivateChatCss(meta.chatCustomCss);
+    // Visual editor settings are stored separately from hand-written CSS.
+    window.LRChatVisualEditorV1?.applySingleConfig?.(meta.chatVisualConfig || null);
   }
 
   function ensureSettingsUI() {

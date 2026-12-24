@@ -1,6 +1,6 @@
 /* LOVE RECORD LR17 · visual chat UI editor
-   Shared live-preview editor for private and group chats. Visual CSS is stored
-   inside each conversation's existing chatCustomCss field; manual CSS remains intact.
+   Visual configuration is persisted separately from hand-written chatCustomCss.
+   The preview is pinned while the editor controls scroll independently.
 */
 (function () {
   'use strict';
@@ -160,12 +160,12 @@ ${root} .lr-group-announcement, ${root} .lr-quote-preview, ${root} .lr-group-quo
       .lr-group-css-presets small{color:#9b8da3;font-size:10px;line-height:1.55}
       #lrVisualEditorModal{position:fixed;inset:0;z-index:2147483600;display:none;align-items:flex-end;justify-content:center;padding:0;background:rgba(37,28,43,.42);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
       #lrVisualEditorModal.is-open{display:flex}
-      #lrVisualEditorModal .lr-ve-sheet{width:min(100%,720px);max-height:min(92dvh,900px);display:flex;flex-direction:column;overflow:hidden;border-radius:25px 25px 0 0;background:#faf7fc;color:#514758;box-shadow:0 -12px 45px rgba(44,31,54,.18);padding:14px 15px calc(14px + env(safe-area-inset-bottom))}
-      .lr-ve-head{display:flex;align-items:center;gap:12px;padding:2px 2px 12px;border-bottom:1px solid rgba(166,146,178,.19)}
+      #lrVisualEditorModal .lr-ve-sheet{width:min(100%,720px);height:min(92dvh,900px);max-height:min(92dvh,900px);display:flex;flex-direction:column;overflow:hidden;border-radius:25px 25px 0 0;background:#faf7fc;color:#514758;box-shadow:0 -12px 45px rgba(44,31,54,.18);padding:14px 15px calc(14px + env(safe-area-inset-bottom))}
+      .lr-ve-head{flex:0 0 auto;display:flex;align-items:center;gap:12px;padding:2px 2px 12px;border-bottom:1px solid rgba(166,146,178,.19)}
       .lr-ve-head-copy{flex:1;min-width:0}.lr-ve-head-copy small{display:block;color:#a091aa;font-size:9px;letter-spacing:2.5px}.lr-ve-head-copy strong{display:block;margin-top:3px;font:500 20px Georgia,serif;color:#51445c}
       .lr-ve-close{width:36px;height:36px;border:0;border-radius:50%;background:#eee7f2;color:#776681;font-size:22px}
-      .lr-ve-scroll{min-height:0;overflow:auto;overscroll-behavior:contain;padding:12px 1px}
-      .lr-ve-preview{padding:12px;border:1px solid rgba(184,163,195,.32);border-radius:18px;background:#f2edf5}
+      .lr-ve-preview{flex:0 0 auto;max-height:36dvh;overflow:auto;overscroll-behavior:contain;margin-top:10px;padding:10px;border:1px solid rgba(184,163,195,.32);border-radius:18px;background:#f2edf5;scrollbar-width:thin}
+      .lr-ve-scroll{flex:1 1 0;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:10px 1px 12px;-webkit-overflow-scrolling:touch}
       .lr-ve-preview-label{margin:0 0 8px;color:#9b8da3;font-size:9px;letter-spacing:2px}
       .lr-ve-preview-announcement{margin:0 0 8px;padding:8px 10px;border-radius:10px;background:#efe7f4;color:#81718b;font-size:10px;line-height:1.45}
       .lr-ve-preview-head{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:13px 13px 0 0;font-size:11px;font-weight:600}.lr-ve-preview-avatar{width:26px;height:26px;display:grid;place-items:center;flex:none;background:#e8dfed;color:#806b8a;border-radius:50%;font-size:10px}
@@ -186,11 +186,11 @@ ${root} .lr-group-announcement, ${root} .lr-quote-preview, ${root} .lr-group-quo
       .lr-ve-color-row{display:flex;align-items:center;gap:7px;min-width:0}.lr-ve-color-row input[type=color]{width:39px;height:34px;flex:none;padding:2px;border:1px solid #e5dce9;border-radius:9px;background:#fff}
       .lr-ve-color-row code{min-width:0;color:#97899f;font-size:10px}
       .lr-ve-range-row{display:flex;align-items:center;gap:8px}.lr-ve-range-row input{flex:1;min-width:0;accent-color:#ac8fbd}.lr-ve-range-row output{min-width:38px;text-align:right;color:#806e8b;font-size:10px;font-variant-numeric:tabular-nums}
-      .lr-ve-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding-top:10px;border-top:1px solid rgba(166,146,178,.18)}
+      .lr-ve-actions{flex:0 0 auto;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding-top:10px;border-top:1px solid rgba(166,146,178,.18)}
       .lr-ve-actions button{min-height:43px;border:1px solid #e2d7e8;border-radius:999px;background:#fff;color:#685873;font:inherit;font-size:12px}
       .lr-ve-actions .primary{background:#ad90bd;color:#fff;border-color:#ad90bd}
       .lr-ve-hint{margin:8px 2px 0;color:#9a8da2;font-size:10px;line-height:1.55}
-      @media(min-width:680px){#lrVisualEditorModal{align-items:center;padding:20px}#lrVisualEditorModal .lr-ve-sheet{border-radius:25px;max-height:90dvh}.lr-ve-fields{grid-template-columns:repeat(3,minmax(0,1fr))}}
+      @media(min-width:680px){#lrVisualEditorModal{align-items:center;padding:20px}#lrVisualEditorModal .lr-ve-sheet{height:min(90dvh,900px);max-height:90dvh;border-radius:25px}.lr-ve-preview{max-height:32dvh}.lr-ve-fields{grid-template-columns:repeat(3,minmax(0,1fr))}}
       @media(max-width:380px){#lrVisualEditorModal .lr-ve-sheet{padding-left:11px;padding-right:11px}.lr-ve-fields{gap:8px}.lr-ve-group{padding:10px}}
     `;
     document.head.appendChild(style);
@@ -204,23 +204,23 @@ ${root} .lr-group-announcement, ${root} .lr-quote-preview, ${root} .lr-group-quo
     modal.innerHTML = `
       <section class="lr-ve-sheet" role="dialog" aria-modal="true" aria-label="可视化聊天界面编辑器">
         <header class="lr-ve-head"><div class="lr-ve-head-copy"><small>LOVE RECORD · LIVE DESIGN</small><strong>可视化聊天界面编辑器</strong></div><button class="lr-ve-close" type="button" data-lr-ve-close aria-label="关闭">×</button></header>
+        <section class="lr-ve-preview" id="lrVePreview">
+          <div class="lr-ve-preview-label">实时预览 · 保存后应用到当前聊天</div>
+          <div class="lr-ve-preview-head" id="lrVePreviewHead"><span class="lr-ve-preview-avatar" id="lrVePreviewAvatar">沈</span><span id="lrVePreviewContactName">沈序　在线</span></div>
+          <div class="lr-ve-preview-announcement" id="lrVePreviewAnnouncement">群公告 · 今晚记得早点休息 ♡</div>
+          <div class="lr-ve-preview-area" id="lrVePreviewArea">
+            <div class="lr-ve-preview-system" id="lrVePreviewSystem">今天 22:00</div>
+            <div class="lr-ve-preview-quote" id="lrVePreviewQuote">引用 · 明天一起去吃饭吗？</div>
+            <div class="lr-ve-preview-bubble ai" id="lrVePreviewAi">今天晚上想吃什么？我来安排。</div>
+            <div class="lr-ve-preview-bubble user" id="lrVePreviewUser">想吃番茄牛肉意面～</div>
+            <div class="lr-ve-preview-card" id="lrVePreviewCard">生活集市 · 番茄牛肉意面　¥28.00</div><div class="lr-ve-preview-media" id="lrVePreviewMedia">♡</div>
+          </div>
+          <div class="lr-ve-preview-menu" id="lrVePreviewMenu"><span>＋ 图片</span><span>♡ 表情</span><span>↗ 转账</span></div>
+          <div class="lr-ve-preview-bottom" id="lrVePreviewBottom"><div class="lr-ve-preview-input" id="lrVePreviewInput">发送一条消息……</div><span class="lr-ve-preview-button" id="lrVePreviewAlt">＋</span><span class="lr-ve-preview-button" id="lrVePreviewPrimary">发送</span></div>
+        </section>
         <div class="lr-ve-scroll">
-          <section class="lr-ve-preview" id="lrVePreview">
-            <div class="lr-ve-preview-label">实时预览 · 样式会同步到当前聊天</div>
-            <div class="lr-ve-preview-head" id="lrVePreviewHead"><span class="lr-ve-preview-avatar" id="lrVePreviewAvatar">沈</span><span id="lrVePreviewContactName">沈序　在线</span></div>
-            <div class="lr-ve-preview-announcement" id="lrVePreviewAnnouncement">群公告 · 今晚记得早点休息 ♡</div>
-            <div class="lr-ve-preview-area" id="lrVePreviewArea">
-              <div class="lr-ve-preview-system" id="lrVePreviewSystem">今天 22:00</div>
-              <div class="lr-ve-preview-quote" id="lrVePreviewQuote">引用 · 明天一起去吃饭吗？</div>
-              <div class="lr-ve-preview-bubble ai" id="lrVePreviewAi">今天晚上想吃什么？我来安排。</div>
-              <div class="lr-ve-preview-bubble user" id="lrVePreviewUser">想吃番茄牛肉意面～</div>
-              <div class="lr-ve-preview-card" id="lrVePreviewCard">生活集市 · 番茄牛肉意面　¥28.00</div><div class="lr-ve-preview-media" id="lrVePreviewMedia">♡</div>
-            </div>
-            <div class="lr-ve-preview-menu" id="lrVePreviewMenu"><span>＋ 图片</span><span>♡ 表情</span><span>↗ 转账</span></div>
-            <div class="lr-ve-preview-bottom" id="lrVePreviewBottom"><div class="lr-ve-preview-input" id="lrVePreviewInput">发送一条消息……</div><span class="lr-ve-preview-button" id="lrVePreviewAlt">＋</span><span class="lr-ve-preview-button" id="lrVePreviewPrimary">发送</span></div>
-          </section>
           <div id="lrVeFields"></div>
-          <p class="lr-ve-hint">调整时会即时生成 CSS 并预览；原有手写 CSS 会保留在后面。高级样式仍可继续在下方 CSS 编辑框里手动修改。</p>
+          <p class="lr-ve-hint">可视化样式单独保存，不会改动或覆盖原来的手写自定义 CSS。调整时会即时预览当前聊天；点击「应用并保存」后正式生效。</p>
         </div>
         <footer class="lr-ve-actions"><button type="button" data-lr-ve-close>完成</button><button type="button" class="primary" id="lrVeSave">应用并保存</button></footer>
       </section>`;
@@ -235,6 +235,11 @@ ${root} .lr-group-announcement, ${root} .lr-quote-preview, ${root} .lr-group-quo
   let currentScope = 'single';
   let currentConfig = normalizeConfig(DEFAULTS);
   let currentTextarea = null;
+  let currentContactId = '';
+  let currentGroupId = '';
+  let originalConfig = null;
+  let draftActive = false;
+  let savedThisSession = false;
 
   function buildFields() {
     const host = $('lrVeFields');
@@ -252,7 +257,8 @@ ${root} .lr-group-announcement, ${root} .lr-quote-preview, ${root} .lr-group-quo
       currentConfig[key] = field.type === 'range' ? Number(field.value) : field.value;
       syncFieldValues();
       updatePreview();
-      writeToTextarea(true);
+      draftActive = true;
+      applyVisualConfig(currentScope, currentConfig);
     });
   }
 
@@ -300,57 +306,88 @@ ${root} .lr-group-announcement, ${root} .lr-quote-preview, ${root} .lr-group-quo
   function getTextarea(scope) { return scope === 'single' ? $('lrChatCustomCss') : $('lrGroupCustomCss'); }
   function dispatchTextarea(textarea) {
     if (!textarea) return;
-    textarea.dispatchEvent(new Event('input',{bubbles:true}));
-    textarea.dispatchEvent(new Event('change',{bubbles:true}));
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    textarea.dispatchEvent(new Event('change', { bubbles: true }));
   }
-  function writeToTextarea(dispatch) {
-    if (!currentTextarea) return false;
-    try {
-      currentTextarea.value = composedCss(currentTextarea.value,currentScope,currentConfig);
-      if (dispatch) dispatchTextarea(currentTextarea);
-      return true;
-    } catch (error) {
-      notify(error?.message || '无法生成可视化 CSS');
-      return false;
+  function stripLegacyVisualBlock(textarea) {
+    const source = String(textarea?.value || '');
+    if (!source.includes('LR_VISUAL_EDITOR_START')) return source;
+    const cleaned = removeVisualBlock(source);
+    if (textarea && textarea.value !== cleaned) { textarea.value = cleaned; dispatchTextarea(textarea); }
+    return cleaned;
+  }
+  function getActiveContactId() {
+    return String(window.__lrGetActiveChatContactId?.() || window.LRGroupChatHost?.getActiveChatContactId?.() || '');
+  }
+  function getVisualStyleElement(scope) {
+    const id = scope === 'single' ? 'lr-chat-visual-config-style' : 'lr-group-visual-config-style';
+    let style = $(id);
+    if (!style) {
+      style = document.createElement('style');
+      style.id = id;
+      document.head.appendChild(style);
     }
-  }
-  function applyGeneratedToActual(css) {
-    if (currentScope === 'single') {
-      const style = $('lr-chat-custom-css');
-      if (style) {
-        // The standard V9 input handler owns the scoped style element.
-        dispatchTextarea(currentTextarea);
-      }
-    } else {
-      dispatchTextarea(currentTextarea);
+    const manual = $(scope === 'single' ? 'lr-chat-custom-css' : 'lrGroupCustomCssStyle');
+    if (manual?.parentNode === document.head && style.nextSibling !== manual) {
+      document.head.insertBefore(style, manual);
     }
+    return style;
   }
+  function applyVisualConfig(scope, config) {
+    const style = getVisualStyleElement(scope);
+    style.textContent = config && typeof config === 'object' ? rulesFor(scope, normalizeConfig(config)) : '';
+  }
+  function configIsValid(value) { return !!value && typeof value === 'object' && !Array.isArray(value); }
 
-  function openModal(scope) {
+  async function openModal(scope) {
     const textarea = getTextarea(scope);
     if (!textarea) return;
-    currentScope = scope;
-    currentTextarea = textarea;
-    const existing = textarea.value || '';
-    currentConfig = normalizeConfig(configFromCss(existing) || DEFAULTS);
-    makeModal(); buildFields();
-    const announcementFields = ['announcementBg','announcementText'];
-    announcementFields.forEach(key => { const input = document.querySelector(`#lrVeFields [data-lr-ve-field="${key}"]`); if (input) input.closest('.lr-ve-field').hidden = scope === 'single'; });
-    const announcementPreview = $('lrVePreviewAnnouncement');
-    if (announcementPreview) announcementPreview.hidden = scope === 'single';
-    const previewContactName = $('lrVePreviewContactName');
-    if (previewContactName) previewContactName.textContent = scope === 'single' ? '沈序　在线' : '我们的群　3 位成员';
-    const previewAvatar = $('lrVePreviewAvatar'); if (previewAvatar) previewAvatar.textContent = scope === 'single' ? '沈' : '群';
-    const previewLabel = document.querySelector('#lrVePreview .lr-ve-preview-label');
-    if (previewLabel) previewLabel.textContent = scope === 'single' ? '单聊实时预览 · 样式同步至当前联系人' : '群聊实时预览 · 样式同步至当前群聊';
-    syncFieldValues(); updatePreview();
-    const modal = $('lrVisualEditorModal');
-    modal.classList.add('is-open'); modal.setAttribute('aria-hidden','false');
-    document.body.style.overflow = 'hidden';
+    try {
+      currentScope = scope;
+      currentTextarea = textarea;
+      currentContactId = '';
+      currentGroupId = '';
+      let stored = null;
+      if (scope === 'single') {
+        currentContactId = getActiveContactId();
+        if (!currentContactId) throw new Error('没有识别到当前联系人，请重新打开聊天设置。');
+        const meta = window.LRGroupChatHost?.getChatMeta?.(currentContactId) || {};
+        stored = configIsValid(meta.chatVisualConfig) ? meta.chatVisualConfig : configFromCss(textarea.value || meta.chatCustomCss || '');
+      } else {
+        const actions = window.LRGroupChatActions;
+        currentGroupId = String(actions?.getActiveGroupId?.() || '');
+        if (!currentGroupId || !actions?.getGroup) throw new Error('没有识别到当前群聊，请重新打开群聊设置。');
+        const group = await actions.getGroup(currentGroupId);
+        if (!group) throw new Error('无法读取当前群聊设置，请刷新后重试。');
+        stored = configIsValid(group.chatVisualConfig) ? group.chatVisualConfig : configFromCss(textarea.value || group.chatCustomCss || '');
+      }
+      originalConfig = configIsValid(stored) ? normalizeConfig(stored) : null;
+      currentConfig = normalizeConfig(originalConfig || DEFAULTS);
+      draftActive = false;
+      savedThisSession = false;
+      makeModal(); buildFields();
+      const announcementFields = ['announcementBg','announcementText'];
+      announcementFields.forEach(key => { const input = document.querySelector(`#lrVeFields [data-lr-ve-field="${key}"]`); if (input) input.closest('.lr-ve-field').hidden = scope === 'single'; });
+      const announcementPreview = $('lrVePreviewAnnouncement');
+      if (announcementPreview) announcementPreview.hidden = scope === 'single';
+      const previewContactName = $('lrVePreviewContactName');
+      if (previewContactName) previewContactName.textContent = scope === 'single' ? (window.LRGroupChatHost?.contactName?.(currentContactId) || '当前联系人') + '　在线' : '当前群聊　成员在线';
+      const previewAvatar = $('lrVePreviewAvatar'); if (previewAvatar) previewAvatar.textContent = scope === 'single' ? '♡' : '群';
+      const previewLabel = document.querySelector('#lrVePreview .lr-ve-preview-label');
+      if (previewLabel) previewLabel.textContent = scope === 'single' ? '单聊实时预览 · 保存后应用至当前联系人' : '群聊实时预览 · 保存后应用至当前群聊';
+      syncFieldValues(); updatePreview();
+      applyVisualConfig(scope, originalConfig);
+      const modal = $('lrVisualEditorModal');
+      modal.classList.add('is-open'); modal.setAttribute('aria-hidden','false');
+      document.body.style.overflow = 'hidden';
+    } catch (error) {
+      notify(error?.message || '无法打开可视化聊天界面编辑器');
+    }
   }
   function closeModal() {
     const modal = $('lrVisualEditorModal');
     if (!modal) return;
+    if (!savedThisSession) applyVisualConfig(currentScope, originalConfig);
     modal.classList.remove('is-open'); modal.setAttribute('aria-hidden','true');
     document.body.style.overflow = '';
   }
@@ -361,28 +398,56 @@ ${root} .lr-group-announcement, ${root} .lr-quote-preview, ${root} .lr-group-quo
     else alert(text);
   }
   async function saveCurrent() {
-    if (!currentTextarea) return;
-    if (!writeToTextarea(true)) return;
-    const css = currentTextarea.value || '';
+    const button = $('lrVeSave');
+    if (!button || button.disabled) return;
+    const config = normalizeConfig(currentConfig);
+    button.disabled = true;
+    const oldText = button.textContent;
+    button.textContent = '正在保存…';
     try {
       if (currentScope === 'single') {
-        const id = String(window.__lrGetActiveChatContactId?.() || window.LRGroupChatHost?.getActiveChatContactId?.() || '');
+        const id = currentContactId || getActiveContactId();
         if (!id) throw new Error('没有识别到当前联系人，请重新打开单聊设置。');
         const host = window.LRGroupChatHost;
         if (!host?.saveChatMeta || !host?.getChatMeta) throw new Error('聊天存储接口尚未就绪，请刷新页面重试。');
-        const saved = await host.saveChatMeta(id,{...(host.getChatMeta(id)||{}),chatCustomCss:css});
-        if (typeof editingChatMeta !== 'undefined' && editingChatMeta) editingChatMeta.chatCustomCss = css;
-        if (saved && saved.chatCustomCss !== css) throw new Error('CSS 保存校验失败，请重试。');
-        notify('可视化样式已应用并保存 ♡');
+        const before = host.getChatMeta(id) || {};
+        // Migrate only the previous editor's generated block out of chatCustomCss;
+        // every hand-written CSS rule is kept byte-for-byte.
+        const manualCss = stripLegacyVisualBlock(currentTextarea);
+        const saved = await host.saveChatMeta(id, { ...before, chatCustomCss: manualCss, chatVisualConfig: config });
+        const verify = saved?.chatVisualConfig || host.getChatMeta(id)?.chatVisualConfig;
+        if (!configIsValid(verify) || JSON.stringify(normalizeConfig(verify)) !== JSON.stringify(config)) {
+          throw new Error('可视化样式保存校验失败，请重试。');
+        }
+        if (typeof editingChatMeta !== 'undefined' && editingChatMeta) { editingChatMeta.chatCustomCss = manualCss; editingChatMeta.chatVisualConfig = config; }
+        applyVisualConfig('single', config);
       } else {
         const actions = window.LRGroupChatActions;
-        if (!actions?.saveSettings) throw new Error('群聊保存接口尚未就绪，请点击页面底部「保存设置」。');
+        if (!actions?.saveSettings || !actions?.getGroup) throw new Error('群聊保存接口尚未就绪，请刷新页面重试。');
+        const id = currentGroupId || String(actions.getActiveGroupId?.() || '');
+        if (!id) throw new Error('没有识别到当前群聊，请重新打开群聊设置。');
+        // Strip only a legacy generated visual block; preserve any manual group CSS.
+        stripLegacyVisualBlock(currentTextarea);
+        window.__lrGroupVisualStyleDraft = { groupId: id, config };
         await actions.saveSettings();
-        if ($('lrGroupSettingsPage') && !$('lrGroupSettingsPage').hidden) return; // saveGroupSettings already reported its own failure.
+        window.__lrGroupVisualStyleDraft = null;
+        const savedGroup = await actions.getGroup(id);
+        if (!savedGroup?.chatVisualConfig || JSON.stringify(normalizeConfig(savedGroup.chatVisualConfig)) !== JSON.stringify(config)) {
+          throw new Error('群聊设置未完成保存，请检查群聊设置页提示后重试。');
+        }
+        applyVisualConfig('group', config);
       }
+      savedThisSession = true;
+      originalConfig = config;
+      draftActive = false;
+      notify('可视化聊天样式已应用并单独保存 ♡');
       closeModal();
     } catch (error) {
+      window.__lrGroupVisualStyleDraft = null;
       notify('保存失败：' + (error?.message || '请重试'));
+    } finally {
+      button.disabled = false;
+      button.textContent = oldText;
     }
   }
 
@@ -395,7 +460,7 @@ ${root} .lr-group-announcement, ${root} .lr-quote-preview, ${root} .lr-group-quo
     row.innerHTML = '<button id="lrSingleVisualEditorButton" class="lr-ve-launch" type="button">✦ 打开可视化气泡与界面编辑器</button>';
     const label = section.querySelector('label[for="lrChatCustomCss"]');
     (label || textarea).insertAdjacentElement('beforebegin',row);
-    row.querySelector('button').addEventListener('click',()=>openModal('single'));
+    row.querySelector('button').addEventListener('click',()=>{ openModal('single').catch(error=>notify(error?.message||'无法打开编辑器')); });
     return true;
   }
 
@@ -412,7 +477,7 @@ ${root} .lr-group-announcement, ${root} .lr-quote-preview, ${root} .lr-group-quo
       row.innerHTML = '<button id="lrGroupVisualEditorButton" class="lr-ve-launch" type="button">✦ 打开可视化气泡与界面编辑器</button>';
       const label = section.querySelector('label[for="lrGroupCustomCss"]');
       (label || textarea).insertAdjacentElement('beforebegin',row);
-      row.querySelector('button').addEventListener('click',()=>openModal('group'));
+      row.querySelector('button').addEventListener('click',()=>{ openModal('group').catch(error=>notify(error?.message||'无法打开编辑器')); });
     }
     if (!section.querySelector('#lrGroupCssPresetManager')) {
       const manager = document.createElement('div');
@@ -501,6 +566,11 @@ ${root} .lr-group-announcement, ${root} .lr-quote-preview, ${root} .lr-group-quo
     `;
     document.head.appendChild(style);
   }
+
+  window.LRChatVisualEditorV1 = {
+    applySingleConfig: config => applyVisualConfig('single', config),
+    applyGroupConfig: config => applyVisualConfig('group', config)
+  };
 
   function init() {
     ensureStyles(); makeModal(); installTopBackgroundFix();
