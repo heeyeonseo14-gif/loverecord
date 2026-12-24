@@ -2484,7 +2484,6 @@ body.music-accounts-open{overflow:hidden!important}
       <span class="settings-entry-arrow">›</span>
     </button>
     <button class="settings-entry" type="button" data-settings-open="settingsAI"><span class="settings-entry-icon"><svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"/><circle cx="12" cy="12" r="4"/></svg></span><span class="settings-entry-copy"><strong>AI &amp; API</strong><small>多站点管理与模型连接</small></span><span class="settings-entry-arrow">›</span></button>
-    <button class="settings-entry" type="button" data-settings-open="settingsApp"><span class="settings-entry-icon"><svg viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M9 7h6M9 17h6"/></svg></span><span class="settings-entry-copy"><strong>APP</strong><small>应用与安装信息</small></span><span class="settings-entry-arrow">›</span></button>
     <button class="settings-entry" type="button" data-settings-open="settingsPrivacy"><span class="settings-entry-icon"><svg viewBox="0 0 24 24"><path d="M12 3 19 6v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg></span><span class="settings-entry-copy"><strong>PRIVACY &amp; SECURITY</strong><small>隐私边界与安全操作</small></span><span class="settings-entry-arrow">›</span></button>
     <button class="settings-entry" type="button" data-settings-open="settingsData"><span class="settings-entry-icon"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="7" ry="2.5"/><path d="M5 5v7c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V5M5 12v7c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-7"/></svg></span><span class="settings-entry-copy"><strong>DATA &amp; BACKUP</strong><small>备份、恢复与数据管理</small></span><span class="settings-entry-arrow">›</span></button>
     <button class="settings-entry" type="button" data-settings-open="settingsAdvanced"><span class="settings-entry-icon"><svg viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg></span><span class="settings-entry-copy"><strong>ADVANCED</strong><small>运行环境与开发者诊断</small></span><span class="settings-entry-arrow">›</span></button>
@@ -2546,26 +2545,6 @@ body.music-accounts-open{overflow:hidden!important}
       <p class="lr-minimax-note">隐私与费用：Key 和音色配置优先保存在此浏览器的 IndexedDB；若浏览器拒绝 IndexedDB，才会使用本机备用储存，不会写入公开代码仓库，也不会上传到 LOVE RECORD 后端。但浏览器端 BYOK 无法防止同设备上的脚本或开发者工具读取 Key，请勿在他人设备上保存。语音合成请求会直接发送给 MiniMax，并按你的 MiniMax 账户规则计费。</p>
     </section>
   </section>
-
-  <section class="settings-subpage" id="settingsApp" aria-labelledby="settingsAppTitle" hidden>
-    <div class="settings-subpage-head"><button class="settings-back" type="button" data-settings-back aria-label="返回设置">‹</button><div><div class="eyebrow">SETTINGS</div><h2 id="settingsAppTitle">APP</h2></div></div>
-    <div class="card settings-info-card"><div class="settings-section-kicker">INSTALLED APPLICATIONS</div><h3>应用目录</h3><div class="settings-app-catalog">
-      <div><strong>拾忆</strong><small>从聊天更多功能进入 · 联系人记忆整理</small></div>
-      <div><strong>空间</strong><small>独立世界与剧情</small></div><div><strong>聊天</strong><small>AI 联系人对话</small></div>
-      <div><strong>社区</strong><small>帖子与互动</small></div><div><strong>日记</strong><small>日常记录与回顾</small></div>
-      <div><strong>音乐</strong><small>音乐搜索与收藏</small></div><div><strong>美化</strong><small>主题、字体与图标</small></div>
-      <div><strong>农场</strong><small>共同农场与生活</small></div>
-      <div><strong>查岗</strong><small>AI 模拟手机</small></div>
-      <div><strong>寻梦</strong><small>解梦、算命与关系配对</small></div>
-      <div><strong>天气</strong><small>实时天气、城市搜索与日程日历</small></div>
-      <div><strong>星盘</strong><small>星座运势、本命星盘与关系配对</small></div>
-      <div><strong>ALBUM ROOM</strong><small>角色专辑、写真与小卡收藏</small></div>
-      <div><strong>LR STORE</strong><small>本机应用创作、安装与管理</small></div>
-    </div><p class="settings-help">此目录汇总当前可用模块；部分工具从聊天更多功能或设置入口打开。公共服务是否开放，以各应用页面的实际状态为准。</p></div>
-    <div id="installBox" class="install"><div><b>把我们的空间放到主屏幕</b><br><span class="sub">像一个真正的小 App 一样打开</span></div><button class="btn primary" id="installBtn" type="button">ADD</button></div>
-    <div class="card"><h3>HOME SCREEN</h3><div class="sub">如果没有自动出现安装按钮：Chrome ⋮ → 添加到主屏幕 / 安装应用。</div><button class="btn" id="installHelp" type="button" style="margin-top:13px">HOW TO ADD</button></div>
-  </section>
-
   <section class="settings-subpage" id="settingsPrivacy" aria-labelledby="settingsPrivacyTitle" hidden>
     <div class="settings-subpage-head"><button class="settings-back" type="button" data-settings-back aria-label="返回设置">‹</button><div><div class="eyebrow">PRIVACY &amp; SECURITY</div><h2 id="settingsPrivacyTitle">隐私与安全</h2></div></div>
     <div class="card settings-info-card lr-identity-card" id="lrIdentityCard">
@@ -2587,6 +2566,7 @@ body.music-accounts-open{overflow:hidden!important}
     <div class="settings-subpage-head"><button class="settings-back" type="button" data-settings-back aria-label="返回设置">‹</button><div><div class="eyebrow">DATA &amp; BACKUP</div><h2 id="settingsDataTitle">数据与备份</h2></div></div>
     <div class="card settings-info-card"><div class="settings-section-kicker">LOCAL DATA MANAGEMENT</div><h3>备份与恢复中心</h3><p>导出当前备份机制能够读取的数据。备份文件可能包含私人资料，请妥善保存，不要随意发送给他人。</p><p class="settings-help">恢复会覆盖备份中同名的数据表和设置。开始恢复前，系统会先要求下载当前现场备份。</p></div>
     <div class="settings-data-slot" id="settingsDataBackupSlot"></div>
+    <div class="settings-data-slot" id="settingsDataStorageSlot"></div>
     <div class="card settings-info-card"><h3>数据迁移说明</h3><p>不同浏览器和设备的本地存储相互隔离。更换浏览器或手机时，请先从旧设备导出备份，再在新设备导入。</p></div>
   </section>
 
@@ -2849,7 +2829,7 @@ function persistPeopleRecovery(){
  catch(e){ console.error('[LOVE RECORD] contact recovery save failed',e); return false; }
 }
 
-let db=null, deferredPrompt=null, aiBusy=false;
+let db=null, aiBusy=false;
 const $=id=>document.getElementById(id);
 // LOVE RECORD display clock is fixed to China Standard Time (Asia/Shanghai, UTC+8),
 // regardless of the browser/device country or timezone.
@@ -3627,7 +3607,7 @@ function applyLanguage(){
  const home=$('home');if(home){const h=home.querySelector('h1');if(h)h.textContent=t('littleUniverse');const es=home.querySelectorAll('.eyebrow');if(es[0])es[0].textContent='LOVE RECORD';if(es[1])es[1].textContent=t('today');if(es[2])es[2].textContent=t('moment');if(es[3])es[3].textContent=t('yourWorld');const st=home.querySelector('.status');if(st)st.textContent=t('private');const hp=$('homePhoto');if(hp&&!hp.querySelector('img'))hp.textContent=t('yourPhoto');const bs=home.querySelectorAll('.btn');if(bs[0])bs[0].textContent=t('addPhoto');if(bs[1])bs[1].textContent=t('clear');const sub=home.querySelector('.world-grid')?.parentElement?.querySelector('.sub');if(sub)sub.textContent=t('worldSub')}
  
  const sp=$('space');if(sp){const spe=$('spacePeopleEyebrow');if(spe)spe.textContent=currentLang()==='zh'?'角色 CHARACTER':'THE CHARACTERS';const sps=$('spacePeopleSub');if(sps&&!activeSpaceId)sps.textContent=t('selectPersonSub');const title=$('spaceTitleEyebrow');if(title)title.textContent=currentLang()==='zh'?'我们的私人宇宙':'OUR PRIVATE UNIVERSE';const what=$('spaceWhatWill');if(what)what.textContent=currentLang()==='zh'?'此刻 · 03':'THE PRESENT · 03';const nm=$('newMomentEyebrow');if(nm)nm.textContent=currentLang()==='zh'?'新的瞬间 · 05':'A NEW MOMENT · 05';const h=sp.querySelector('h1');if(h)h.textContent='OUR SPACE';const ai=$('aiState');if(ai)ai.textContent=t('homeAlive');const send=$('sendFree');if(send)send.textContent=t('send');const sur=$('surprise');if(sur)sur.setAttribute('aria-label',t('surprise'));const sub=$('surprise')?.closest('.surprise-feature')?.querySelector('.sub');if(sub)sub.textContent=t('surpriseSub')}
- const st=$('settings');if(st){const es=st.querySelectorAll('.eyebrow');if(es[0])es[0].textContent=t('settings');const h=st.querySelector('h1');if(h)h.textContent=t('settings');const install=st.querySelector('#installBox');if(install){const b=install.querySelector('b');if(b)b.textContent=t('installTitle');const sub=install.querySelector('.sub');if(sub)sub.textContent=t('installSub');if($('installBtn'))$('installBtn').textContent=t('add')}const us=$('settings').querySelector('#usCard h3');if(us)us.textContent=t('us');const labels=$('settings').querySelectorAll('#usCard label');if(labels[0])labels[0].textContent='开始日期';if(labels[1])labels[1].textContent='今天的文字';if($('saveSettings'))$('saveSettings').textContent=t('saveChanges');setText('selfPersonaTitle','selfPersona');setText('selfPersonaSub','selfPersonaSub');setText('addSelfPersona','addSelfPersona');setText('appearanceTitle','appearance');setText('appearanceSub','appearanceSub');if($('openAppearance'))$('openAppearance').textContent=t('customize');setText('apiTitle','api');if($('installHelp'))$('installHelp').textContent=t('howToAdd');renderSelfPersonas()}
+ const st=$('settings');if(st){const es=st.querySelectorAll('.eyebrow');if(es[0])es[0].textContent=t('settings');const h=st.querySelector('h1');if(h)h.textContent=t('settings');const us=$('settings').querySelector('#usCard h3');if(us)us.textContent=t('us');const labels=$('settings').querySelectorAll('#usCard label');if(labels[0])labels[0].textContent='开始日期';if(labels[1])labels[1].textContent='今天的文字';if($('saveSettings'))$('saveSettings').textContent=t('saveChanges');setText('selfPersonaTitle','selfPersona');setText('selfPersonaSub','selfPersonaSub');setText('addSelfPersona','addSelfPersona');setText('appearanceTitle','appearance');setText('appearanceSub','appearanceSub');if($('openAppearance'))$('openAppearance').textContent=t('customize');setText('apiTitle','api');renderSelfPersonas()}
  state.language='zh';
  localizeModule();localizeEditors();renderSpacePeople();
 }
@@ -4366,7 +4346,6 @@ try{const picker=$('modelPicker');if(picker&&!picker.dataset.statusSyncObserver)
 $('sendFree').onclick=handleFree;
 $('freeInput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();handleFree()}});
 $('surprise').onclick=surprise;
-$('installHelp').onclick=()=>toast('Chrome ⋮ → 添加到主屏幕 / 安装应用');
 
 $('moduleClose').onclick=closeModule;$('moduleModal').addEventListener('click',e=>{if(e.target.id==='moduleModal')closeModule()});
 $('selfPersonaEditModal').addEventListener('click',e=>{if(e.target.id==='selfPersonaEditModal')closeSelfPersonaEditor()});
@@ -4397,11 +4376,9 @@ if(!window.__loveRecordGlobalActionsBound){window.__loveRecordGlobalActionsBound
  if(a==='delete-post'){if(confirm('删除这条帖子？')){state.forumPosts=state.forumPosts.filter(x=>x.id!==id);save();renderModule('forum');toast('帖子已删除')}return}
 });}
 
-window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;$('installBox').classList.add('show')});
-$('installBtn').onclick=async()=>{if(!deferredPrompt){toast('请打开浏览器菜单 → 添加到主屏幕');return}deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;$('installBox').classList.remove('show')};
-window.addEventListener('appinstalled',()=>{$('installBox').classList.remove('show');toast('已经加入主屏幕啦')});
+// APP settings module removed. Installation remains available through the browser's native menu.
  
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=49',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=50',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
 
 // Explicitly selected background context provider. Only text/profile fields are exported.
 window.__LOVE_RECORD_GET_BACKGROUND_CONTEXT = async (options = {}) => {
@@ -4782,7 +4759,7 @@ body.lr-external-app-open{overflow:hidden}
 
 
   <script src="./welcome-tour-v1.js?v=9"></script>
-<script src="./lr-full-backup-v1.js?v=6"></script>
+<script src="./lr-full-backup-v1.js?v=7"></script>
 
 
 
