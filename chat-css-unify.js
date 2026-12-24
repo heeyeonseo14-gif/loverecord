@@ -262,11 +262,10 @@
     }
 
     const v9 = document.getElementById('lrChatV9Settings');
-    if (!v9) return;
-    const section = Array.from(v9.querySelectorAll('section')).find(item => {
+    const section = Array.from(v9?.querySelectorAll('section') || []).find(item => {
       const heading = item.querySelector('h3');
       return heading && /自定义聊天\s*CSS|聊天界面自定义 CSS/.test(heading.textContent || '');
-    });
+    }) || document.getElementById('lrChatCustomCss')?.closest('section.lr-v9-card');
     if (!section) return;
     if (section.dataset.lrUnifiedCss === '1') {
       ensurePresetUI(section);

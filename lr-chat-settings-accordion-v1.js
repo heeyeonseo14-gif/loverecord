@@ -5,7 +5,7 @@
   if (window.__lrChatSettingsAccordionV1) return;
   window.__lrChatSettingsAccordionV1 = true;
 
-  const STYLE_ID = 'lr-chat-settings-accordion-style-v1';
+  const STYLE_ID = 'lr-chat-settings-accordion-style-v2';
   const byId = id => document.getElementById(id);
 
   function addStyles() {
@@ -43,28 +43,49 @@
       .lr-settings-accordion[open]>summary{border-bottom:1px solid rgba(171,153,181,.13)}
       .lr-settings-accordion[open]>summary::after{content:'－';background:rgba(185,155,199,.23)}
       .lr-settings-accordion-body{min-width:0;box-sizing:border-box;padding:13px 15px 15px}
-      #chatSettingsScreen .lr-settings-accordion-body>.card,
-      #chatSettingsScreen .lr-settings-accordion-body>.lr-setting-card,
-      #chatSettingsScreen .lr-settings-accordion-body>.lr-v9-card,
-      #lrGroupSettingsPage .lr-settings-accordion-body>.lr-group-setting-card {
-        margin:0!important;padding:0!important;border:0!important;border-radius:0!important;
-        background:transparent!important;box-shadow:none!important;
+      #chatSettingsScreen .lr-chat-settings-group .lr-settings-accordion-body>.card,
+      #chatSettingsScreen .lr-chat-settings-group .lr-settings-accordion-body>.lr-setting-card,
+      #chatSettingsScreen .lr-chat-settings-group .lr-settings-accordion-body>.lr-v9-card {
+        display:block!important;width:100%;min-width:0;box-sizing:border-box;
+        margin:0!important;padding:13px 0!important;border:0!important;border-bottom:1px solid rgba(171,153,181,.16)!important;
+        border-radius:0!important;background:transparent!important;box-shadow:none!important;
       }
-      #chatSettingsScreen .lr-settings-accordion-body>.lr-setting-card h3,
-      #chatSettingsScreen .lr-settings-accordion-body>.lr-v9-card h3,
-      #lrGroupSettingsPage .lr-settings-accordion-body>.lr-group-setting-card h3 {display:none!important}
-      #chatSettingsScreen .lr-settings-accordion-body>.lr-background-chat-card {display:flex!important;gap:12px!important}
-      #chatSettingsScreen .lr-settings-accordion-body>.lr-narration-card {padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
-      #chatSettingsScreen .lr-settings-accordion-body>.lr-narration-card .lr-narration-heading{gap:8px}
-      #chatSettingsScreen .lr-settings-accordion-body>.lr-narration-card .lr-narration-icon{display:none}
-      #chatSettingsScreen .lr-settings-accordion-body>.lr-narration-card .lr-narration-heading p{font-size:12px}
-      #chatSettingsScreen .lr-settings-accordion-body .lr-css-preset-heading{margin-top:0}
-      #chatSettingsScreen .lr-settings-accordion-body>.lr-avatar-setting-content {display:flex;flex-direction:column;gap:12px}
-      #chatSettingsScreen .lr-settings-accordion-body>.lr-avatar-setting-content .chat-settings-avatar{margin:0 auto 4px}
-      #chatSettingsScreen .lr-settings-accordion-body>.lr-avatar-setting-content .chat-settings-avatar-actions{text-align:center}
+      #chatSettingsScreen .lr-chat-settings-group .lr-settings-accordion-body> :last-child {border-bottom:0!important}
+      #chatSettingsScreen .lr-chat-settings-group .lr-settings-accordion-body h3 {
+        display:block!important;margin:0 0 9px!important;font-size:14px!important;line-height:1.5;
+        color:var(--ink,#514758);font-weight:600;letter-spacing:.025em;
+      }
+      #chatSettingsScreen .lr-chat-settings-profile-block{display:flex;flex-direction:column;align-items:center;gap:8px;padding:6px 0 14px;border-bottom:1px solid rgba(171,153,181,.16)}
+      #chatSettingsScreen .lr-chat-settings-profile-block .chat-settings-avatar{margin:0 auto 4px}
+      #chatSettingsScreen .lr-chat-settings-profile-block .chat-settings-avatar-actions{text-align:center}
+      #chatSettingsScreen .lr-chat-settings-profile-block .chat-settings-avatar-actions .btn{min-width:132px}
+      #chatSettingsScreen .lr-chat-settings-group .lr-setting-card label{display:block;margin:10px 0 6px;color:var(--muted,#94889c);font-size:12px}
+      #chatSettingsScreen .lr-chat-settings-group .lr-switch{display:flex!important;align-items:center;gap:8px;padding:8px 10px;border-radius:99px;background:rgba(185,154,199,.14);color:var(--muted,#8b7396);font-size:11px;white-space:normal;flex:none;cursor:pointer;width:max-content;max-width:100%;box-sizing:border-box}
+      #chatSettingsScreen .lr-chat-settings-group .lr-switch input{position:absolute;opacity:0;width:1px;height:1px}
+      #chatSettingsScreen .lr-chat-settings-group .lr-switch-track{width:43px;height:25px;border-radius:30px;background:#d8d0dc;position:relative;transition:.2s;flex:none}
+      #chatSettingsScreen .lr-chat-settings-group .lr-switch-track:after{content:'';position:absolute;width:19px;height:19px;left:3px;top:3px;border-radius:50%;background:#fff;box-shadow:0 1px 4px #0002;transition:.2s}
+      #chatSettingsScreen .lr-chat-settings-group .lr-switch input:checked+.lr-switch-track{background:var(--lr-accent,#b796c5)}
+      #chatSettingsScreen .lr-chat-settings-group .lr-switch input:checked+.lr-switch-track:after{transform:translateX(18px)}
+      #chatSettingsScreen .lr-chat-settings-group .lr-background-interval-setting{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;margin-top:8px}
+      #chatSettingsScreen .lr-chat-settings-group .lr-background-interval-setting select,
+      #chatSettingsScreen .lr-chat-settings-group input:not([type=checkbox]):not([type=file]):not([hidden]),
+      #chatSettingsScreen .lr-chat-settings-group select,
+      #chatSettingsScreen .lr-chat-settings-group textarea{display:block;width:100%;max-width:100%;min-width:0;min-height:44px;box-sizing:border-box;border:1px solid var(--line,rgba(120,100,130,.2));border-radius:13px;background:rgba(255,255,255,.86);padding:10px 12px;color:var(--ink,#514758);font:inherit}
+      #chatSettingsScreen .lr-chat-settings-group textarea{min-height:120px;resize:vertical}
+      #chatSettingsScreen .lr-chat-settings-group .lr-narration-card .lr-switch{margin-left:auto}
+      #chatSettingsScreen .lr-chat-settings-group .lr-chat-voice-setting-toggle{display:flex!important;align-items:center;justify-content:space-between;gap:14px;margin:0!important}
+      #chatSettingsScreen .lr-chat-settings-group .lr-avatar-row{display:flex;align-items:center;gap:13px;flex-wrap:wrap}
+      #chatSettingsScreen .lr-chat-settings-group .lr-my-avatar{width:58px;height:58px;border-radius:19px;background:rgba(185,154,199,.16);display:grid;place-items:center;overflow:hidden;color:var(--lr-accent,#8c7597);font-size:20px;flex:none}
+      #chatSettingsScreen .lr-chat-settings-group .lr-my-avatar img{width:100%;height:100%;object-fit:cover}
+      #chatSettingsScreen .lr-chat-settings-group .lr-background-chat-card{display:flex!important;flex-wrap:wrap;align-items:flex-start;gap:12px!important}
+      #chatSettingsScreen .lr-chat-settings-group .lr-narration-card{display:flex!important;align-items:center;gap:12px}
+      #chatSettingsScreen .lr-chat-settings-group .lr-narration-heading{gap:8px}
+      #chatSettingsScreen .lr-chat-settings-group .lr-narration-icon{display:none}
+      #chatSettingsScreen .lr-chat-settings-group .lr-narration-heading p{font-size:12px}
       #chatSettingsScreen .lr-settings-accordion-body label,
       #lrGroupSettingsPage .lr-settings-accordion-body>label{display:block;margin:10px 0 6px;color:var(--muted,#94889c);font-size:12px}
       #chatSettingsScreen .lr-settings-accordion-body>.card label{margin-top:0}
+      #chatSettingsScreen #lr-chat-settings-extra:empty,#chatSettingsScreen #lrChatV9Settings:empty{display:none!important}
       #lrGroupSettingsPage .lr-settings-accordion-body .lr-group-setting-card .lr-group-background-toggle{margin-top:0!important}
       #lrGroupSettingsPage .lr-settings-accordion-body>.lr-group-settings-section{margin:0!important;padding:0!important;border:0!important;background:transparent!important}
       #lrGroupSettingsPage .lr-settings-accordion-body>.lr-group-settings-section>strong,
@@ -131,78 +152,100 @@
     return wrapper;
   }
 
-  function singleBaseAccordions(screen) {
-    if (!screen || screen.dataset.lrBaseAccordions === '1') return;
+  function directCard(parent, predicate) {
+    return Array.from(parent?.children || []).find(node => node.classList?.contains('card') && predicate(node)) || null;
+  }
+
+  function sectionCard(parent, predicate, className) {
+    return Array.from(parent?.children || []).find(node => node.matches?.('section.' + className) && predicate(node)) || null;
+  }
+
+  function headingText(node) {
+    return node?.querySelector('h3')?.textContent?.trim() || '';
+  }
+
+  function sectionByHeading(parent, className, pattern) {
+    return Array.from(parent?.children || []).find(node =>
+      node.matches?.('section.' + className) && pattern.test(headingText(node))
+    ) || null;
+  }
+
+  function createSingleGroup(screen, title, key, nodes) {
+    const items = nodes.filter(Boolean);
+    if (!items.length) return null;
+    const details = document.createElement('details');
+    details.className = 'lr-settings-accordion lr-chat-settings-group';
+    details.dataset.lrAccordionKey = key;
+    const summary = document.createElement('summary');
+    summary.textContent = title;
+    const body = document.createElement('div');
+    body.className = 'lr-settings-accordion-body';
+    details.append(summary, body);
+    const save = byId('chatSaveSettings');
+    screen.insertBefore(details, save || null);
+    items.forEach(node => body.appendChild(node));
+    return details;
+  }
+
+  function groupSingleChatSettings(screen) {
+    if (!screen || screen.dataset.lrGroupedAccordionsV2 === '1') return;
+
     const avatar = screen.querySelector(':scope > .chat-settings-avatar');
     const avatarActions = avatar?.nextElementSibling;
-    const remarkCard = Array.from(screen.children).find(node => node.classList?.contains('card') && node.querySelector('#chatRemarkInput'));
-    const voiceCard = Array.from(screen.children).find(node => node.classList?.contains('card') && node.querySelector('#chatAllowVoiceMessages'));
-    const backgroundCard = Array.from(screen.children).find(node => node.classList?.contains('card') && node.querySelector('#chatChooseBackground, #chatClearBackground, .chat-bg-options'));
-    if (avatar && avatarActions) {
-      avatarActions.classList.add('chat-settings-avatar-actions');
-      const wrapper = makeAccordion(screen, [avatar, avatarActions], '聊天对象资料', 'single-contact-profile');
-      const body = wrapper?.querySelector('.lr-settings-accordion-body');
-      if (body) body.classList.add('lr-avatar-accordion-body');
-    }
-    if (remarkCard) {
-      const wrapper = wrapCard(remarkCard, '备注名称', 'single-remark');
-      const body = wrapper?.querySelector('.lr-settings-accordion-body');
-      body?.querySelector('.sub')?.classList.add('lr-accordion-description');
-    }
-    // The role-voice permission is a normal single-chat setting accordion,
-    // visually matching profile / remark / background instead of floating as a card.
-    if (voiceCard) wrapCard(voiceCard, '角色语音', 'single-role-voice');
-    if (backgroundCard) wrapCard(backgroundCard, '聊天背景', 'single-background');
-    screen.dataset.lrBaseAccordions = '1';
+    const remarkCard = directCard(screen, node => !!node.querySelector('#chatRemarkInput'));
+    const voiceCard = directCard(screen, node => !!node.querySelector('#chatAllowVoiceMessages'));
+    const backgroundCard = directCard(screen, node => !!node.querySelector('#chatChooseBackground, #chatClearBackground, .chat-bg-options'));
+    const extra = byId('lr-chat-settings-extra');
+    const v9 = byId('lrChatV9Settings');
+    if (!avatar || !avatarActions?.querySelector('#chatChooseAvatar') || !remarkCard || !voiceCard || !backgroundCard || !extra || !v9) return;
+
+    const myProfile = sectionCard(extra, node => !!node.querySelector('#lrMyAvatarPreview, #lrPersonaSelect'), 'lr-setting-card');
+    const backgroundActivity = sectionCard(extra, node => node.id === 'lrChatBackgroundActivityCard', 'lr-setting-card');
+    const autonomous = sectionCard(extra, node => node.id === 'lrChatForegroundAutonomousCard', 'lr-setting-card');
+    const timeAwareness = sectionCard(extra, node => node.id === 'lrChatTimeAwarenessCard', 'lr-setting-card');
+    const narration = sectionCard(extra, node => node.id === 'lrChatNarrationCard', 'lr-setting-card');
+    const replyCount = sectionCard(extra, node => node.id === 'lrReplyCountCard', 'lr-setting-card');
+    const aiReading = sectionByHeading(extra, 'lr-setting-card', /AI\s*阅读设置/);
+    const history = sectionByHeading(extra, 'lr-setting-card', /聊天记录/);
+    const contacts = sectionByHeading(extra, 'lr-setting-card', /联系人管理/);
+
+    const autoMemory = sectionByHeading(v9, 'lr-v9-card', /自动总结长期记忆/);
+    const longMemory = sectionByHeading(v9, 'lr-v9-card', /^长期记忆$/);
+    const customCss = sectionByHeading(v9, 'lr-v9-card', /自定义聊天\s*CSS|聊天界面自定义\s*CSS/);
+
+    // Wait until both lazy-loaded settings modules have finished rendering. This keeps
+    // controls in their original DOM and storage IDs; only their visual containers move.
+    const required = [myProfile, backgroundActivity, autonomous, timeAwareness, narration, replyCount,
+      aiReading, history, contacts, autoMemory, longMemory, customCss];
+    if (required.some(node => !node)) return;
+
+    avatarActions.classList.add('chat-settings-avatar-actions');
+    const profileBlock = document.createElement('section');
+    profileBlock.className = 'lr-chat-settings-profile-block';
+    profileBlock.append(avatar, avatarActions);
+
+    const groups = [
+      { title: '资料与外观', key: 'profile-appearance', nodes: [profileBlock, remarkCard, myProfile, backgroundCard] },
+      { title: '互动与活动', key: 'interaction-activity', nodes: [voiceCard, backgroundActivity, autonomous, timeAwareness] },
+      { title: '回复与阅读', key: 'reply-reading', nodes: [narration, replyCount, aiReading] },
+      { title: '记忆管理', key: 'memory-management', nodes: [autoMemory, longMemory] },
+      { title: '聊天自定义 CSS', key: 'custom-css', nodes: [customCss] },
+      { title: '聊天记录', key: 'chat-history', nodes: [history] },
+      { title: '联系人管理', key: 'contact-management', nodes: [contacts] }
+    ];
+
+    groups.forEach(group => createSingleGroup(screen, group.title, group.key, group.nodes));
+
+    // Keep the feature containers as stable, hidden anchors for lazy-render checks;
+    // the controls themselves now live in the seven panels and keep their original IDs.
+    extra.hidden = true;
+    v9.hidden = true;
+    screen.dataset.lrGroupedAccordionsV2 = '1';
   }
 
   function processSingle(screen) {
     if (!screen) return;
-    singleBaseAccordions(screen);
-    const extra = byId('lr-chat-settings-extra');
-    if (extra && screen.contains(extra)) {
-      Array.from(extra.children).forEach((card, index) => {
-        if (!card.matches('section.lr-setting-card')) return;
-        const fallback = ['我的资料','后台活动','自主发消息','时间感知','旁白模式','回复条数','AI 阅读设置','聊天记录','联系人管理'][index] || '聊天设置';
-        const heading = cardTitle(card, fallback);
-        const key = card.id === 'lrChatBackgroundActivityCard' ? 'background-activity'
-          : card.id === 'lrChatForegroundAutonomousCard' ? 'foreground-autonomous'
-          : card.id === 'lrChatTimeAwarenessCard' ? 'time-awareness'
-          : card.id === 'lrChatNarrationCard' ? 'narration'
-          : /聊天记录/.test(heading) ? 'chat-history'
-          : /联系人管理/.test(heading) ? 'contact-management'
-          : 'single-extra-' + (card.id || index);
-        wrapCard(card, heading, key);
-      });
-    }
-    const v9 = byId('lrChatV9Settings');
-    if (v9 && screen.contains(v9)) {
-      Array.from(v9.children).forEach((card, index) => {
-        if (!card.matches('section.lr-v9-card')) return;
-        const heading = cardTitle(card, 'AI 设置');
-        const key = /聊天界面自定义 CSS/.test(heading) ? 'custom-css'
-          : /自动总结长期记忆/.test(heading) ? 'auto-memory'
-          : /长期记忆/.test(heading) ? 'long-memory'
-          : 'single-ai-' + index;
-        wrapCard(card, heading, key);
-      });
-    }
-    moveSingleDataManagement(screen, extra, v9);
-  }
-
-  function moveSingleDataManagement(screen, extra, v9) {
-    const save = byId('chatSaveSettings');
-    if (!screen || !save) return;
-    const history = screen.querySelector('details[data-lr-accordion-key="chat-history"]');
-    const contacts = screen.querySelector('details[data-lr-accordion-key="contact-management"]');
-    // Keep history and contact management after every appearance/AI setting, immediately before Save.
-    const ordered = [history, contacts].filter(Boolean);
-    let anchor = save;
-    for (let i = ordered.length - 1; i >= 0; i--) {
-      const item = ordered[i];
-      if (item.parentElement !== screen || item.nextElementSibling !== anchor) screen.insertBefore(item, anchor);
-      anchor = item;
-    }
+    groupSingleChatSettings(screen);
   }
 
   function wrapGroupBasicFields(sheet) {
