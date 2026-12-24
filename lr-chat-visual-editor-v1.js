@@ -80,12 +80,16 @@
   function rulesFor(scope, c) {
     const single = scope === 'single';
     const root = single ? '#chatConversation' : '#lrGroupConversation';
+    // The core chat stylesheet sets bubble colors with !important on #chatMessages.
+    // Use the real rendered message tree and a stronger scoped selector so the
+    // visual editor changes win for the properties it owns, without touching
+    // hand-written CSS rules for unrelated elements.
     const aiBubble = single
-      ? `${root} .chat-message-row.ai .chat-bubble.ai:not(.lr-transfer-bubble), ${root} .chat-message-row.ai .lr-ai-message-stack .chat-bubble.ai`
-      : `${root} .lr-group-message-row.is-character .lr-group-message-bubble:not(.lr-transfer-bubble)`;
+      ? `#chatConversation #chatMessages .chat-message-row.ai .chat-bubble.ai:not(.lr-transfer-bubble):not(.lr-chat-sticker-bubble):not(.lr-order-bubble-host):not(.lrsc-image-message):not(.lrsc-sticker-message)`
+      : `#lrGroupConversation .lr-group-message-row.is-character .lr-group-message-content .lr-group-message-bubble:not(.lr-transfer-bubble):not(.lr-order-bubble-host):not(.has-image):not(.has-sticker)`;
     const userBubble = single
-      ? `${root} .chat-message-row.user .chat-bubble.user:not(.lr-transfer-bubble)`
-      : `${root} .lr-group-message-row.is-user .lr-group-message-bubble:not(.lr-transfer-bubble)`;
+      ? `#chatConversation #chatMessages .chat-message-row.user .chat-bubble.user:not(.lr-transfer-bubble):not(.lr-chat-sticker-bubble):not(.lr-order-bubble-host):not(.lrsc-image-message):not(.lrsc-sticker-message)`
+      : `#lrGroupConversation .lr-group-message-row.is-user .lr-group-message-content .lr-group-message-bubble:not(.lr-transfer-bubble):not(.lr-order-bubble-host):not(.has-image):not(.has-sticker)`;
     const timeSelector = single ? `${root} .lr-message-time, ${root} .lr-chat-time-divider` : `${root} .lr-group-message-name, ${root} .lr-group-message-name time, ${root} .lr-group-time-divider`;
     const composer = single ? `${root} .chat-compose` : `${root} .lr-group-compose`;
     const input = single ? `${root} .chat-compose textarea` : `${root} .lr-group-compose textarea`;
@@ -105,13 +109,13 @@ ${head}{background:${rgba(c.headerBg,94)};color:${c.headerText};border-color:${r
 ${title}{color:${c.headerText};}
 ${timeSelector}{color:${c.timestamp};}
 ${messageArea}{background-color:${rgba(c.messageArea,c.messageAreaOpacity)} !important;gap:${c.messageGap}px;}
-${single ? `${root} .chat-message-row .chat-bubble:not(.lr-transfer-bubble)` : `${root} .lr-group-message-content`}{max-width:min(${c.bubbleWidth}%,430px);}
+${single ? `#chatConversation #chatMessages .chat-message-row .chat-bubble:not(.lr-transfer-bubble):not(.lr-chat-sticker-bubble):not(.lr-order-bubble-host):not(.lrsc-image-message):not(.lrsc-sticker-message)` : `#lrGroupConversation .lr-group-message-content`}{max-width:min(${c.bubbleWidth}%,430px)!important;}
 ${root} .chat-message-avatar,${root} .lr-group-message-avatar{background:${c.avatarBg};color:${c.avatarText};border-radius:${c.avatarRadius}%;}
 ${single ? `${root} .chat-time-divider,${root} .lr-chat-time-divider` : `${root} .lr-group-system-message span`}{background:${rgba(c.systemBg,72)};color:${c.systemText};border-color:${c.divider};}
 ${root} .chat-message-row,${root} .lr-group-message-row{border-color:${c.divider};}
 ${root} .lr-group-message-name,${root} .lr-group-message-name time{color:${c.timestamp};}
-${aiBubble}{box-sizing:border-box;background:${c.aiBg};color:${c.aiText};border:${c.borderWidth}px solid ${rgba(c.border,78)};border-radius:${c.radius}px;padding:${c.paddingY}px ${c.paddingX}px;font-size:${c.fontSize}px;line-height:${c.lineHeight/10};box-shadow:${shadow(c)};backdrop-filter:blur(${c.blur}px) saturate(145%);-webkit-backdrop-filter:blur(${c.blur}px) saturate(145%);}
-${userBubble}{box-sizing:border-box;background:${c.userBg};color:${c.userText};border:${c.borderWidth}px solid ${rgba(c.border,78)};border-radius:${c.radius}px;padding:${c.paddingY}px ${c.paddingX}px;font-size:${c.fontSize}px;line-height:${c.lineHeight/10};box-shadow:${shadow(c)};backdrop-filter:blur(${c.blur}px) saturate(145%);-webkit-backdrop-filter:blur(${c.blur}px) saturate(145%);}
+${aiBubble}{box-sizing:border-box!important;background:${c.aiBg}!important;color:${c.aiText}!important;border:${c.borderWidth}px solid ${rgba(c.border,78)}!important;border-radius:${c.radius}px!important;padding:${c.paddingY}px ${c.paddingX}px!important;font-size:${c.fontSize}px!important;line-height:${c.lineHeight/10}!important;box-shadow:${shadow(c)}!important;backdrop-filter:blur(${c.blur}px) saturate(145%)!important;-webkit-backdrop-filter:blur(${c.blur}px) saturate(145%)!important;}
+${userBubble}{box-sizing:border-box!important;background:${c.userBg}!important;color:${c.userText}!important;border:${c.borderWidth}px solid ${rgba(c.border,78)}!important;border-radius:${c.radius}px!important;padding:${c.paddingY}px ${c.paddingX}px!important;font-size:${c.fontSize}px!important;line-height:${c.lineHeight/10}!important;box-shadow:${shadow(c)}!important;backdrop-filter:blur(${c.blur}px) saturate(145%)!important;-webkit-backdrop-filter:blur(${c.blur}px) saturate(145%)!important;}
 ${composer}{background:${rgba(c.composerBg,94)} !important;border:1px solid ${rgba(c.border,92)} !important;border-radius:${Math.min(32,c.buttonRadius+9)}px;box-shadow:0 6px 22px ${rgba('#4d3a5b',Math.max(3,c.shadowOpacity-3))};backdrop-filter:blur(${c.blur}px) saturate(145%);-webkit-backdrop-filter:blur(${c.blur}px) saturate(145%);}
 ${input}{background:${c.inputBg} !important;color:${c.inputText} !important;border-color:${rgba(c.border,90)} !important;border-radius:${Math.max(10,c.buttonRadius)}px;}
 ${primary}{background:${c.primaryBg} !important;color:${c.primaryText} !important;border-color:${c.primaryBg} !important;border-radius:${c.buttonRadius}px;box-shadow:0 5px 15px ${rgba(c.primaryBg,Math.max(4,c.shadowOpacity))};}
@@ -327,9 +331,12 @@ ${root} .lr-group-announcement, ${root} .lr-quote-preview, ${root} .lr-group-quo
       style.id = id;
       document.head.appendChild(style);
     }
-    const manual = $(scope === 'single' ? 'lr-chat-custom-css' : 'lrGroupCustomCssStyle');
-    if (manual?.parentNode === document.head && style.nextSibling !== manual) {
-      document.head.insertBefore(style, manual);
+    // Keep the visual layer after the manual stylesheet. This gives the visual
+    // editor priority only for the properties represented by its controls;
+    // hand-written CSS remains intact and continues to style everything else.
+    // Re-appending also restores the intended cascade after chat settings rerender.
+    if (style.parentNode !== document.head || style !== document.head.lastElementChild) {
+      document.head.appendChild(style);
     }
     return style;
   }
