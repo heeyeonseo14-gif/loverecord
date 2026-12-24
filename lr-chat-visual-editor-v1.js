@@ -205,11 +205,12 @@ ${root} .lr-group-announcement, ${root} .lr-quote-preview, ${root} .lr-group-quo
       .lr-ve-head{flex:0 0 auto;display:flex;align-items:center;gap:12px;padding:2px 2px 12px;border-bottom:1px solid rgba(166,146,178,.19)}
       .lr-ve-head-copy{flex:1;min-width:0}.lr-ve-head-copy small{display:block;color:#a091aa;font-size:9px;letter-spacing:2.5px}.lr-ve-head-copy strong{display:block;margin-top:3px;font:500 20px Georgia,serif;color:#51445c}
       .lr-ve-close{width:36px;height:36px;border:0;border-radius:50%;background:#eee7f2;color:#776681;font-size:22px}
-      .lr-ve-preview{flex:0 0 auto;max-height:32dvh;min-height:176px;overflow:hidden;overscroll-behavior:contain;margin-top:10px;padding:10px;border:1px solid rgba(184,163,195,.32);border-radius:18px;background:#f2edf5;scrollbar-width:none}
+      .lr-ve-preview{position:relative;z-index:2;flex:0 0 auto;max-height:32dvh;min-height:176px;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;margin-top:10px;padding:10px;border:1px solid rgba(184,163,195,.32);border-radius:18px;background:#f2edf5;scrollbar-width:thin;scrollbar-color:rgba(164,137,180,.48) transparent}
       .lr-ve-tabs{flex:0 0 auto;display:flex;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;padding:9px 0 2px;-webkit-overflow-scrolling:touch}
       .lr-ve-tabs button{flex:1 0 auto;min-width:0;min-height:36px;padding:7px 12px;border:1px solid rgba(178,155,190,.35);border-radius:999px;background:#fff;color:#786982;font:inherit;font-size:11px;white-space:nowrap;touch-action:manipulation}
       .lr-ve-tabs button.active{background:#ad90bd;border-color:#ad90bd;color:#fff;box-shadow:0 4px 12px rgba(115,86,133,.16)}
       .lr-ve-scroll{flex:1 1 0;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:10px 1px 12px;-webkit-overflow-scrolling:touch}
+      .lr-ve-preview::-webkit-scrollbar{width:4px}.lr-ve-preview::-webkit-scrollbar-thumb{border-radius:99px;background:rgba(164,137,180,.42)}
       .lr-ve-preview-label{margin:0 0 8px;color:#9b8da3;font-size:9px;letter-spacing:2px}
       .lr-ve-preview-announcement{margin:0 0 8px;padding:8px 10px;border-radius:10px;background:#efe7f4;color:#81718b;font-size:10px;line-height:1.45}
       .lr-ve-preview-head{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:13px 13px 0 0;font-size:11px;font-weight:600}.lr-ve-preview-avatar{width:26px;height:26px;display:grid;place-items:center;flex:none;background:#e8dfed;color:#806b8a;border-radius:50%;font-size:10px}
@@ -542,8 +543,14 @@ ${root} .lr-group-announcement, ${root} .lr-quote-preview, ${root} .lr-group-quo
       savedThisSession = true;
       originalConfig = config;
       draftActive = false;
-      notify('可视化聊天样式已应用并单独保存 ♡');
+      const savedScope = currentScope;
       closeModal();
+      // Match the group editor flow: after a successful single-chat save,
+      // close the underlying chat settings sheet and return to the conversation.
+      if (savedScope === 'single' && typeof window.closeChatSettings === 'function') {
+        window.closeChatSettings();
+      }
+      notify('可视化聊天样式已保存 ♡');
     } catch (error) {
       window.__lrGroupVisualStyleDraft = null;
       notify('保存失败：' + (error?.message || '请重试'));
