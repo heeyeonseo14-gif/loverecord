@@ -93,6 +93,11 @@
       #lrGroupSettingsPage .lr-settings-accordion-body .lr-group-section-head{margin:0 0 10px}
       #lrGroupSettingsPage .lr-settings-accordion-body .lr-group-image-fields{margin-top:10px}
       #lrGroupSettingsPage .lr-settings-accordion-body .lr-group-modal-actions{margin-top:10px}
+      #lrGroupSettingsPage .lr-settings-accordion-body>.lr-group-setting-card{display:block!important;width:100%!important;min-width:0!important;box-sizing:border-box!important;margin:0!important;padding:13px 0!important;border:0!important;border-bottom:1px solid rgba(171,153,181,.15)!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
+      #lrGroupSettingsPage .lr-settings-accordion-body>.lr-group-setting-card:last-child{border-bottom:0!important}
+      #lrGroupSettingsPage .lr-settings-accordion-body>.lr-group-setting-card h3{margin:0 0 9px!important}
+      #lrGroupSettingsPage .lr-settings-accordion[data-lr-accordion-key="group-history"]{border-color:rgba(180,148,163,.28)}
+      #lrGroupSettingsPage .lr-settings-accordion[data-lr-accordion-key="group-history"]>summary::after{color:#a16e80;background:rgba(201,153,170,.13)}
       #chatSettingsScreen .lr-settings-accordion[data-lr-accordion-key="chat-history"],
       #chatSettingsScreen .lr-settings-accordion[data-lr-accordion-key="contact-management"],
       #lrGroupSettingsPage .lr-settings-accordion[data-lr-accordion-key="group-history"] {border-color:rgba(180,148,163,.28)}
@@ -248,60 +253,88 @@
     groupSingleChatSettings(screen);
   }
 
-  function wrapGroupBasicFields(sheet) {
-    if (sheet.dataset.lrBasicAccordion === '1') return;
-    const name = byId('lrGroupEditName'), announcement = byId('lrGroupEditAnnouncement');
-    if (!name || !announcement || name.parentElement !== sheet || announcement.parentElement !== sheet) return;
-    const labelFor = id => Array.from(sheet.children).find(node => node.tagName === 'LABEL' && node.htmlFor === id);
-    const items = [labelFor('lrGroupEditName'), name, labelFor('lrGroupEditAnnouncement'), announcement].filter(Boolean);
-    makeAccordion(sheet, items, '群聊名称与公告', 'group-basic');
-    sheet.dataset.lrBasicAccordion = '1';
+  function groupLabelFor(sheet, id) {
+    return Array.from(sheet.children).find(node => node.tagName === 'LABEL' && node.htmlFor === id) || null;
   }
 
-  function wrapGroupMiscFields(sheet) {
-    if (sheet.dataset.lrMiscAccordion === '1') return;
-    const reply = byId('lrGroupReplyLimit'), background = byId('lrGroupBackground');
-    const labelFor = id => Array.from(sheet.children).find(node => node.tagName === 'LABEL' && node.htmlFor === id);
-    const images = Array.from(sheet.children).find(node => node.classList?.contains('lr-group-image-fields'));
-    const items = [labelFor('lrGroupReplyLimit'), reply, labelFor('lrGroupBackground'), background, images].filter(Boolean);
-    if (items.length) {
-      makeAccordion(sheet, items, '消息与群聊外观', 'group-message-appearance');
-      sheet.dataset.lrMiscAccordion = '1';
-    }
+  function makeGroupAccordion(sheet, nodes, title, key) {
+    const list = (Array.isArray(nodes) ? nodes : [nodes]).filter(Boolean).filter(node => node.parentNode === sheet);
+    if (!list.length) return null;
+    const details = makeAccordion(sheet, list, title, key);
+    if (!details) return null;
+    list.forEach(node => {
+      if (node.matches?.('section.lr-group-setting-card')) {
+        const heading = node.querySelector(':scope > h3');
+        if (heading) heading.remove();
+        node.classList.add('lr-settings-accordion-inner');
+      }
+    });
+    return details;
   }
 
   function processGroup() {
     const page = byId('lrGroupSettingsPage');
     const sheet = page?.querySelector(':scope > .lr-group-sheet');
-    if (!sheet) return;
-    wrapGroupBasicFields(sheet);
-    wrapGroupMiscFields(sheet);
-    Array.from(sheet.children).forEach((card, index) => {
-      if (card.matches('section.lr-group-setting-card')) {
-        const heading = cardTitle(card, '群聊设置');
-        const key = card.id === 'lrGroupHistorySettings' ? 'group-history'
-          : card.id === 'lrGroupCssSettings' ? 'group-custom-css'
-          : card.id === 'lrGroupAutoMemorySettings' ? 'group-auto-memory'
-          : card.id === 'lrGroupLongMemorySettings' ? 'group-long-memory'
-          : card.classList.contains('lr-group-my-profile') ? 'group-my-profile'
-          : 'group-setting-' + (card.id || index);
-        wrapCard(card, heading, key);
-      } else if (card.classList?.contains('lr-group-settings-section')) {
-        const title = card.querySelector('#lrGroupManageMembers') ? '群成员管理'
-          : (card.querySelector(':scope > strong')?.textContent?.trim() || '添加成员');
-        const key = card.querySelector('#lrGroupManageMembers') ? 'group-member-management' : 'group-add-members';
-        if (!card.closest('details.lr-settings-accordion')) makeAccordion(sheet, card, title, key);
-        const heading = card.querySelector(':scope > strong');
-        if (heading) heading.style.display = 'none';
-      }
-    });
-    moveGroupHistoryToBottom(sheet);
-  }
+    if (!sheet || sheet.dataset.lrGroupAccordionLayout === 'v3') return;
 
-  function moveGroupHistoryToBottom(sheet) {
-    const history = sheet.querySelector('details[data-lr-accordion-key="group-history"]');
-    const actions = sheet.querySelector(':scope > .lr-group-modal-actions');
-    if (history && actions && history.parentElement === sheet && history.nextElementSibling !== actions) sheet.insertBefore(history, actions);
+    const editName = byId('lrGroupEditName');
+    const announcement = byId('lrGroupEditAnnouncement');
+    const myProfile = sheet.querySelector(':scope > .lr-group-my-profile');
+
+    const voice = sheet.querySelector(':scope > .lr-group-voice-setting-card');
+    const backgroundActivity = sheet.querySelector(':scope > .lr-group-background-activity-card');
+    const foregroundAuto = sheet.querySelector(':scope > .lr-group-foreground-auto-card');
+    const timeAwareness = sheet.querySelector(':scope > .lr-group-time-awareness-card');
+
+    const worldBook = byId('lrGroupReadingSettings');
+    const replyLimit = byId('lrGroupReplyLimit');
+    const chatBackground = byId('lrGroupBackground');
+    const imageFields = Array.from(sheet.children).find(node => node.classList?.contains('lr-group-image-fields'));
+    const customCss = byId('lrGroupCssSettings');
+    const autoMemory = byId('lrGroupAutoMemorySettings');
+    const longMemory = byId('lrGroupLongMemorySettings');
+    const memberManagement = Array.from(sheet.children).find(node => node.classList?.contains('lr-group-settings-section') && !!node.querySelector('#lrGroupManageMembers'));
+    const addMembers = Array.from(sheet.children).find(node => node.classList?.contains('lr-group-settings-section') && !!node.querySelector('#lrGroupAddMembers'));
+    const history = byId('lrGroupHistorySettings');
+
+    const required = [editName, announcement, myProfile, voice, backgroundActivity, foregroundAuto, timeAwareness,
+      worldBook, replyLimit, chatBackground, imageFields, customCss, autoMemory, longMemory,
+      memberManagement, addMembers, history];
+    if (required.some(node => !node || node.parentElement !== sheet)) return;
+
+    const groups = [
+      makeGroupAccordion(sheet, [
+        groupLabelFor(sheet, 'lrGroupEditName'), editName,
+        groupLabelFor(sheet, 'lrGroupEditAnnouncement'), announcement, myProfile
+      ], '群聊名称与公告 · 我的资料', 'group-profile'),
+      makeGroupAccordion(sheet, [voice, backgroundActivity, foregroundAuto, timeAwareness], '互动与活动', 'group-activity'),
+      makeGroupAccordion(sheet, worldBook, '世界书', 'group-worldbook'),
+      makeGroupAccordion(sheet, [
+        groupLabelFor(sheet, 'lrGroupReplyLimit'), replyLimit,
+        groupLabelFor(sheet, 'lrGroupBackground'), chatBackground,
+        imageFields
+      ], '消息与群聊外观', 'group-message-appearance'),
+      makeGroupAccordion(sheet, customCss, '聊天界面自定义 CSS', 'group-custom-css'),
+      makeGroupAccordion(sheet, [autoMemory, longMemory], '记忆管理', 'group-memory'),
+      makeGroupAccordion(sheet, [memberManagement, addMembers], '群成员管理', 'group-members'),
+      makeGroupAccordion(sheet, history, '聊天记录', 'group-history')
+    ];
+
+    if (groups.some(group => !group)) return;
+
+    // The original group world-book card also contains the short-term context count.
+    // Keep that control intact, but label the section with the name users expect.
+    const worldHeading = worldBook.querySelector(':scope > h3');
+    if (worldHeading) worldHeading.textContent = '世界书';
+
+    // Put the eight accordions into the exact requested order, regardless of their
+    // original locations in the static form. Save/export/dissolve actions stay below.
+    const actionRow = sheet.querySelector(':scope > .lr-group-modal-actions');
+    const dissolve = byId('lrGroupDissolve');
+    const insertionPoint = actionRow || dissolve || null;
+    groups.forEach(group => sheet.insertBefore(group, insertionPoint));
+
+    sheet.dataset.lrGroupAccordionLayout = 'v3';
   }
 
   function start() {
