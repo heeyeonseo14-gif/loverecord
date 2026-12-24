@@ -56,7 +56,7 @@ function readQuoteDraftState(id=active()){
 }
 function getQuoteDraftForSend(contactId=active(),input=$('chatInput')){
  const target=String(contactId||active()||'');
- const normalize=value=>(Array.isArray(value)?value:[]).slice(0,8).map(q=>({messageId:String(q?.messageId||''),senderName:String(q?.senderName||'引用消息').slice(0,40),text:String(q?.text||'[消息]').replace(/\s+/g,' ').slice(0,240),kind:String(q?.kind||'text'),role:String(q?.role||(q?.senderType==='user'?'user':'assistant'))}));
+ const normalize=value=>(Array.isArray(value)?value:[]).slice(0,8).map(q=>{const role=String(q?.role||(q?.senderType==='user'?'user':'assistant'));const raw=String(q?.senderName||'').trim();const senderName=role==='user'?'我':(!raw||['角色','引用消息','CHAR','联系人','未命名联系人'].includes(raw)?contactNameForQuote(target):raw);return {messageId:String(q?.messageId||''),senderName:String(senderName||'CHAR').slice(0,40),text:String(q?.text||'[消息]').replace(/\s+/g,' ').slice(0,240),kind:String(q?.kind||'text'),role};});
  const current=window.__LR_SINGLE_QUOTE_DRAFT_V2;
  const previewNode=$('lrSingleQuotePreview');
  const draftContact=String(input?.dataset?.lrQuoteDraftContactId||previewNode?.dataset?.lrQuoteDraftContactId||current?.contactId||'');
@@ -72,7 +72,8 @@ function getQuoteDraftForSend(contactId=active(),input=$('chatInput')){
 function getSingleQuoteDraft(contactId=active()){return readQuoteDraftState(contactId)}
 function setSingleQuoteDraft(items,contactIdOverride=active()){
  const input=$('chatInput');if(!input)return;
- const clean=(Array.isArray(items)?items:[]).slice(0,8).map(x=>({messageId:String(x.messageId||''),senderName:String(x.senderName||'引用消息').slice(0,40),text:String(x.text||'[消息]').replace(/\s+/g,' ').slice(0,240),kind:String(x.kind||'text'),role:String(x.role||'assistant')}));
+ const contactName=contactNameForQuote(contactIdOverride);
+ const clean=(Array.isArray(items)?items:[]).slice(0,8).map(x=>{const role=String(x.role||'assistant');const rawName=String(x.senderName||'').trim();const senderName=role==='user'?'我':(!rawName||['角色','引用消息','CHAR','联系人'].includes(rawName)?contactName:rawName);return {messageId:String(x.messageId||''),senderName:senderName.slice(0,40),text:String(x.text||'[消息]').replace(/\s+/g,' ').slice(0,240),kind:String(x.kind||'text'),role};});
  if(!clean.length)return clearSingleQuoteDraft();
  const contactId=String(contactIdOverride||active());window.__LR_SINGLE_QUOTE_DRAFT_V2={contactId,items:clean,createdAt:Date.now()};
  const serialized=JSON.stringify(clean);input.dataset.lrQuoteDraft=serialized;input.dataset.lrQuoteDraftContactId=String(contactId);try{sessionStorage.setItem(quoteDraftStorageKey(contactId),serialized)}catch(_){}input.focus();
@@ -89,7 +90,22 @@ function takeSingleQuoteDraft(contactId=active()){
 }
 window.LRSingleQuoteDraft={set:setSingleQuoteDraft,get:getSingleQuoteDraft,forSend:getQuoteDraftForSend,take:takeSingleQuoteDraft,clear:clearSingleQuoteDraft};
 function clearMenu(){document.querySelector('.lr-message-menu')?.remove()}
-function contactNameForQuote(id){try{return String(window.LRChatInteractionV11?.getContactName?.(id)||window.LRGroupChatHost?.getContact?.(id)?.name||'角色')}catch(_){return '角色'}}
+function contactNameForQuote(id){
+ const target=String(id||active()||'');
+ const invalid=new Set(['角色','联系人','CHAR','引用消息','未命名联系人']);
+ try{
+  const host=window.LRGroupChatHost;
+  // Match the visible chat title first: it already includes the user's remark nickname.
+  const displayName=String(host?.contactName?.(target)||'').trim();
+  if(displayName&&!invalid.has(displayName)&&displayName!=='已删除联系人')return displayName;
+  const person=host?.getPerson?.(target)||window.__LOVE_RECORD_GET_PEOPLE?.().find(item=>String(item?.id||'')===target)||null;
+  const name=String(person?.name||'').trim();
+  if(name&&!invalid.has(name))return name;
+  const title=String($('systemAppTitle')?.textContent||'').trim();
+  if(target===active()&&title&&!invalid.has(title))return title;
+ }catch(_){}
+ return 'CHAR';
+}
 function showMenu(row){
  clearMenu();const menu=document.createElement('div');menu.className='lr-message-menu';
  menu.innerHTML='<button type="button" data-do="quote">引用</button><button type="button" data-do="delete">删除消息</button>';
@@ -104,7 +120,7 @@ function showMenu(row){
   const message=Number.isInteger(index)&&index>=0?list[index]:null;
   if(act==='quote'){
    if(!message){toast('这条消息暂时无法引用，请刷新后重试');return;}
-   setSingleQuoteDraft([{messageId:String(message.id||''),senderName:message.role==='user'?'我':String(message.name||contactNameForQuote(contactId)),text:quoteText(row,message),kind:String(message.kind||'text'),role:String(message.role||'assistant')}],contactId);
+   setSingleQuoteDraft([{messageId:String(message.id||''),senderName:message.role==='user'?'我':String(message.name&& !['角色','引用消息','CHAR','联系人'].includes(String(message.name))?message.name:contactNameForQuote(contactId)),text:quoteText(row,message),kind:String(message.kind||'text'),role:String(message.role||'assistant')}],contactId);
   }
   if(act==='delete'){if(!confirm('确定删除这条消息吗？'))return;if(message){list.splice(index,1);threads[contactId]=list;await window.writeChatThreads(threads);window.renderChat?.();}}
  };

@@ -3048,7 +3048,7 @@ function renderChatMessageRows(m,p,meta,messageIndex){
   const renderedContent=renderChatMessageContent(segment.text,role==='user'?'user':'assistant');
   const orderBubble=renderedContent.includes('lr-order-card-compact');
   const quoteItems=Array.isArray(m.quoteItems)?m.quoteItems:(Array.isArray(m.quotedItems)?m.quotedItems:(m.quoteText||m.quotedText?[{senderName:m.quoteSenderName||m.quotedSenderName||'引用消息',text:m.quoteText||m.quotedText}]:[]));
-  const quoteMarkup=role==='user'&&quoteItems.length?`<div class="lr-single-message-quote" data-lr-quote-rendered="1">${quoteItems.slice(0,2).map(q=>`<div class="lr-single-message-quote-item"><strong>↪ ${esc(q.senderName||'引用消息')}</strong><span>${esc(String(q.text||'[消息]').slice(0,120))}</span></div>`).join('')}${quoteItems.length>2?`<small>另有 ${quoteItems.length-2} 条引用</small>`:''}</div>`:'';
+  const quoteMarkup=role==='user'&&quoteItems.length?`<div class="lr-single-message-quote" data-lr-quote-rendered="1">${quoteItems.slice(0,2).map(q=>{const raw=String(q.senderName||'').trim();const sender=q.role==='user'||raw==='我'?'我':(!raw||['角色','引用消息','CHAR','联系人'].includes(raw)?String((typeof chatShownName==='function'?chatShownName(p):p?.name)||'CHAR'):raw);return `<div class="lr-single-message-quote-item"><strong>↪ ${esc(sender)}</strong><span>${esc(String(q.text||'[消息]').slice(0,120))}</span></div>`}).join('')}${quoteItems.length>2?`<small>另有 ${quoteItems.length-2} 条引用</small>`:''}</div>`:'';
   return `<div class="chat-message-row ${role}" data-lr-message-id="${esc(m.id||'')}" data-lr-message-index="${Number.isInteger(messageIndex)?messageIndex:-1}">${avatarHtml}<div class="chat-bubble ${role}${orderBubble?' lr-order-bubble-host':''}">${quoteMarkup}${renderedContent}</div></div>`;
  }).join('');
 }
@@ -4497,9 +4497,9 @@ if(loveIntro){
   <script src="./chat-settings-upgrade.js?v=35"></script>
   <script src="./chat-save-fix.js?v=101"></script>
   <script src="./chat-bubble-split.js?v=19"></script>
-  <script src="./chat-interaction-v9.js?v=43"></script>
+  <script src="./chat-interaction-v9.js?v=44"></script>
   <script src="./chat-interaction-v11.js?v=56"></script>
-  <script src="./chat-ux-v13.js?v=106"></script>
+  <script src="./chat-ux-v13.js?v=107"></script>
   
   <script src="./chat-css-unify.js?v=21"></script>
   <script src="./music.js?v=113"></script>
@@ -5019,7 +5019,7 @@ body.chat-conversation-open.lr-chat-wallpaper-active #systemAppbar .system-appba
 </style>
 
 <script src="./lr-chat-settings-accordion-v1.js?v=4"></script>
-<script src="./lr-chat-visual-editor-v1.js?v=7"></script>
+<script src="./lr-chat-visual-editor-v1.js?v=8"></script>
 
 
 <style id="lr-listening-room-theme-width-v6">

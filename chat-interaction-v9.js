@@ -214,12 +214,29 @@
   }
 
 
+  function resolveQuoteContactName(id) {
+    const target = String(id || activeId() || '');
+    const invalid = new Set(['角色','联系人','CHAR','引用消息','未命名联系人']);
+    try {
+      const host = window.LRGroupChatHost;
+      const displayName = String(host?.contactName?.(target) || '').trim();
+      if (displayName && !invalid.has(displayName) && displayName !== '已删除联系人') return displayName;
+      const person = host?.getPerson?.(target) || window.__LOVE_RECORD_GET_PEOPLE?.().find(item => String(item?.id || '') === target) || null;
+      const name = String(person?.name || '').trim();
+      if (name && !invalid.has(name)) return name;
+      const title = String(document.getElementById('systemAppTitle')?.textContent || '').trim();
+      if (target === String(activeId() || '') && title && !invalid.has(title)) return title;
+    } catch (_) {}
+    return 'CHAR';
+  }
+
   function quoteSelected() {
     const id = activeId();
     if (!id || !selected.size) return;
     const messages = threadFor(id);
     const quoteItems = [...selected].sort((a,b)=>a-b).map(index => ({index,message:messages[index]})).filter(x=>x.message).map(({index,message}) => {
-      const who = message.role === 'user' ? '我' : (message.name || '角色');
+      const rawName = String(message.name || '').trim();
+      const who = message.role === 'user' ? '我' : (rawName && !['角色','引用消息','CHAR','联系人'].includes(rawName) ? rawName : resolveQuoteContactName(id));
       const body = String(message.text || (message.kind === 'image' ? '[图片]' : message.kind === 'sticker' ? '[表情包]' : '[消息]')).replace(/\s+/g,' ').trim();
       return {messageId:String(message.id||''),senderName:who,text:body.slice(0,240),kind:String(message.kind||'text'),role:String(message.role||'assistant')};
     });

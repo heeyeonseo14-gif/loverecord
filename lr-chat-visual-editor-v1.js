@@ -17,7 +17,10 @@
     primaryBg:'#a98bbc', primaryText:'#ffffff', secondaryBg:'#f1eaf5', secondaryText:'#65536f',
     accent:'#b99bc8', border:'#ffffff', menuBg:'#fffdfd', menuText:'#5b4e62', cardBg:'#f7f1fa', cardText:'#6c5877', announcementBg:'#efe7f4', announcementText:'#81718b', quoteBg:'#efe8f2', avatarBg:'#e8dfed', avatarText:'#806b8a', systemBg:'#ffffff', systemText:'#a094a5', divider:'#e6dce9', mediaBg:'#f4eff7', mediaBorder:'#ffffff',
     radius:22, paddingX:14, paddingY:10, bubbleWidth:82, fontSize:14, lineHeight:17,
-    shadowBlur:22, shadowOpacity:10, blur:16, borderWidth:1, buttonRadius:16, menuRadius:16, cardRadius:16, avatarRadius:50, mediaRadius:12, mediaShadowBlur:12, messageGap:14
+    shadowBlur:22, shadowOpacity:10, blur:16, borderWidth:1, buttonRadius:16, menuRadius:16, cardRadius:16, avatarRadius:50, mediaRadius:12, mediaShadowBlur:12, messageGap:14,
+    transferBg:'#c5a7d0', transferText:'#ffffff', transferBorder:'#ffffff', transferBorderWidth:1, transferRadius:20, transferPadding:18, transferShadowBlur:20, transferShadowOpacity:16,
+    orderBg:'#eadff0', orderTitle:'#51405b', orderText:'#76677f', orderMuted:'#998ba1', orderBorder:'#ffffff', orderBorderWidth:1, orderRadius:17, orderPadding:11, orderShadowBlur:18, orderShadowOpacity:10,
+    locationBg:'#f7f1fa', locationText:'#6c5877', locationMuted:'#9b8ba3', locationBorder:'#e0d2e8', locationBorderWidth:1, locationRadius:16, locationPadding:14, locationShadowBlur:16, locationShadowOpacity:8
   };
   const FIELDS = [
     {title:'消息气泡', items:[
@@ -34,13 +37,34 @@
       ['primaryBg','主按钮背景（发送 / API）','color'],['primaryText','主按钮文字','color'],['secondaryBg','辅助按钮背景（＋ / @）','color'],['secondaryText','辅助按钮图标','color'],['menuBg','菜单与弹窗背景','color'],['menuText','菜单与弹窗文字','color'],['menuRadius','菜单圆角','range',8,30,'px'],['cardBg','信息卡片背景','color'],['cardText','信息卡片文字','color'],['cardRadius','信息卡片圆角','range',8,30,'px'],['mediaBg','图片 / 表情包底色','color'],['mediaBorder','图片 / 表情包边框','color'],['mediaRadius','图片 / 表情包圆角','range',0,28,'px'],['mediaShadowBlur','图片 / 表情包阴影','range',0,32,'px'],['buttonRadius','按钮圆角','range',6,28,'px']
     ]}
   ];
+  const CARD_FIELDS = {
+    transfer:[{title:'转账卡片样式',items:[
+      ['transferBg','转账卡背景','color'],['transferText','转账卡文字','color'],['transferBorder','转账卡边框','color'],
+      ['transferBorderWidth','边框粗细','range',0,4,'px'],['transferRadius','卡片圆角','range',8,36,'px'],['transferPadding','卡片内边距','range',8,28,'px'],
+      ['transferShadowBlur','阴影范围','range',0,40,'px'],['transferShadowOpacity','阴影浓度','range',0,35,'%']
+    ]}],
+    order:[{title:'外卖 / 购物卡片样式',items:[
+      ['orderBg','订单卡背景','color'],['orderTitle','订单标题文字','color'],['orderText','订单内容文字','color'],['orderMuted','订单辅助文字','color'],['orderBorder','订单卡边框','color'],
+      ['orderBorderWidth','边框粗细','range',0,4,'px'],['orderRadius','卡片圆角','range',8,36,'px'],['orderPadding','卡片内边距','range',8,24,'px'],
+      ['orderShadowBlur','阴影范围','range',0,40,'px'],['orderShadowOpacity','阴影浓度','range',0,35,'%']
+    ]}],
+    location:[{title:'位置卡片样式',items:[
+      ['locationBg','位置卡背景','color'],['locationText','地点文字','color'],['locationMuted','辅助文字','color'],['locationBorder','位置卡边框','color'],
+      ['locationBorderWidth','边框粗细','range',0,4,'px'],['locationRadius','卡片圆角','range',8,36,'px'],['locationPadding','卡片内边距','range',8,24,'px'],
+      ['locationShadowBlur','阴影范围','range',0,40,'px'],['locationShadowOpacity','阴影浓度','range',0,35,'%']
+    ]}]
+  };
+  const TAB_LABELS = {message:'消息',transfer:'转账',order:'外卖/购物',location:'位置'};
 
   function clamp(value, min, max) { return Math.max(min, Math.min(max, Number(value) || min)); }
   function cleanColor(value, fallback) { return /^#[0-9a-f]{6}$/i.test(String(value || '')) ? value : fallback; }
   const NUMBER_LIMITS = {
     radius:[8,36], paddingX:[8,26], paddingY:[6,22], bubbleWidth:[48,90], fontSize:[11,20], lineHeight:[12,22],
     shadowBlur:[0,40], shadowOpacity:[0,35], blur:[0,30], borderWidth:[0,4], buttonRadius:[6,28], menuRadius:[8,30], cardRadius:[8,30], avatarRadius:[8,50], mediaRadius:[0,28], mediaShadowBlur:[0,32],
-    messageAreaOpacity:[0,65], messageGap:[4,28]
+    messageAreaOpacity:[0,65], messageGap:[4,28],
+    transferBorderWidth:[0,4], transferRadius:[8,36], transferPadding:[8,28], transferShadowBlur:[0,40], transferShadowOpacity:[0,35],
+    orderBorderWidth:[0,4], orderRadius:[8,36], orderPadding:[8,24], orderShadowBlur:[0,40], orderShadowOpacity:[0,35],
+    locationBorderWidth:[0,4], locationRadius:[8,36], locationPadding:[8,24], locationShadowBlur:[0,40], locationShadowOpacity:[0,35]
   };
   function normalizeConfig(input) {
     const out = {...DEFAULTS};
@@ -103,6 +127,9 @@
     const quotes = single ? `${root} .lr-quote-preview` : `${root} .lr-group-quoted-message`;
     const announcement = single ? '' : `${root} .lr-group-announcement`;
     const media = single ? `${root} .lr-chat-image,${root} .lr-sticker-image` : `${root} .lr-group-chat-image,${root} .lr-group-sticker-image`;
+    const transferCard = single ? `${root} #chatMessages .lr-transfer-card` : `${root} .lr-group-transfer-card`;
+    const orderCard = single ? `${root} #chatMessages .lr-order-card-compact` : `${root} .lr-order-card-compact.lr-group-order-card`;
+    const locationCard = single ? `${root} #chatMessages .lr-location-card` : `${root} .lr-group-location-card`;
     return `
 ${root}{--lr-ve-accent:${c.accent};--lr-accent:${c.accent};}
 ${head}{background:${rgba(c.headerBg,94)};color:${c.headerText};border-color:${rgba(c.border,82)};backdrop-filter:blur(${c.blur}px) saturate(145%);-webkit-backdrop-filter:blur(${c.blur}px) saturate(145%);}
@@ -125,6 +152,16 @@ ${menus} button{color:${c.menuText};border-color:${rgba(c.border,70)};}
 ${single ? '#lrChatPlusMenu .lr-chat-action-item, .lr-message-menu button' : `html[data-lr-group-chat-mode="conversation"] #lrGroupPlusMenu .lr-chat-action-item,${root} .lr-chat-action-item,html[data-lr-group-chat-mode="conversation"] #lrGroupMessageActionMenu button`}{background:transparent;color:${c.menuText};border-color:${rgba(c.border,65)};}
 ${cards}{background:${c.cardBg};color:${c.cardText};border-color:${rgba(c.border,90)};border-radius:${c.cardRadius}px;}
 ${cards} :is(strong,b,span,small,p){color:inherit;}
+${transferCard}{box-sizing:border-box!important;background:${c.transferBg}!important;color:${c.transferText}!important;border:${c.transferBorderWidth}px solid ${c.transferBorder}!important;border-radius:${c.transferRadius}px!important;padding:${c.transferPadding}px!important;box-shadow:0 8px ${c.transferShadowBlur}px ${rgba('#4d3a5b',c.transferShadowOpacity)}!important;}
+${transferCard} :is(strong,b,span,small,em){color:${c.transferText}!important;}
+${orderCard}{box-sizing:border-box!important;background:${c.orderBg}!important;color:${c.orderText}!important;border:${c.orderBorderWidth}px solid ${c.orderBorder}!important;border-radius:${c.orderRadius}px!important;padding:${c.orderPadding}px!important;box-shadow:0 7px ${c.orderShadowBlur}px ${rgba('#4d3a5b',c.orderShadowOpacity)}!important;}
+${orderCard} .lr-order-card-head{color:${c.orderMuted}!important;border-color:${rgba(c.orderBorder,72)}!important;text-shadow:none!important;}
+${orderCard} .lr-order-card-title,${orderCard} .lr-order-card-footer b{color:${c.orderTitle}!important;}
+${orderCard} .lr-order-card-items{color:${c.orderText}!important;}
+${orderCard} .lr-order-card-footer,${orderCard} .lr-order-card-footer span,${orderCard} .lr-order-card-note{color:${c.orderMuted}!important;border-color:${rgba(c.orderBorder,65)}!important;}
+${locationCard}{box-sizing:border-box!important;background:${c.locationBg}!important;color:${c.locationText}!important;border:${c.locationBorderWidth}px solid ${c.locationBorder}!important;border-radius:${c.locationRadius}px!important;padding:${c.locationPadding}px!important;box-shadow:0 6px ${c.locationShadowBlur}px ${rgba('#4d3a5b',c.locationShadowOpacity)}!important;text-decoration:none!important;}
+${locationCard} b,${locationCard} span{color:${c.locationText}!important;}
+${locationCard} small{color:${c.locationMuted}!important;}
 ${quotes}{background:${c.quoteBg};border-left-color:${c.accent};color:${c.cardText};}
 ${media}{background:${c.mediaBg};outline:1px solid ${rgba(c.mediaBorder,78)};border-radius:${c.mediaRadius}px;box-shadow:0 5px ${c.mediaShadowBlur}px ${rgba('#4d3a5b',Math.max(3,c.shadowOpacity-2))};}
 ${root} .chat-hint,${root} .lr-group-hint{color:${c.timestamp};background:transparent;}
@@ -168,7 +205,10 @@ ${root} .lr-group-announcement, ${root} .lr-quote-preview, ${root} .lr-group-quo
       .lr-ve-head{flex:0 0 auto;display:flex;align-items:center;gap:12px;padding:2px 2px 12px;border-bottom:1px solid rgba(166,146,178,.19)}
       .lr-ve-head-copy{flex:1;min-width:0}.lr-ve-head-copy small{display:block;color:#a091aa;font-size:9px;letter-spacing:2.5px}.lr-ve-head-copy strong{display:block;margin-top:3px;font:500 20px Georgia,serif;color:#51445c}
       .lr-ve-close{width:36px;height:36px;border:0;border-radius:50%;background:#eee7f2;color:#776681;font-size:22px}
-      .lr-ve-preview{flex:0 0 auto;max-height:36dvh;overflow:auto;overscroll-behavior:contain;margin-top:10px;padding:10px;border:1px solid rgba(184,163,195,.32);border-radius:18px;background:#f2edf5;scrollbar-width:thin}
+      .lr-ve-preview{flex:0 0 auto;max-height:32dvh;min-height:176px;overflow:hidden;overscroll-behavior:contain;margin-top:10px;padding:10px;border:1px solid rgba(184,163,195,.32);border-radius:18px;background:#f2edf5;scrollbar-width:none}
+      .lr-ve-tabs{flex:0 0 auto;display:flex;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;padding:9px 0 2px;-webkit-overflow-scrolling:touch}
+      .lr-ve-tabs button{flex:1 0 auto;min-width:0;min-height:36px;padding:7px 12px;border:1px solid rgba(178,155,190,.35);border-radius:999px;background:#fff;color:#786982;font:inherit;font-size:11px;white-space:nowrap;touch-action:manipulation}
+      .lr-ve-tabs button.active{background:#ad90bd;border-color:#ad90bd;color:#fff;box-shadow:0 4px 12px rgba(115,86,133,.16)}
       .lr-ve-scroll{flex:1 1 0;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:10px 1px 12px;-webkit-overflow-scrolling:touch}
       .lr-ve-preview-label{margin:0 0 8px;color:#9b8da3;font-size:9px;letter-spacing:2px}
       .lr-ve-preview-announcement{margin:0 0 8px;padding:8px 10px;border-radius:10px;background:#efe7f4;color:#81718b;font-size:10px;line-height:1.45}
@@ -178,7 +218,7 @@ ${root} .lr-group-announcement, ${root} .lr-quote-preview, ${root} .lr-group-quo
       .lr-ve-preview-bubble.user{justify-self:end}
       .lr-ve-preview-system{justify-self:center;padding:4px 9px;border-radius:99px;background:rgba(255,255,255,.72);color:#a094a5;font-size:9px}
       .lr-ve-preview-quote{padding:6px 8px;border-left:3px solid #b99bc8;border-radius:0 8px 8px 0;background:#efe8f2;color:#6c5877;font-size:10px}
-      .lr-ve-preview-card{padding:8px 10px;border:1px solid rgba(255,255,255,.75);border-radius:11px;background:#f7f1fa;color:#6c5877;font-size:10px}.lr-ve-preview-media{width:54px;height:48px;display:grid;place-items:center;margin-left:auto;border:1px solid #fff;border-radius:12px;background:#f4eff7;color:#897495;font-size:20px}
+      .lr-ve-preview-card{box-sizing:border-box;width:fit-content;max-width:100%;padding:9px 11px;border:1px solid rgba(255,255,255,.75);border-radius:11px;background:#f7f1fa;color:#6c5877;font-size:10px;line-height:1.5}.lr-ve-preview-card:empty{display:none}.lr-ve-preview-card .lr-ve-special-head{display:flex;justify-content:space-between;gap:8px;margin-bottom:7px;padding-bottom:6px;border-bottom:1px solid rgba(255,255,255,.55);font-size:8px;letter-spacing:.12em}.lr-ve-preview-card .lr-ve-special-title{display:block;font-size:12px;font-weight:650}.lr-ve-preview-card .lr-ve-special-main{display:block;margin-top:5px;font-size:10px}.lr-ve-preview-card .lr-ve-special-muted{display:block;margin-top:5px;font-size:9px}.lr-ve-preview-media{width:54px;height:48px;display:grid;place-items:center;margin-left:auto;border:1px solid #fff;border-radius:12px;background:#f4eff7;color:#897495;font-size:20px}
       .lr-ve-preview-menu{display:flex;gap:6px;margin-top:7px;padding:7px;border-radius:12px;background:#fffdfd;color:#5b4e62;font-size:9px}
       .lr-ve-preview-bottom{display:flex;align-items:center;gap:7px;margin-top:9px;padding:8px;border-radius:15px;background:#fff}
       .lr-ve-preview-input{flex:1;min-width:0;padding:8px 10px;border-radius:11px;background:#faf7fc;color:#514758;font-size:11px}
@@ -222,6 +262,12 @@ ${root} .lr-group-announcement, ${root} .lr-quote-preview, ${root} .lr-group-quo
           <div class="lr-ve-preview-menu" id="lrVePreviewMenu"><span>＋ 图片</span><span>♡ 表情</span><span>↗ 转账</span></div>
           <div class="lr-ve-preview-bottom" id="lrVePreviewBottom"><div class="lr-ve-preview-input" id="lrVePreviewInput">发送一条消息……</div><span class="lr-ve-preview-button" id="lrVePreviewAlt">＋</span><span class="lr-ve-preview-button" id="lrVePreviewPrimary">发送</span></div>
         </section>
+        <nav class="lr-ve-tabs" id="lrVeTabs" aria-label="卡片样式分类">
+          <button type="button" data-lr-ve-tab="message" class="active">消息</button>
+          <button type="button" data-lr-ve-tab="transfer">转账</button>
+          <button type="button" data-lr-ve-tab="order">外卖/购物</button>
+          <button type="button" data-lr-ve-tab="location">位置</button>
+        </nav>
         <div class="lr-ve-scroll">
           <div id="lrVeFields"></div>
           <p class="lr-ve-hint">可视化样式单独保存，不会改动或覆盖原来的手写自定义 CSS。调整时会即时预览当前聊天；点击「应用并保存」后正式生效。</p>
@@ -233,6 +279,10 @@ ${root} .lr-group-announcement, ${root} .lr-quote-preview, ${root} .lr-group-quo
       if (event.target === modal || event.target.closest('[data-lr-ve-close]')) closeModal();
     });
     modal.querySelector('#lrVeSave').addEventListener('click', saveCurrent);
+    modal.querySelector('#lrVeTabs').addEventListener('click', event => {
+      const button = event.target.closest('[data-lr-ve-tab]');
+      if (button) switchTab(button.dataset.lrVeTab);
+    });
     return modal;
   }
 
@@ -241,19 +291,17 @@ ${root} .lr-group-announcement, ${root} .lr-quote-preview, ${root} .lr-group-quo
   let currentTextarea = null;
   let currentContactId = '';
   let currentGroupId = '';
+  let currentTab = 'message';
   let originalConfig = null;
   let draftActive = false;
   let savedThisSession = false;
 
   function buildFields() {
     const host = $('lrVeFields');
-    if (!host || host.dataset.built === '1') return;
-    host.dataset.built = '1';
-    host.innerHTML = FIELDS.map(group => `<section class="lr-ve-group"><h4>${group.title}</h4><div class="lr-ve-fields">${group.items.map(item => {
-      const [id,label,type,min,max,unit] = item;
-      if (type === 'color') return `<div class="lr-ve-field"><label for="lrVe_${id}">${label}</label><div class="lr-ve-color-row"><input id="lrVe_${id}" type="color" data-lr-ve-field="${id}"><code id="lrVe_${id}_value"></code></div></div>`;
-      return `<div class="lr-ve-field"><label for="lrVe_${id}">${label}</label><div class="lr-ve-range-row"><input id="lrVe_${id}" type="range" min="${min}" max="${max}" step="1" data-lr-ve-field="${id}"><output id="lrVe_${id}_value"></output></div></div>`;
-    }).join('')}</div></section>`).join('');
+    if (!host) return;
+    renderCurrentFields();
+    if (host.dataset.bound === '1') return;
+    host.dataset.bound = '1';
     host.addEventListener('input', event => {
       const field = event.target.closest('[data-lr-ve-field]');
       if (!field) return;
@@ -266,12 +314,38 @@ ${root} .lr-group-announcement, ${root} .lr-quote-preview, ${root} .lr-group-quo
     });
   }
 
+  function renderCurrentFields() {
+    const host = $('lrVeFields');
+    if (!host) return;
+    const groups = currentTab === 'message' ? FIELDS : (CARD_FIELDS[currentTab] || []);
+    host.innerHTML = groups.map(group => `<section class="lr-ve-group"><h4>${group.title}</h4><div class="lr-ve-fields">${group.items.map(item => {
+      const [id,label,type,min,max,unit] = item;
+      if (type === 'color') return `<div class="lr-ve-field"><label for="lrVe_${id}">${label}</label><div class="lr-ve-color-row"><input id="lrVe_${id}" type="color" data-lr-ve-field="${id}"><code id="lrVe_${id}_value"></code></div></div>`;
+      return `<div class="lr-ve-field"><label for="lrVe_${id}">${label}</label><div class="lr-ve-range-row"><input id="lrVe_${id}" type="range" min="${min}" max="${max}" step="1" data-lr-ve-field="${id}"><output id="lrVe_${id}_value"></output></div></div>`;
+    }).join('')}</div></section>`).join('');
+    if (currentTab === 'message' && currentScope === 'single') {
+      ['announcementBg','announcementText'].forEach(key => {
+        const input = host.querySelector(`[data-lr-ve-field="${key}"]`);
+        if (input) input.closest('.lr-ve-field').hidden = true;
+      });
+    }
+    syncFieldValues();
+  }
+
+  function switchTab(tab) {
+    if (!TAB_LABELS[tab]) return;
+    currentTab = tab;
+    document.querySelectorAll('#lrVeTabs [data-lr-ve-tab]').forEach(button => button.classList.toggle('active', button.dataset.lrVeTab === tab));
+    renderCurrentFields();
+    updatePreview();
+  }
+
   function syncFieldValues() {
     document.querySelectorAll('#lrVeFields [data-lr-ve-field]').forEach(input => {
       const value = currentConfig[input.dataset.lrVeField];
       input.value = String(value);
       const output = $('lrVe_' + input.dataset.lrVeField + '_value');
-      if (output) output.textContent = input.type === 'range' ? `${input.dataset.lrVeField==='lineHeight'?(Number(value)/10).toFixed(1)+'×':value}${['shadowOpacity','messageAreaOpacity','bubbleWidth','avatarRadius'].includes(input.dataset.lrVeField)?'%':input.dataset.lrVeField==='lineHeight'?'':'px'}` : value;
+      if (output) output.textContent = input.type === 'range' ? `${input.dataset.lrVeField==='lineHeight'?(Number(value)/10).toFixed(1)+'×':value}${['shadowOpacity','messageAreaOpacity','bubbleWidth','avatarRadius','transferShadowOpacity','orderShadowOpacity','locationShadowOpacity'].includes(input.dataset.lrVeField)?'%':input.dataset.lrVeField==='lineHeight'?'':'px'}` : value;
       const code = output;
       if (code && input.type === 'color') code.textContent = value;
     });
@@ -282,25 +356,44 @@ ${root} .lr-group-announcement, ${root} .lr-quote-preview, ${root} .lr-group-quo
     const head = $('lrVePreviewHead'), area = $('lrVePreviewArea'), ai = $('lrVePreviewAi'), user = $('lrVePreviewUser');
     const bottom = $('lrVePreviewBottom'), input = $('lrVePreviewInput'), alt = $('lrVePreviewAlt'), primary = $('lrVePreviewPrimary');
     if (!head || !area || !ai || !user || !bottom) return;
+    const isMessage = currentTab === 'message';
     head.style.cssText = `background:${rgba(c.headerBg,94)};color:${c.headerText};border:1px solid ${rgba(c.border,82)};backdrop-filter:blur(${c.blur}px);`;
     area.style.cssText = `background:${rgba(c.messageArea,c.messageAreaOpacity)};gap:${c.messageGap}px;`;
     const avatar = $('lrVePreviewAvatar');
     if (avatar) avatar.style.cssText = `background:${c.avatarBg};color:${c.avatarText};border-radius:${c.avatarRadius}%;`;
     const media = $('lrVePreviewMedia');
-    if (media) media.style.cssText = `background:${c.mediaBg};border:1px solid ${c.mediaBorder};border-radius:${c.mediaRadius}px;box-shadow:0 5px ${c.mediaShadowBlur}px ${rgba('#4d3a5b',Math.max(3,c.shadowOpacity-2))};`;
+    if (media) { media.hidden = !isMessage; media.style.cssText = `background:${c.mediaBg};border:1px solid ${c.mediaBorder};border-radius:${c.mediaRadius}px;box-shadow:0 5px ${c.mediaShadowBlur}px ${rgba('#4d3a5b',Math.max(3,c.shadowOpacity-2))};`; }
     const announcement = $('lrVePreviewAnnouncement');
     if (announcement) announcement.style.cssText = `background:${c.announcementBg};color:${c.announcementText};`;
     const system = $('lrVePreviewSystem');
-    if (system) system.style.cssText = `background:${rgba(c.systemBg,72)};color:${c.systemText};border:1px solid ${c.divider};`;
+    if (system) { system.hidden = !isMessage; system.style.cssText = `background:${rgba(c.systemBg,72)};color:${c.systemText};border:1px solid ${c.divider};`; }
     const quote = $('lrVePreviewQuote');
-    if (quote) quote.style.cssText = `background:${c.quoteBg};color:${c.cardText};border-left:3px solid ${c.accent};`;
-    const card = $('lrVePreviewCard');
-    if (card) card.style.cssText = `background:${c.cardBg};color:${c.cardText};border:1px solid ${c.border};`;
-    const menu = $('lrVePreviewMenu');
-    if (menu) menu.style.cssText = `background:${c.menuBg};color:${c.menuText};border:1px solid ${rgba(c.border,88)};`;
-    [ai,user].forEach(node => {node.style.cssText = `max-width:${c.bubbleWidth}%;padding:${c.paddingY}px ${c.paddingX}px;border:${c.borderWidth}px solid ${rgba(c.border,78)};border-radius:${c.radius}px;box-shadow:${shadow(c)};backdrop-filter:blur(${c.blur}px);font-size:${c.fontSize}px;line-height:${c.lineHeight/10};`});
+    if (quote) { quote.hidden = !isMessage; quote.style.cssText = `background:${c.quoteBg};color:${c.cardText};border-left:3px solid ${c.accent};`; }
+    [ai,user].forEach(node => { node.hidden = !isMessage; node.style.cssText = `max-width:${c.bubbleWidth}%;padding:${c.paddingY}px ${c.paddingX}px;border:${c.borderWidth}px solid ${rgba(c.border,78)};border-radius:${c.radius}px;box-shadow:${shadow(c)};backdrop-filter:blur(${c.blur}px);font-size:${c.fontSize}px;line-height:${c.lineHeight/10};` });
     ai.style.background = c.aiBg; ai.style.color = c.aiText;
     user.style.background = c.userBg; user.style.color = c.userText;
+    const card = $('lrVePreviewCard');
+    if (card) {
+      card.hidden = isMessage;
+      if (currentTab === 'transfer') {
+        card.innerHTML = '<div class="lr-ve-special-head"><span>LOVE RECORD</span><span>✦ 转账</span></div><strong class="lr-ve-special-title">￥520.00</strong><span class="lr-ve-special-main">给你的一点小心意</span><small class="lr-ve-special-muted">点击查看 · 接收或退还</small>';
+        card.style.cssText = `display:block;background:${c.transferBg};color:${c.transferText};border:${c.transferBorderWidth}px solid ${c.transferBorder};border-radius:${c.transferRadius}px;padding:${c.transferPadding}px;box-shadow:0 8px ${c.transferShadowBlur}px ${rgba('#4d3a5b',c.transferShadowOpacity)};`;
+        card.querySelectorAll('*').forEach(node => { node.style.color = c.transferText; });
+      } else if (currentTab === 'order') {
+        card.innerHTML = '<div class="lr-ve-special-head"><span>LOVE RECORD</span><span>✦ 外卖订单</span></div><strong class="lr-ve-special-title">沈序为你安排了外卖</strong><span class="lr-ve-special-main">番茄牛肉意面 × 1</span><small class="lr-ve-special-muted">TA 请客 · 无需付款</small>';
+        card.style.cssText = `display:block;background:${c.orderBg};color:${c.orderText};border:${c.orderBorderWidth}px solid ${c.orderBorder};border-radius:${c.orderRadius}px;padding:${c.orderPadding}px;box-shadow:0 7px ${c.orderShadowBlur}px ${rgba('#4d3a5b',c.orderShadowOpacity)};`;
+        const title = card.querySelector('.lr-ve-special-title'); if (title) title.style.color = c.orderTitle;
+        card.querySelectorAll('.lr-ve-special-head,.lr-ve-special-muted').forEach(node => { node.style.color = c.orderMuted; });
+        card.querySelectorAll('.lr-ve-special-main').forEach(node => { node.style.color = c.orderText; });
+      } else if (currentTab === 'location') {
+        card.innerHTML = '<div class="lr-ve-special-head"><span>⌖ 位置分享</span></div><strong class="lr-ve-special-title">星光咖啡馆</strong><small class="lr-ve-special-muted">点击打开地图搜索</small>';
+        card.style.cssText = `display:block;background:${c.locationBg};color:${c.locationText};border:${c.locationBorderWidth}px solid ${c.locationBorder};border-radius:${c.locationRadius}px;padding:${c.locationPadding}px;box-shadow:0 6px ${c.locationShadowBlur}px ${rgba('#4d3a5b',c.locationShadowOpacity)};`;
+        card.querySelector('.lr-ve-special-title').style.color = c.locationText;
+        card.querySelector('.lr-ve-special-muted').style.color = c.locationMuted;
+      }
+    }
+    const menu = $('lrVePreviewMenu');
+    if (menu) { menu.hidden = !isMessage; menu.style.cssText = `background:${c.menuBg};color:${c.menuText};border:1px solid ${rgba(c.border,88)};`; }
     bottom.style.cssText = `background:${rgba(c.composerBg,94)};border:1px solid ${rgba(c.border,92)};border-radius:${Math.min(32,c.buttonRadius+9)}px;`;
     input.style.cssText = `background:${c.inputBg};color:${c.inputText};border-radius:${Math.max(10,c.buttonRadius)}px;`;
     alt.style.cssText = `background:${c.secondaryBg};color:${c.secondaryText};border-radius:${c.buttonRadius}px;`;
@@ -372,7 +465,9 @@ ${root} .lr-group-announcement, ${root} .lr-quote-preview, ${root} .lr-group-quo
       currentConfig = normalizeConfig(originalConfig || DEFAULTS);
       draftActive = false;
       savedThisSession = false;
+      currentTab = 'message';
       makeModal(); buildFields();
+      switchTab('message');
       const announcementFields = ['announcementBg','announcementText'];
       announcementFields.forEach(key => { const input = document.querySelector(`#lrVeFields [data-lr-ve-field="${key}"]`); if (input) input.closest('.lr-ve-field').hidden = scope === 'single'; });
       const announcementPreview = $('lrVePreviewAnnouncement');
