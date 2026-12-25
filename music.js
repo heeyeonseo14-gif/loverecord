@@ -307,7 +307,11 @@ async function rememberResolvedOnlineUrl(track, playableUrl){
 async function resolveOnline(t){
  const resolvedAt=Number(t.urlResolvedAt||0);
  if(t.url&&/^https?:\/\//i.test(t.url)&&resolvedAt>0&&Date.now()-resolvedAt<=15000)return t.url;
- const trackId=t.remoteUrlId||t.url_id||t.remoteId||t.id;
+ // Old My Library entries may have stored Kugou's encode_album_audio_id
+ // as remoteUrlId. The no-cookie Kugou playback endpoint requires its raw hash.
+ const trackId=String(t.source||'').toLowerCase()==='kugou'
+  ? (t.remoteId||t.id)
+  : (t.remoteUrlId||t.url_id||t.remoteId||t.id);
  if(!trackId)throw new Error('缺少歌曲编号，请重新搜索后再试');
  const u=new URL(MUSIC_API);
  u.searchParams.set('types','url');
