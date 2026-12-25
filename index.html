@@ -4471,16 +4471,24 @@ if(loveIntro){
   const lockActive=document.documentElement.classList.contains('lr-lock-active');
   const reduceIntroMotion=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   let introFinishTimer=null;
+  const requestAccountPrompt=()=>{
+    const tryOpen=(attempt=0)=>{
+      if(window.LRAccountPrompt?.showAfterIntro){window.setTimeout(()=>window.LRAccountPrompt.showAfterIntro(),360);return;}
+      if(attempt<80)window.setTimeout(()=>tryOpen(attempt+1),100);
+    };
+    tryOpen();
+  };
   const finishLoveIntro=(skip=false)=>{
     if(introFinishTimer)window.clearTimeout(introFinishTimer);
     loveIntro.setAttribute('aria-hidden','true');
     if(skip){loveIntro.classList.add('is-skipped');window.setTimeout(()=>{if(loveIntro.isConnected)loveIntro.remove()},420)}
     else loveIntro.style.display='none';
     document.removeEventListener('keydown',onIntroKeydown);
+    requestAccountPrompt();
   };
   const onIntroKeydown=(event)=>{if(event.key==='Escape'&&loveIntro.isConnected)finishLoveIntro(true)};
   const beginLoveIntro=()=>{
-    if(skipIntroOnce||introDisabled){loveIntro.style.display='none';loveIntro.setAttribute('aria-hidden','true');return}
+    if(skipIntroOnce||introDisabled){loveIntro.style.display='none';loveIntro.setAttribute('aria-hidden','true');requestAccountPrompt();return}
     loveIntro.style.display='grid';loveIntro.setAttribute('aria-hidden','false');
     document.getElementById('loveIntroSkip')?.addEventListener('click',()=>finishLoveIntro(true),{once:true});
     document.addEventListener('keydown',onIntroKeydown);
@@ -4839,6 +4847,38 @@ body.lr-user-app-open{overflow:hidden}
 <script src="./lr-sticker-center-v1.js?v=11"></script>
 <script src="./firebase-config.js?v=9"></script>
 <script src="./lr-background-v1.js?v=18"></script>
+<div id="lrAccountWelcomeModal" class="lr-account-welcome" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="lrAccountWelcomeTitle">
+  <button class="lr-account-welcome-backdrop" type="button" data-lr-account-guest aria-label="先以游客身份体验"></button>
+  <section class="lr-account-welcome-sheet">
+    <button class="lr-account-welcome-close" type="button" data-lr-account-guest aria-label="稍后再说">×</button>
+    <div class="lr-account-welcome-eyebrow">LOVE RECORD · YOUR LITTLE WORLD</div>
+    <div class="lr-account-welcome-mark" aria-hidden="true">♡</div>
+    <h2 id="lrAccountWelcomeTitle">欢迎来到 LOVE RECORD</h2>
+    <p class="lr-account-welcome-subtitle">登录账号，或创建一个属于自己的小世界。</p>
+    <div class="lr-account-welcome-tabs" role="tablist" aria-label="账号操作">
+      <button type="button" class="is-active" id="lrStartupTabRegister" role="tab" aria-selected="true">注册账号</button>
+      <button type="button" id="lrStartupTabLogin" role="tab" aria-selected="false">登录账号</button>
+    </div>
+    <div id="lrStartupRegisterFields">
+      <label for="lrStartupDisplayName">昵称（选填）</label>
+      <input id="lrStartupDisplayName" type="text" maxlength="40" autocomplete="nickname" placeholder="例如：妍妍">
+    </div>
+    <label for="lrStartupEmail">邮箱</label>
+    <input id="lrStartupEmail" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com">
+    <label for="lrStartupPassword">密码（至少 6 位）</label>
+    <input id="lrStartupPassword" type="password" autocomplete="new-password" placeholder="设置或输入密码">
+    <div id="lrStartupConfirmFields">
+      <label for="lrStartupPasswordConfirm">确认密码</label>
+      <input id="lrStartupPasswordConfirm" type="password" autocomplete="new-password" placeholder="再次输入密码">
+    </div>
+    <button id="lrStartupSubmit" class="lr-account-welcome-primary" type="button">注册并绑定当前游客</button>
+    <button id="lrStartupReset" class="lr-account-welcome-reset" type="button">忘记密码？</button>
+    <div id="lrStartupFeedback" class="lr-account-welcome-feedback" role="status" aria-live="polite">注册会保留当前游客 UID；也可以先体验，之后再绑定邮箱。</div>
+    <button type="button" class="lr-account-welcome-guest" data-lr-account-guest>先以游客身份体验</button>
+    <label class="lr-account-welcome-remind"><input id="lrStartupDontAsk" type="checkbox"><span>本设备以后不再自动弹出</span></label>
+    <p class="lr-account-welcome-note">账号用于识别玩家与统计注册人数。聊天、照片和 MP3 仍保存在当前设备，不会因登录自动上传云端。</p>
+  </section>
+</div>
 <style id="lr-account-auth-style-v1">
 #lrIdentityCard .lr-account-status-panel{border:1px solid var(--line,rgba(100,85,115,.15));border-radius:18px;padding:12px 14px;margin:12px 0 16px;background:rgba(255,255,255,.46)}
 #lrIdentityCard .lr-account-form{display:grid;gap:8px;margin-top:12px}
@@ -4852,8 +4892,37 @@ body.lr-user-app-open{overflow:hidden}
 #lrIdentityCard .lr-account-feedback.is-error{background:rgba(180,70,70,.09);color:#9b4b4b}
 #lrIdentityCard .lr-account-feedback.is-success{background:rgba(80,140,100,.10);color:#4b7958}
 @media(max-width:420px){#lrIdentityCard .lr-account-actions{grid-template-columns:1fr 1fr}#lrIdentityCard .lr-account-actions .btn{padding:11px 8px;font-size:12px}}
+
+body.lr-account-prompt-open{overflow:hidden!important;touch-action:none}.lr-account-welcome{position:fixed;inset:0;z-index:26000;display:none;align-items:center;justify-content:center;padding:22px 18px calc(22px + env(safe-area-inset-bottom));box-sizing:border-box;background:rgba(21,14,30,.60);backdrop-filter:blur(15px);-webkit-backdrop-filter:blur(15px)}
+.lr-account-welcome.is-visible{display:flex;animation:lrAccountWelcomeFade .24s ease both}
+.lr-account-welcome-backdrop{position:absolute;inset:0;border:0;background:transparent;padding:0}
+.lr-account-welcome-sheet{position:relative;z-index:1;width:min(100%,440px);max-height:min(88dvh,780px);overflow:auto;overscroll-behavior:contain;box-sizing:border-box;border:1px solid rgba(255,255,255,.9);border-radius:29px;padding:27px 23px 21px;background:linear-gradient(155deg,rgba(255,255,255,.97),rgba(247,240,250,.96));box-shadow:0 28px 90px rgba(10,4,20,.28);color:#352c3b}
+.lr-account-welcome-close{position:absolute;right:15px;top:15px;width:36px;height:36px;border:1px solid rgba(100,75,115,.12);border-radius:50%;background:rgba(240,232,245,.86);color:#786b80;font-size:23px;line-height:1}
+.lr-account-welcome-eyebrow{text-align:center;color:#9b8aa4;font-size:9px;letter-spacing:.25em;padding:2px 38px 0}
+.lr-account-welcome-mark{display:grid;place-items:center;width:54px;height:54px;margin:17px auto 10px;border-radius:18px;background:linear-gradient(145deg,#e4d4ed,#b997c8);color:#fff;font:32px/1 Georgia,serif;box-shadow:0 8px 22px rgba(155,123,174,.2)}
+.lr-account-welcome-sheet h2{margin:0;text-align:center;font:400 25px/1.25 Georgia,"Noto Serif SC",serif;color:#382d40}
+.lr-account-welcome-subtitle{margin:8px 0 18px;text-align:center;color:#8d8193;font-size:12px;line-height:1.65}
+.lr-account-welcome-tabs{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:4px;margin:0 0 16px;border-radius:999px;background:#f0eaf3}
+.lr-account-welcome-tabs button{min-height:39px;border:0;border-radius:999px;background:transparent;color:#817588;font:inherit;font-size:12px}
+.lr-account-welcome-tabs button.is-active{background:#fff;color:#493a50;box-shadow:0 2px 10px rgba(60,40,75,.08)}
+.lr-account-welcome-sheet>label:not(.lr-account-welcome-remind),.lr-account-welcome-sheet #lrStartupRegisterFields>label,#lrStartupConfirmFields>label{display:block;margin:11px 2px 6px;color:#827588;font-size:11px}
+.lr-account-welcome-sheet input:not([type=checkbox]){display:block;width:100%;min-height:47px;box-sizing:border-box;padding:11px 14px;border:1px solid rgba(120,95,135,.16);border-radius:14px;background:rgba(255,255,255,.94);color:#352c3b;font:inherit;font-size:13px;outline:none}
+.lr-account-welcome-sheet input:not([type=checkbox]):focus{border-color:#ad8dbd;box-shadow:0 0 0 3px rgba(173,141,189,.15)}
+.lr-account-welcome-primary{width:100%;min-height:48px;margin-top:16px;border:1px solid #302936;border-radius:999px;background:#302936;color:#fff;font:inherit;font-size:13px}
+.lr-account-welcome-primary:disabled{opacity:.55}
+.lr-account-welcome-reset{display:block;margin:8px auto 2px;padding:6px 12px;border:0;background:transparent;color:#8b7b92;font:inherit;font-size:11px;text-decoration:underline;text-underline-offset:3px}
+.lr-account-welcome-feedback{min-height:34px;margin-top:8px;padding:9px 11px;border-radius:12px;background:rgba(173,141,189,.10);color:#807388;font-size:10px;line-height:1.6;overflow-wrap:anywhere}
+.lr-account-welcome-feedback.is-error{background:rgba(180,70,70,.09);color:#9b4b4b}
+.lr-account-welcome-feedback.is-success{background:rgba(80,140,100,.10);color:#4b7958}
+.lr-account-welcome-guest{display:block;width:100%;min-height:43px;margin-top:9px;border:1px solid rgba(100,80,115,.17);border-radius:999px;background:rgba(255,255,255,.75);color:#6f6276;font:inherit;font-size:12px}
+.lr-account-welcome-remind{display:flex;align-items:center;justify-content:center;gap:7px;margin-top:13px;color:#8e8492;font-size:10px}
+.lr-account-welcome-remind input{width:14px;height:14px;accent-color:#9d7eae}
+.lr-account-welcome-note{margin:13px 2px 0;color:#a197a7;text-align:center;font-size:9px;line-height:1.65}
+@keyframes lrAccountWelcomeFade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@media(max-height:700px){.lr-account-welcome{align-items:flex-start;padding-top:12px}.lr-account-welcome-sheet{max-height:calc(100dvh - 24px);padding-top:21px}.lr-account-welcome-mark{width:44px;height:44px;margin:10px auto}.lr-account-welcome-sheet h2{font-size:22px}}
 </style>
-<script src="./lr-account-auth-v1.js?v=1"></script>
+<script src="./lr-account-auth-v1.js?v=2"></script>
+<script src="./lr-account-startup-prompt-v1.js?v=1"></script>
 <script src="./lr-messaging-enhancements-v1.js?v=5"></script>
 
 <style id="lr-dream-fate-launcher-icon-v1">

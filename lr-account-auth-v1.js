@@ -11,11 +11,17 @@
   let auth = null, db = null, busy = false, observerBound = false, lastUser = null, initPromise = null;
 
   function feedback(message, type = '') {
-    const node = $('lrAccountFeedback'); if (!node) return;
-    node.textContent = String(message || '');
-    node.classList.remove('is-error', 'is-success');
-    if (type === 'error') node.classList.add('is-error');
-    if (type === 'success') node.classList.add('is-success');
+    const text = String(message || '');
+    ['lrAccountFeedback','lrStartupFeedback'].forEach((id) => {
+      const node = $(id); if (!node) return;
+      node.textContent = text;
+      node.classList.remove('is-error', 'is-success');
+      if (type === 'error') node.classList.add('is-error');
+      if (type === 'success') node.classList.add('is-success');
+    });
+    if (type === 'success' && (/^注册成功/.test(text) || /^登录成功/.test(text))) {
+      window.dispatchEvent(new CustomEvent('lr:account-auth-success'));
+    }
   }
   function friendlyError(error, action) {
     const code = String(error?.code || '');
@@ -173,5 +179,5 @@
     catch(error) { console.warn('[LOVE RECORD] account centre not connected',error); const status=$('lrIdentityStatus'); if (status) status.textContent='暂时无法连接账号服务'; feedback(error?.message||'Firebase 连接失败，请检查网络与配置。','error'); }
   }
   if (document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot,{once:true}); else boot();
-  window.LRAccountAuth={getCurrentUser:()=>auth?.currentUser||lastUser||null,refresh:async()=>{const ctx=await getFirebase();render(ctx.auth.currentUser);return ctx.auth.currentUser;},register:registerAccount,login:loginAccount,logout:logoutAccount};
+  window.LRAccountAuth={getCurrentUser:()=>auth?.currentUser||lastUser||null,refresh:async()=>{const ctx=await getFirebase();render(ctx.auth.currentUser);return ctx.auth.currentUser;},register:registerAccount,login:loginAccount,resetPassword,logout:logoutAccount};
 })();
