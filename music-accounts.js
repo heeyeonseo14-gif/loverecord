@@ -25,7 +25,7 @@ function setNeteaseStatus(label,connected=false){const status=$('musicNeteaseSta
 function openAccountsPanel(){const panel=$('musicAccountsPanel');if(!panel)return;const backdrop=$('musicAccountsBackdrop');if(backdrop)backdrop.hidden=false;panel.hidden=false;document.body.classList.add('music-accounts-open');$('musicAccountsClose')?.focus({preventScroll:true})}
 function closeAccountsPanel(){const panel=$('musicAccountsPanel'),backdrop=$('musicAccountsBackdrop');if(panel)panel.hidden=true;if(backdrop)backdrop.hidden=true;document.body.classList.remove('music-accounts-open');stopQrPolling()}
 function toggleAccountsPanel(){if($('musicAccountsPanel')?.hidden)openAccountsPanel();else closeAccountsPanel()}
-window.LRMusicAccounts={openPanel:openAccountsPanel,closePanel:closeAccountsPanel,togglePanel:toggleAccountsPanel};
+window.LRMusicAccounts={openPanel:openAccountsPanel,closePanel:closeAccountsPanel,togglePanel:toggleAccountsPanel,getNeteasePlayableUrl};
 
 // Spotify Authorization Code + PKCE.
 async function ensureAccessToken(forceRefresh=false){
@@ -89,6 +89,33 @@ async function neteaseJson(path,params={}){
  return data;
 }
 function apiData(data){return data?.data??data?.result??data??{}}
+async function getNeteasePlayableUrl(songId){
+ if(!neteaseRecord?.apiBase)throw new Error('请先在音乐账号设置中保存网易云 API 地址');
+ if(!neteaseRecord?.cookie)throw new Error('网易云登录状态已失效，请重新扫码登录');
+ const id=String(songId||'').trim();if(!/^\d+$/.test(id))throw new Error('网易云歌曲编号无效，请重新同步这首歌');
+ const cookie=[neteaseRecord.cookie,'os=pc'].filter(Boolean).join('; ');
+ let lastError=null;
+ for(const level of ['exhigh','higher','standard']){
+  try{
+   const result=await neteaseJson('/song/url/v1',{id,level,cookie});
+   const payload=apiData(result);
+   const item=Array.isArray(payload)?payload[0]:(Array.isArray(payload?.data)?payload.data[0]:(payload?.data||payload));
+   const url=String(item?.url||item?.urlInfo?.url||result?.url||'');
+   if(/^https?:\/\//i.test(url))return url;
+   lastError=new Error(item?.message||item?.msg||'网易云没有返回可播放音源');
+  }catch(error){lastError=error}
+ }
+ // Compatibility fallback for self-hosted API deployments that still expose the legacy route.
+ try{
+  const result=await neteaseJson('/song/url',{id,br:320000,cookie});
+  const payload=apiData(result);
+  const item=Array.isArray(payload)?payload[0]:(Array.isArray(payload?.data)?payload.data[0]:(payload?.data||payload));
+  const url=String(item?.url||item?.urlInfo?.url||result?.url||'');
+  if(/^https?:\/\//i.test(url))return url;
+  if(item?.message||item?.msg)lastError=new Error(item.message||item.msg);
+ }catch(error){lastError=error}
+ throw new Error(lastError?.message||'网易云没有返回可播放音源，歌曲可能受版权、会员或地区限制');
+}
 function showNeteaseQr(show){const box=$('musicNeteaseQr');if(box)box.hidden=!show}
 function stopQrPolling(){qrActive=false;if(qrPollTimer){clearTimeout(qrPollTimer);qrPollTimer=null}}
 function cookieFromQrResult(result){let value=result?.cookie||result?.cookies||result?.data?.cookie||result?.data?.cookies||'';if(Array.isArray(value))value=value.map(x=>typeof x==='string'?x:(x?.name&&x?.value?`${x.name}=${x.value}`:'')).filter(Boolean).join('; ');if(typeof value==='object'&&value!==null)value=Object.entries(value).map(([k,v])=>`${k}=${v}`).join('; ');return String(value||'').trim()}
