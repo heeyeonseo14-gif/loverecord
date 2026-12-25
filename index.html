@@ -1867,6 +1867,17 @@ body.dark-mode #music .music-provider-track-play.is-playing::before{color:#111}
 #music .music-fold-summary:focus-visible{outline:2px solid var(--music-muted);outline-offset:4px;border-radius:12px}
 @media(prefers-reduced-motion:no-preference){#music .music-fold-body{animation:lrMusicFoldIn .16s ease-out}@keyframes lrMusicFoldIn{from{opacity:.65;transform:translateY(-3px)}to{opacity:1;transform:translateY(0)}}}
 </style>
+
+<style id="lr-music-official-embed-style">
+#musicProviderPlayer[hidden]{display:none!important}
+#musicProviderPlayer{margin:0 8px 18px;padding:12px;border:1px solid var(--music-line,rgba(0,0,0,.12));border-radius:18px;background:var(--music-card,rgba(255,255,255,.86));overflow:hidden;box-sizing:border-box}
+#musicProviderPlayer .music-provider-embed-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 2px 10px;color:var(--music-text,#333);font-size:11px}
+#musicProviderPlayer .music-provider-embed-heading span{color:var(--music-muted,#888);font-size:10px;white-space:nowrap}
+#musicProviderPlayer iframe{display:block;width:100%;max-width:100%;border:0;border-radius:10px;background:#fff}
+#musicProviderPlayer .music-provider-embed-open{display:inline-block;margin-top:9px;color:var(--music-muted,#777);font-size:10px;text-decoration:underline;text-underline-offset:3px}
+#musicProviderPlayer .music-provider-embed-note{margin:7px 0 0;color:var(--music-muted,#888);font-size:9px;line-height:1.55}
+#musicPlaybackView.has-official-embed .music-progress-row,#musicPlaybackView.has-official-embed .music-controls,#musicPlaybackView.has-official-embed .music-volume{display:none!important}
+</style>
 </head>
 <body class="launcher-open">
 <div id="lrLockScreen" aria-hidden="true">
@@ -2211,6 +2222,7 @@ body.dark-mode #music .music-provider-track-play.is-playing::before{color:#111}
       <button id="musicRepeat" type="button" aria-label="循环播放">↻</button>
     </div>
     <div class="music-volume"><span>VOLUME</span><input id="musicVolume" type="range" min="0" max="1" step="0.01" value="0.85"></div>
+    <div id="musicProviderPlayer" class="music-provider-player" hidden></div>
 
     <section class="music-together-card our-listening-room">
       <div class="music-together-kicker">OUR LISTENING ROOM</div>
@@ -4431,7 +4443,7 @@ if(!window.__loveRecordGlobalActionsBound){window.__loveRecordGlobalActionsBound
 
 // APP settings module removed. Installation remains available through the browser's native menu.
  
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=51',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=52',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
 
 // Explicitly selected background context provider. Only text/profile fields are exported.
 window.__LOVE_RECORD_GET_BACKGROUND_CONTEXT = async (options = {}) => {
@@ -4537,7 +4549,7 @@ if(loveIntro){
   <script src="./chat-ux-v13.js?v=107"></script>
   
   <script src="./chat-css-unify.js?v=21"></script>
-  <script src="./music.js?v=119"></script>
+  <script src="./music.js?v=121"></script>
   <script src="./music-accounts.js?v=6"></script>
 
 <script>
