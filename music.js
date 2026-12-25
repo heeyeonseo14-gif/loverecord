@@ -3,6 +3,9 @@
 const DB='love-record-music-v1',STORE='tracks',META='meta';
 const SOURCES=['netease','tencent','kugou','kuwo','baidu'];
 const METING_SOURCES=new Set([...SOURCES,'all']);
+// Restore the original GD Studio route for the sources used by the first working music version.
+// Aggregate search remains available for the newer providers; NetEase playback tries the original route first.
+const LEGACY_GD_SOURCES=new Set(['netease','joox','bilibili']);
 // Query-parameter template only; apiJson routes independent providers to /api/aggregate.
 const MUSIC_API='https://music-api.gdstudio.xyz/api.php';
 // Shared LOVE RECORD music proxy. Change this single constant only when the developer migrates the service.
@@ -226,7 +229,8 @@ async function apiJson(url,options={}){
  // the Vercel resolver more time than a normal search request.
  const timeoutMs=Number(options.timeoutMs)||(action==='url'?28000:20000);
  const requestedSource=String(original.searchParams.get('source')||'netease').toLowerCase();
- const target=new URL(METING_SOURCES.has(requestedSource)?MUSIC_AGGREGATE_API:MUSIC_PROXY_API);
+ const defaultEndpoint=LEGACY_GD_SOURCES.has(requestedSource)?MUSIC_PROXY_API:(METING_SOURCES.has(requestedSource)?MUSIC_AGGREGATE_API:MUSIC_PROXY_API);
+ const target=new URL(options.endpoint||defaultEndpoint);
  target.searchParams.set('action',action);
  for(const key of ['source','name','count','pages','id','br','title','artist']){
   const value=original.searchParams.get(key);
@@ -312,28 +316,73 @@ async function rememberResolvedOnlineUrl(track, playableUrl){
  if(saved){saved.url=playableUrl;saved.urlResolvedAt=resolvedAt;try{await put(saved)}catch(e){console.warn('[LOVE RECORD MUSIC] playable URL cache save skipped:',e)}}
 }
 
-async function resolveOnline(t){
- const resolvedAt=Number(t.urlResolvedAt||0);
- if(t.url&&/^https?:\/\//i.test(t.url)&&resolvedAt>0&&Date.now()-resolvedAt<=15000)return t.url;
- const trackId=String(t.source||'').toLowerCase()==='kugou'?(t.remoteId||t.id):(t.remoteUrlId||t.url_id||t.remoteId||t.id);
- if(!trackId)throw new Error('缺少歌曲编号，请重新搜索后再试');
+function extractOnlinePlayableUrl(data){
+ return data?.url||data?.data?.url||data?.data?.play_url||data?.music_url||data?.data?.music_url||(typeof data==='string'?data:'');
+}
+function buildOnlineResolveRequest(t,id,bitrate){
  const u=new URL(MUSIC_API);
  u.searchParams.set('types','url');
  u.searchParams.set('source',t.source||'netease');
- u.searchParams.set('id',trackId);
- u.searchParams.set('br','320');
+ u.searchParams.set('id',String(id));
+ u.searchParams.set('br',String(bitrate));
  if(t.title)u.searchParams.set('title',t.title);
  if(t.artist)u.searchParams.set('artist',t.artist);
- const data=await apiJson(u.toString());
- const playableUrl=data?.url||data?.data?.url||data?.data?.play_url||data?.music_url||data?.data?.music_url||(typeof data==='string'?data:'');
- if(!playableUrl||!/^https?:\/\//i.test(playableUrl))throw new Error('音乐平台没有返回有效播放地址');
- const resolvedSource=String(data?.source||'');
- if(data?.fallback&&resolvedSource){
-  const providerNames={netease:'网易云',tencent:'QQ 音乐',kugou:'酷狗',kuwo:'酷我',baidu:'百度'};
-  toast('原平台暂时无法播放，已自动切换到'+(providerNames[resolvedSource]||resolvedSource)+' ♡');
-  t.playbackSource=resolvedSource;
+ return u.toString();
+}
+async function resolveOnline(t){
+ const resolvedAt=Number(t.urlResolvedAt||0);
+ if(t.url&&/^https?:\/\//i.test(t.url)&&resolvedAt>0&&Date.now()-resolvedAt<=15000)return t.url;
+ const source=String(t.source||'netease').toLowerCase();
+ const diagnostics=[];
+
+ // Restore the original playback contract first: GD Studio uses the track's
+ // primary ID and supports the original five quality levels.
+ if(LEGACY_GD_SOURCES.has(source)){
+  const legacyId=String(t.remoteId||t.id||'').trim();
+  if(!legacyId)throw new Error('缺少歌曲编号，请重新搜索后再试');
+  for(const bitrate of ['320','192','128','740','999']){
+   try{
+    const data=await apiJson(buildOnlineResolveRequest(t,legacyId,bitrate),{endpoint:MUSIC_PROXY_API,timeoutMs:22000,retries:0});
+    const playableUrl=extractOnlinePlayableUrl(data);
+    if(playableUrl&&/^https?:\/\//i.test(playableUrl))return playableUrl;
+    diagnostics.push('GD Studio '+bitrate+' 音质未返回播放地址');
+   }catch(error){
+    diagnostics.push('GD Studio '+(error?.status?'HTTP '+error.status+'：':'')+(error?.message||'请求失败'));
+    // A blocked HTML/403 response will not be fixed by trying another bitrate.
+    if([400,401,403,404,429].includes(Number(error?.status))||/HTML|验证页|数据格式无法识别/i.test(String(error?.message||'')))break;
+   }
+  }
  }
- return playableUrl;
+
+ // Newer aggregate providers use their provider-specific url_id. For NetEase,
+ // this is a fallback only after the original playback route has been tried.
+ if(source==='netease'||!LEGACY_GD_SOURCES.has(source)){
+  const aggregateIds=source==='kugou'
+   ?[t.remoteId||t.id]
+   :[t.remoteUrlId||t.url_id,t.remoteId||t.id];
+  const uniqueIds=[...new Set(aggregateIds.map(value=>String(value||'').trim()).filter(Boolean))];
+  for(const id of uniqueIds){
+   try{
+    const data=await apiJson(buildOnlineResolveRequest(t,id,320),{endpoint:MUSIC_AGGREGATE_API,timeoutMs:28000,retries:0});
+    const playableUrl=extractOnlinePlayableUrl(data);
+    if(playableUrl&&/^https?:\/\//i.test(playableUrl)){
+     const resolvedSource=String(data?.source||'');
+     if(data?.fallback&&resolvedSource){
+      const providerNames={netease:'网易云',tencent:'QQ 音乐',kugou:'酷狗',kuwo:'酷我',baidu:'百度'};
+      toast('原平台暂时无法播放，已自动切换到'+(providerNames[resolvedSource]||resolvedSource)+' ♡');
+      t.playbackSource=resolvedSource;
+     }
+     return playableUrl;
+    }
+    diagnostics.push('聚合解析没有返回有效播放地址');
+   }catch(error){
+    diagnostics.push('聚合解析'+(error?.status?'HTTP '+error.status+'：':'：')+(error?.message||'请求失败'));
+    if(Number(error?.status)===429)throw error;
+   }
+  }
+ }
+
+ throw new Error('没有取得有效音源。'+diagnostics.slice(0,4).join('；'));
 }
 async function playTrack(t){
  const requestId=++playRequestId;
