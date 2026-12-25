@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate, max-age=0">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta name="theme-color" content="#f7f1fa">
+  <title>LOVE RECORD · 邮箱验证</title>
+  <style>
+    :root{color-scheme:light;--ink:#3b3141;--muted:#8d8195;--line:rgba(117,91,132,.16);--accent:#a786b9;--accent-dark:#80618f;--paper:#fff;--soft:#f5eff8;--danger:#a64d55;--success:#4d8062}
+    *{box-sizing:border-box}html,body{min-height:100%;margin:0}body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:radial-gradient(circle at 20% 8%,#eee0f4 0,transparent 38%),radial-gradient(circle at 90% 85%,#e6dced 0,transparent 35%),linear-gradient(145deg,#faf7fb,#eee7f2);display:grid;place-items:center;padding:22px 16px calc(22px + env(safe-area-inset-bottom))}
+    .sheet{width:min(100%,460px);padding:30px 24px 24px;border:1px solid rgba(255,255,255,.95);border-radius:28px;background:rgba(255,255,255,.93);box-shadow:0 22px 70px rgba(50,34,61,.15)}
+    .eyebrow{text-align:center;letter-spacing:.25em;font:10px Georgia,serif;color:#9b8aa4}.mark{width:54px;height:54px;margin:17px auto 13px;display:grid;place-items:center;border-radius:19px;background:linear-gradient(145deg,#d9c2e5,#9e7aaf);color:white;font:31px Georgia,serif;box-shadow:0 8px 22px rgba(155,123,174,.22)}
+    h1{margin:0;text-align:center;font:400 25px/1.35 Georgia,"Noto Serif SC",serif} .sub{margin:9px 0 22px;text-align:center;color:var(--muted);font-size:12px;line-height:1.7}
+    .status{margin:14px 0;padding:15px;border-radius:15px;background:var(--soft);color:#716578;font-size:13px;line-height:1.75;overflow-wrap:anywhere}.status.error{background:#fbefef;color:var(--danger)}.status.success{background:#edf6ef;color:var(--success)}
+    .detail{margin:9px 0 16px;color:#827688;font-size:12px;text-align:center;overflow-wrap:anywhere}
+    label{display:block;margin:13px 2px 6px;color:#786d7f;font-size:12px}input{width:100%;height:48px;padding:0 14px;border:1px solid var(--line);border-radius:14px;background:#fff;color:var(--ink);font:inherit;font-size:14px;outline:none}input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(167,134,185,.14)}
+    button,.return{display:flex;width:100%;min-height:48px;align-items:center;justify-content:center;margin-top:14px;padding:11px 16px;border:0;border-radius:999px;background:var(--accent-dark);color:#fff;text-decoration:none;font:inherit;font-size:13px;cursor:pointer}button:disabled{opacity:.55;cursor:wait}.secondary{margin-top:9px;border:1px solid var(--line);background:#fff;color:#716578}
+    .small{margin:17px 3px 0;color:#a096a7;text-align:center;font-size:10px;line-height:1.7}.hidden{display:none!important}
+  </style>
+</head>
+<body>
+  <main class="sheet" aria-labelledby="title">
+    <div class="eyebrow">LOVE RECORD · ACCOUNT SECURITY</div>
+    <div class="mark" aria-hidden="true">♡</div>
+    <h1 id="title">确认你的邮箱</h1>
+    <p class="sub" id="subtitle">再按一次确认按钮，完成邮箱验证。</p>
+    <div id="status" class="status" role="status" aria-live="polite">正在检查验证链接…</div>
+    <div id="emailDetail" class="detail"></div>
+    <section id="verifySection" class="hidden">
+      <button id="confirmAction" type="button">确认验证邮箱 ♡</button>
+    </section>
+    <section id="resetSection" class="hidden">
+      <label for="newPassword">设置新密码（至少 6 位）</label>
+      <input id="newPassword" type="password" autocomplete="new-password" placeholder="输入新密码">
+      <label for="confirmPassword">再次输入新密码</label>
+      <input id="confirmPassword" type="password" autocomplete="new-password" placeholder="确认新密码">
+      <button id="confirmReset" type="button">确认重置密码</button>
+    </section>
+    <a id="returnLink" class="return hidden" href="./index.html">返回 LOVE RECORD</a>
+    <p class="small">为了避免邮箱服务的自动安全扫描提前使用一次性链接，请在此页面亲自点击确认按钮。LOVE RECORD 不会在页面打开时自动消耗验证链接。</p>
+  </main>
+  <script src="./firebase-config.js?v=10"></script>
+  <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth-compat.js"></script>
+  <script>
+  (() => {
+    'use strict';
+    const $ = id => document.getElementById(id);
+    const params = new URLSearchParams(location.search);
+    const mode = params.get('mode') || '';
+    const code = params.get('oobCode') || '';
+    const apiKey = params.get('apiKey') || '';
+    const continueUrl = params.get('continueUrl') || '';
+    const config = window.LR_FIREBASE_CONFIG || {};
+    let auth = null, accountEmail = '';
+
+    function status(message, type='') {
+      const node = $('status'); node.textContent = message;
+      node.className = 'status' + (type ? ' ' + type : '');
+    }
+    function safeReturnUrl() {
+      const fallback = new URL('./index.html', location.href).href;
+      if (!continueUrl) return fallback;
+      try {
+        const target = new URL(continueUrl, location.href);
+        if (target.origin === location.origin && /^https?:$/.test(target.protocol)) return target.href;
+      } catch {}
+      return fallback;
+    }
+    function done(message) {
+      status(message, 'success');
+      $('verifySection').classList.add('hidden'); $('resetSection').classList.add('hidden');
+      $('returnLink').href = safeReturnUrl(); $('returnLink').classList.remove('hidden');
+      $('subtitle').textContent = '操作已经完成，可以返回 LOVE RECORD 继续使用。';
+    }
+    function invalidMessage(error) {
+      const code = String(error?.code || '');
+      if (code === 'auth/expired-action-code' || code === 'auth/invalid-action-code') {
+        return '这条验证链接已过期或已被使用。若你是第一次点击就看到此提示，可能是邮箱安全扫描提前访问了一次性链接。请回到 LOVE RECORD，刷新验证状态；若仍未验证，再发送一封新邮件。';
+      }
+      if (code === 'auth/unauthorized-continue-uri' || code === 'auth/invalid-continue-uri') return '返回地址尚未加入 Firebase 授权网域。请管理员检查 Authentication → Settings → Authorized domains。';
+      if (code === 'auth/network-request-failed') return '网络连接失败。请切换稳定网络后重试。';
+      return '链接暂时无法处理：' + (error?.message || '请回到 LOVE RECORD 重新发送邮件。');
+    }
+    async function init() {
+      if (!config.apiKey || !config.projectId || !config.authDomain) throw new Error('LOVE RECORD Firebase 配置不完整。');
+      if (apiKey && apiKey !== config.apiKey) throw new Error('验证链接不属于当前 LOVE RECORD 项目，请重新发送验证邮件。');
+      if (!code) throw new Error('验证链接缺少一次性代码。请回到 LOVE RECORD 重新发送邮件。');
+      if (!window.firebase?.apps?.length) window.firebase.initializeApp(config);
+      auth = window.firebase.auth();
+      if (mode === 'verifyEmail') {
+        const info = await auth.checkActionCode(code); // Validates only; does NOT consume the one-time code.
+        accountEmail = info?.data?.email || '';
+        $('title').textContent = '确认你的邮箱';
+        $('subtitle').textContent = '请确认这是你本人申请的 LOVE RECORD 邮箱验证。';
+        $('emailDetail').textContent = accountEmail ? '待验证邮箱：' + accountEmail : '';
+        $('verifySection').classList.remove('hidden');
+        $('confirmAction').addEventListener('click', async () => {
+          const button = $('confirmAction'); button.disabled = true; button.textContent = '正在验证…';
+          try { await auth.applyActionCode(code); done('邮箱验证成功！你的 LOVE RECORD 账号已经完成邮箱验证。'); }
+          catch (error) { status(invalidMessage(error), 'error'); button.disabled = false; button.textContent = '重新尝试验证'; }
+        });
+        status('验证链接有效。请点击下方按钮完成验证。');
+        return;
+      }
+      if (mode === 'resetPassword') {
+        accountEmail = await auth.verifyPasswordResetCode(code); // Checks validity without consuming the code.
+        $('title').textContent = '重置登录密码'; $('subtitle').textContent = '为你的 LOVE RECORD 账号设置一个新密码。';
+        $('emailDetail').textContent = '账号邮箱：' + accountEmail; $('resetSection').classList.remove('hidden');
+        $('confirmReset').addEventListener('click', async () => {
+          const a = $('newPassword').value, b = $('confirmPassword').value, button = $('confirmReset');
+          if (a.length < 6) return status('密码至少需要 6 位。', 'error');
+          if (a !== b) return status('两次输入的密码不一致。', 'error');
+          button.disabled = true; button.textContent = '正在保存…';
+          try { await auth.confirmPasswordReset(code, a); done('密码重置成功！请返回 LOVE RECORD，使用新密码登录。'); }
+          catch (error) { status(invalidMessage(error), 'error'); button.disabled = false; button.textContent = '重新确认'; }
+        });
+        status('重置链接有效。请输入并确认新密码。');
+        return;
+      }
+      if (mode === 'recoverEmail') {
+        const info = await auth.checkActionCode(code); accountEmail = info?.data?.email || '';
+        $('title').textContent = '恢复账号邮箱'; $('subtitle').textContent = '确认恢复之前使用的邮箱地址。';
+        $('emailDetail').textContent = accountEmail ? '待恢复邮箱：' + accountEmail : '';
+        $('verifySection').classList.remove('hidden'); $('confirmAction').textContent = '确认恢复邮箱';
+        $('confirmAction').addEventListener('click', async () => {
+          const button = $('confirmAction'); button.disabled = true; button.textContent = '正在处理…';
+          try { await auth.applyActionCode(code); done('邮箱恢复成功。请返回 LOVE RECORD 重新登录。'); }
+          catch (error) { status(invalidMessage(error), 'error'); button.disabled = false; button.textContent = '重新尝试'; }
+        });
+        status('恢复链接有效。点击按钮后才会执行恢复。'); return;
+      }
+      throw new Error('不支持的邮件操作类型。请回到 LOVE RECORD 重新发起操作。');
+    }
+    init().catch(error => { console.error('[LOVE RECORD] email action handler:', error); status(invalidMessage(error), 'error'); $('subtitle').textContent = '请返回 LOVE RECORD 重新发送一封新的邮件。'; $('returnLink').href = safeReturnUrl(); $('returnLink').classList.remove('hidden'); });
+  })();
+  </script>
+</body>
+</html>

@@ -2572,6 +2572,7 @@ body.music-accounts-open{overflow:hidden!important}
           <button class="btn primary" id="lrAccountRegister" type="button">注册并绑定当前游客</button>
           <button class="btn" id="lrAccountLogin" type="button">登录已有账号</button>
           <button class="btn" id="lrAccountResetPassword" type="button">忘记密码</button>
+          <button class="btn" id="lrAccountRefreshVerify" type="button" hidden>刷新验证状态</button>
           <button class="btn" id="lrAccountResendVerify" type="button" hidden>重新发送验证邮件</button>
           <button class="btn" id="lrAccountLogout" type="button" hidden>退出账号（切换游客）</button>
         </div>
@@ -4921,7 +4922,7 @@ body.lr-account-prompt-open{overflow:hidden!important;touch-action:none}.lr-acco
 @keyframes lrAccountWelcomeFade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 @media(max-height:700px){.lr-account-welcome{align-items:flex-start;padding-top:12px}.lr-account-welcome-sheet{max-height:calc(100dvh - 24px);padding-top:21px}.lr-account-welcome-mark{width:44px;height:44px;margin:10px auto}.lr-account-welcome-sheet h2{font-size:22px}}
 </style>
-<script src="./lr-account-auth-v1.js?v=2"></script>
+<script src="./lr-account-auth-v1.js?v=3"></script>
 <script src="./lr-account-startup-prompt-v1.js?v=1"></script>
 <script src="./lr-messaging-enhancements-v1.js?v=5"></script>
 
