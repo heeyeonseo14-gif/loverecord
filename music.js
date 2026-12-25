@@ -161,7 +161,7 @@ function renderAccountProviderGroups(){
    row.append(meta,play);list.append(row);
   });
   const note=document.createElement('div');note.className='music-provider-track-count-note';
-  note.textContent=provider==='spotify'?'使用 Spotify Premium 在 LOVE RECORD 内完整播放。':'歌曲通过已连接的网易云账号获取音频，并由 LOVE RECORD 播放器播放。';
+  note.textContent=provider==='spotify'?'使用 Spotify Premium 在 LOVE RECORD 内完整播放。':'使用 LOVE RECORD 内置 GD Studio 网易云线路获取音源，无需登录；个别歌曲可能受上游版权或可用性限制。';
   list.append(note);
  });
 }
@@ -338,11 +338,13 @@ async function playTrack(t){
    setButtons();await loadLyricsForCurrent();return;
   }
   if(current.kind==='account'&&current.provider==='netease'){
-   if(!window.LRMusicAccounts?.getNeteasePlayableUrl)throw new Error('网易云播放模块尚未准备好，请刷新页面后重试');
-   toast('正在获取网易云播放地址……');
-   const playableUrl=await window.LRMusicAccounts.getNeteasePlayableUrl(current.remoteId||current.id);
+   // Old NetEase favorites already imported into My Library remain playable
+   // without a NetEase account by resolving their track IDs through GD Studio.
+   toast('正在通过内置网易云线路获取播放地址……');
+   const trackId=current.remoteId||current.id;
+   const playableUrl=await resolveOnline({...current,kind:'online',source:'netease',id:trackId,remoteId:trackId,url:current.url||'',urlResolvedAt:Number(current.urlResolvedAt||0)});
    if(requestId!==playRequestId)return;
-   current.playUrl=playableUrl;current.playUrlResolvedAt=Date.now();
+   current.url=playableUrl;current.urlResolvedAt=Date.now();
    audio.removeAttribute('crossorigin');audio.src=playableUrl;
   }else if(current.kind!=='online'){
    if(!current.blob)throw new Error('本地音频文件没有读取到，请重新上传这首歌');
@@ -386,10 +388,10 @@ function toggle(){
  if(!current){if(tracks[0])playTrack(tracks[0].kind==='online'?tracks[0]:{...tracks[0],kind:'local'});else if(queue.length)next();else toast('请先添加或搜索歌曲');return}
  if(audio.paused){
   const expiredOnline=current.kind==='online'&&(!audio.src||!current.url||Date.now()-Number(current.urlResolvedAt||0)>15000);
-  const expiredNetease=current.kind==='account'&&current.provider==='netease'&&(!current.playUrl||Date.now()-Number(current.playUrlResolvedAt||0)>10*60*1000);
+  const expiredNetease=current.kind==='account'&&current.provider==='netease'&&(!current.url||Date.now()-Number(current.urlResolvedAt||0)>15000);
   if(expiredOnline||expiredNetease){playTrack(current);return}
   audio.play().then(setButtons).catch(error=>{
-   if((current?.kind==='online'&&(audio.error?.code===4||error?.name==='NotSupportedError'))||expiredNetease){current.url='';current.urlResolvedAt=0;audio.removeAttribute('src');playTrack(current)}
+   if((current?.kind==='online'&&(audio.error?.code===4||error?.name==='NotSupportedError'))||(current?.kind==='account'&&current.provider==='netease'&&(audio.error?.code===4||error?.name==='NotSupportedError'))||expiredNetease){current.url='';current.urlResolvedAt=0;audio.removeAttribute('src');playTrack(current)}
    else if(error?.name==='NotAllowedError')toast('浏览器需要确认播放，请再点一次播放键');
    else toast('播放失败：'+(error?.message||'请稍后重试'));
   });

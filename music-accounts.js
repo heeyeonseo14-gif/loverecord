@@ -1,12 +1,12 @@
-/* LOVE RECORD MUSIC ACCOUNTS · Spotify PKCE + NetEase QR login (self-hosted community API) */
+/* LOVE RECORD MUSIC ACCOUNTS · Spotify PKCE + Web Playback SDK */
 (()=>{'use strict';
-const DB_NAME='lr-music-accounts-v1',STORE='providers',SPOTIFY='spotify',NETEASE='netease';
+const DB_NAME='lr-music-accounts-v1',STORE='providers',SPOTIFY='spotify';
 const SPOTIFY_AUTHORIZE='https://accounts.spotify.com/authorize';
 const SPOTIFY_TOKEN='https://accounts.spotify.com/api/token';
 const SPOTIFY_API='https://api.spotify.com/v1';
 const SCOPES=['user-read-private','playlist-read-private','playlist-read-collaborative','user-library-read','streaming','user-read-playback-state','user-modify-playback-state'];
 const $=id=>document.getElementById(id);
-let db=null,spotifyRecord=null,neteaseRecord=null,playlistCache=new Map(),qrPollTimer=null,qrKey='',qrActive=false,spotifyPlayer=null,spotifyDeviceId='',spotifySdkPromise=null,spotifyPlayerPromise=null,spotifyProgressTimer=null;
+let db=null,spotifyRecord=null,playlistCache=new Map(),spotifyPlayer=null,spotifyDeviceId='',spotifySdkPromise=null,spotifyPlayerPromise=null,spotifyProgressTimer=null;
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
 function toast(message){const node=$('musicToast');if(node){node.textContent=message;node.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>node.classList.remove('show'),3400)}else alert(message)}
 function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains(STORE))req.result.createObjectStore(STORE,{keyPath:'id'})};req.onsuccess=()=>{db=req.result;resolve(db)};req.onerror=()=>reject(req.error||new Error('账号储存初始化失败'))})}
@@ -21,11 +21,10 @@ function openExternal(url){if(!url)return;const a=document.createElement('a');a.
 function spotifyLink(id,type='track'){return `https://open.spotify.com/${type}/${encodeURIComponent(id)}`}
 function showSetup(show=true){const box=$('musicSpotifySetup');if(box)box.hidden=!show;if(show){const input=$('musicSpotifyClientId');if(input&&spotifyRecord?.clientId)input.value=spotifyRecord.clientId;const uri=$('musicSpotifyRedirect');if(uri)uri.textContent=redirectUri()}}
 function setSpotifyStatus(label,connected=false){const status=$('musicSpotifyStatus');if(status){status.textContent=label;status.classList.toggle('is-connected',connected)}}
-function setNeteaseStatus(label,connected=false){const status=$('musicNeteaseStatus');if(status){status.textContent=label;status.classList.toggle('is-connected',connected);status.classList.toggle('is-pending',!connected)}}
 function openAccountsPanel(){const panel=$('musicAccountsPanel');if(!panel)return;const backdrop=$('musicAccountsBackdrop');if(backdrop)backdrop.hidden=false;panel.hidden=false;document.body.classList.add('music-accounts-open');$('musicAccountsClose')?.focus({preventScroll:true})}
-function closeAccountsPanel(){const panel=$('musicAccountsPanel'),backdrop=$('musicAccountsBackdrop');if(panel)panel.hidden=true;if(backdrop)backdrop.hidden=true;document.body.classList.remove('music-accounts-open');stopQrPolling()}
+function closeAccountsPanel(){const panel=$('musicAccountsPanel'),backdrop=$('musicAccountsBackdrop');if(panel)panel.hidden=true;if(backdrop)backdrop.hidden=true;document.body.classList.remove('music-accounts-open')}
 function toggleAccountsPanel(){if($('musicAccountsPanel')?.hidden)openAccountsPanel();else closeAccountsPanel()}
-window.LRMusicAccounts={openPanel:openAccountsPanel,closePanel:closeAccountsPanel,togglePanel:toggleAccountsPanel,getNeteasePlayableUrl,playSpotifyTrack,toggleSpotifyPlayback,pauseSpotifyPlayback,resumeSpotifyPlayback,previousSpotifyTrack,nextSpotifyTrack,seekSpotify,volumeSpotify,getSpotifyState,activateSpotifyElement};
+window.LRMusicAccounts={openPanel:openAccountsPanel,closePanel:closeAccountsPanel,togglePanel:toggleAccountsPanel,playSpotifyTrack,toggleSpotifyPlayback,pauseSpotifyPlayback,resumeSpotifyPlayback,previousSpotifyTrack,nextSpotifyTrack,seekSpotify,volumeSpotify,getSpotifyState,activateSpotifyElement};
 
 // Spotify Authorization Code + PKCE.
 async function ensureAccessToken(forceRefresh=false){
@@ -153,118 +152,11 @@ function renderSpotify(){
  const setup=$('musicSpotifySetup');if(setup)setup.hidden=true;
 }
 
-// NetEase QR login through the existing LOVE RECORD Music Vercel proxy.
-// The account cookie is sent only to this first-party project endpoint and stored locally in IndexedDB.
-const NETEASE_ENDPOINT='https://love-record-music-proxy.vercel.app/api/netease';
-function setNeteaseApiSetup(show=false){const box=$('musicNeteaseSetup');if(box)box.hidden=true;const button=$('musicNeteaseConfigure');if(button)button.hidden=true}
-async function neteaseJson(action,params={}){
- const payload={action,...params};
- if(!Object.prototype.hasOwnProperty.call(payload,'cookie'))payload.cookie=neteaseRecord?.cookie||neteaseRecord?.sessionCookie||'';
- let response;
- try{
-  response=await fetch(NETEASE_ENDPOINT,{method:'POST',mode:'cors',credentials:'omit',cache:'no-store',headers:{'Accept':'application/json','Content-Type':'application/json'},body:JSON.stringify(payload)});
- }catch(error){throw new Error('无法连接 LOVE RECORD 网易云服务，请检查网络或稍后重试')}
- const text=await response.text();let data;
- try{data=JSON.parse(text)}catch{throw new Error(`网易云服务返回非 JSON（HTTP ${response.status}）`)}
- if(data?.__lrCookie){neteaseRecord={...(neteaseRecord||{id:NETEASE}),sessionCookie:String(data.__lrCookie)};await saveProvider(neteaseRecord)}
- if(!response.ok){
-  if(response.status===404||response.status===405)throw new Error('网易云后台接口尚未部署：请先把 api/netease.js 添加到现有 Music Vercel 项目并重新部署');
-  throw new Error(data?.message||`网易云服务 HTTP ${response.status}`)
- }
- return data;
-}
-function apiData(data){return data?.data??data?.result??data??{}}
-function showNeteaseQr(show){const box=$('musicNeteaseQr');if(box)box.hidden=!show}
-function stopQrPolling(){qrActive=false;if(qrPollTimer){clearTimeout(qrPollTimer);qrPollTimer=null}}
-function cookieFromQrResult(result){let value=result?.cookie||result?.cookies||result?.__lrCookie||result?.data?.cookie||result?.data?.cookies||'';if(Array.isArray(value))value=value.map(x=>typeof x==='string'?x:(x?.name&&x?.value?`${x.name}=${x.value}`:'')).filter(Boolean).join('; ');if(typeof value==='object'&&value!==null)value=Object.entries(value).map(([k,v])=>`${k}=${v}`).join('; ');return String(value||'').trim()}
-function loadQrCodeLibrary(){
- if(window.QRCode)return Promise.resolve();
- if(window.__LR_QRCODE_LOADING)return window.__LR_QRCODE_LOADING;
- window.__LR_QRCODE_LOADING=new Promise((resolve,reject)=>{
-  const script=document.createElement('script');script.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';script.async=true;script.referrerPolicy='no-referrer';
-  script.onload=()=>window.QRCode?resolve():reject(new Error('二维码组件加载失败'));
-  script.onerror=()=>reject(new Error('二维码组件加载失败，请检查网络后重试'));
-  document.head.appendChild(script);
- });
- return window.__LR_QRCODE_LOADING;
-}
-async function renderNeteaseQr(qrurl){
- await loadQrCodeLibrary();
- const holder=document.createElement('div');holder.style.cssText='position:absolute;left:-99999px;top:-99999px;width:300px;height:300px';document.body.appendChild(holder);
- try{
-  new QRCode(holder,{text:qrurl,width:300,height:300,colorDark:'#111111',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});
-  await new Promise(resolve=>setTimeout(resolve,80));
-  const canvas=holder.querySelector('canvas'),renderedImage=holder.querySelector('img');
-  const image=$('musicNeteaseQrImage');
-  if(canvas)image.src=canvas.toDataURL('image/png');
-  else if(renderedImage?.src)image.src=renderedImage.src;
-  else throw new Error('二维码生成失败，请刷新重试');
-  image.alt='网易云扫码登录二维码';
- }finally{holder.remove()}
-}
-async function startNeteaseQr(){
- stopQrPolling();showNeteaseQr(true);$('musicNeteaseQrStatus').textContent='正在连接网易云并生成二维码…';$('musicNeteaseQrImage').removeAttribute('src');
- try{
-  const keyResp=await neteaseJson('qr-key');const keyData=apiData(keyResp);qrKey=String(keyData.unikey||keyData.key||keyResp.unikey||'');if(!qrKey)throw new Error(keyResp.message||'没有取得二维码 Key');
-  const qrResp=await neteaseJson('qr-create',{key:qrKey});const qrData=apiData(qrResp);const qrurl=String(qrData.qrurl||qrData.url||qrResp.qrurl||qrResp.url||'');if(!qrurl)throw new Error(qrResp.message||'网易云没有返回二维码链接');
-  await renderNeteaseQr(qrurl);
-  $('musicNeteaseQrStatus').textContent='请使用网易云音乐 App 扫描二维码';qrActive=true;let checks=0;
-  const poll=async()=>{if(!qrActive)return;checks++;try{
-    const result=await neteaseJson('qr-check',{key:qrKey});const status=Number(result.code??result.data?.code??apiData(result).code??0);
-    if(status===803){stopQrPolling();const cookie=cookieFromQrResult(result)||neteaseRecord?.sessionCookie||'';if(!cookie)throw new Error('网易云已确认登录，但没有取得登录凭证，请刷新二维码重试');neteaseRecord={...(neteaseRecord||{id:NETEASE}),cookie,sessionCookie:cookie,connectedAt:Date.now()};await saveProvider(neteaseRecord);await loadNeteaseProfile();$('musicNeteaseQrStatus').textContent='登录成功！现在可以同步歌曲了。';toast('网易云扫码登录成功');return}
-    if(status===800){stopQrPolling();$('musicNeteaseQrStatus').textContent='二维码已过期，请点击刷新二维码。';return}
-    $('musicNeteaseQrStatus').textContent=status===802?'已扫码，请在网易云 App 确认登录…':'等待使用网易云 App 扫码…';
-   }catch(error){$('musicNeteaseQrStatus').textContent='检查登录状态失败：'+error.message;if(checks>4){stopQrPolling();return}}
-   if(qrActive&&checks<90)qrPollTimer=setTimeout(poll,2500);else if(qrActive){stopQrPolling();$('musicNeteaseQrStatus').textContent='二维码等待超时，请刷新二维码。'}
-  };qrPollTimer=setTimeout(poll,1800);
- }catch(error){stopQrPolling();$('musicNeteaseQrStatus').textContent='二维码生成失败：'+error.message;toast('网易云扫码初始化失败：'+error.message)}
-}
-async function loadNeteaseProfile(){
- if(!neteaseRecord?.cookie)throw new Error('网易云尚未登录');
- let data=await neteaseJson('login-status',{cookie:neteaseRecord.cookie||neteaseRecord.sessionCookie});let d=apiData(data);let profile=d.profile||d.account?.profile||data.profile||null;
- if(!profile?.userId){const fallback=await neteaseJson('user-account',{cookie:neteaseRecord.cookie||neteaseRecord.sessionCookie});const f=apiData(fallback);profile=f.profile||f.account?.profile||fallback.profile||null}
- if(!profile?.userId)throw new Error('登录成功，但 API 没有返回用户 ID；请确认网易云 API 版本');
- neteaseRecord={...neteaseRecord,profile:{userId:String(profile.userId),nickname:profile.nickname||profile.name||'网易云用户'},validatedAt:Date.now()};await saveProvider(neteaseRecord);renderNetease();return neteaseRecord.profile;
-}
-function normalizeNeteaseSong(song){const id=String(song?.id||song?.songId||'');if(!id)return null;return {id,name:song.name||song.title||'未知歌曲',artist:(song.ar||song.artists||[]).map(x=>x.name||x).filter(Boolean).join(' / '),album:song.al?.name||song.album?.name||'',image:song.al?.picUrl||song.album?.picUrl||'',url:`https://music.163.com/song?id=${encodeURIComponent(id)}`}}
-async function getNeteaseLikedTracks(){
- const uid=neteaseRecord?.profile?.userId;if(!uid||!neteaseRecord?.cookie)throw new Error('网易云账号未连接');
- const liked=await neteaseJson('likelist',{uid,cookie:neteaseRecord.cookie||neteaseRecord.sessionCookie});const likedData=apiData(liked);let ids=Array.isArray(likedData)?likedData:(likedData.ids||liked.ids||likedData.list||[]);
- ids=Array.isArray(ids)?ids.map(x=>String(typeof x==='object'?x.id:x)).filter(Boolean):[];if(!ids.length)throw new Error('未读取到「我喜欢的音乐」歌曲 ID，请确认 API 权限和登录状态');
- const songs=[];for(let i=0;i<Math.min(ids.length,600);i+=100){const chunk=ids.slice(i,i+100);const detail=await neteaseJson('song-detail',{ids:chunk.join(','),cookie:neteaseRecord.cookie||neteaseRecord.sessionCookie});const detailData=apiData(detail);const items=Array.isArray(detailData)?detailData:(detailData.songs||detail.songs||[]);songs.push(...items.map(normalizeNeteaseSong).filter(Boolean))}
- return songs;
-}
-async function getNeteasePlayableUrl(songId){
- if(!neteaseRecord?.cookie&&!neteaseRecord?.sessionCookie)throw new Error('网易云登录状态已失效，请重新扫码登录');
- const id=String(songId||'').trim();
- if(!/^\d+$/.test(id))throw new Error('网易云歌曲编号无效，请重新同步这首歌');
- let lastError=null;
- for(const action of ['song-url-v1','song-url']){
-  try{
-   const result=await neteaseJson(action,{id,br:action==='song-url'?320000:320});
-   const payload=apiData(result);
-   const item=Array.isArray(payload)?payload[0]:(Array.isArray(payload?.data)?payload.data[0]:(payload?.data||payload));
-   const url=String(item?.url||item?.urlInfo?.url||result?.url||'');
-   if(/^https?:\/\//i.test(url))return url;
-   lastError=new Error(item?.message||item?.msg||result?.message||'网易云没有返回可播放音源');
-  }catch(error){lastError=error}
- }
- throw lastError||new Error('网易云暂时无法提供这首歌的播放音源');
-}
-
-async function syncNetease(){
- const btn=$('musicNeteaseSync');if(btn){btn.disabled=true;btn.textContent='同步中…'}
- try{if(!neteaseRecord?.cookie)throw new Error('请先扫码登录网易云');if(!neteaseRecord.profile?.userId)await loadNeteaseProfile();const songs=await getNeteaseLikedTracks();const count=await window.LRMusicLibrary?.syncAccountTracks('netease',songs);neteaseRecord={...neteaseRecord,syncedAt:Date.now(),syncedTracks:Number(count??songs.length)};await saveProvider(neteaseRecord);renderNetease();toast(`网易云已同步到 My Library：${count??songs.length} 首喜欢的歌曲`)}catch(error){toast('网易云同步失败：'+error.message)}finally{if(btn){btn.disabled=false;btn.textContent='同步到 My Library'}}
-}
-function renderNetease(){
- const connected=!!neteaseRecord?.cookie;setNeteaseStatus(connected?(neteaseRecord.profile?.nickname||'已连接'):'未连接',connected);
- const connect=$('musicNeteaseConnect'),sync=$('musicNeteaseSync'),disconnect=$('musicNeteaseDisconnect');if(connect){connect.textContent=connected?'重新扫码登录':'扫码登录';connect.hidden=false}if(sync)sync.hidden=!connected;if(disconnect)disconnect.hidden=!connected;
- const profile=$('musicNeteaseProfile');if(profile){profile.hidden=!connected;profile.innerHTML='';if(connected){const meta=el('div','music-account-profile-meta');meta.append(el('strong','',neteaseRecord.profile?.nickname||'网易云用户'),el('span','',`${neteaseRecord.syncedTracks||0} 首已同步到 My Library`));profile.append(meta)}}
- setNeteaseApiSetup(false);
-}
-async function syncCachedAccountTracks(){
- try{if(spotifyRecord?.savedTracks?.length)await window.LRMusicLibrary?.syncAccountTracks('spotify',spotifyRecord.savedTracks)}catch(e){console.warn('[LR MUSIC] Spotify library restore:',e)}
- try{if(neteaseRecord?.cachedTracks?.length)await window.LRMusicLibrary?.syncAccountTracks('netease',neteaseRecord.cachedTracks)}catch(e){console.warn('[LR MUSIC] NetEase library restore:',e)}
+// NetEase account login was intentionally removed. NetEase search and playback
+// remain available through the built-in GD Studio music proxy in music.js.
+async function restoreSpotifyLibrary(){
+ try{if(spotifyRecord?.savedTracks?.length)await window.LRMusicLibrary?.syncAccountTracks('spotify',spotifyRecord.savedTracks)}
+ catch(e){console.warn('[LR MUSIC] Spotify library restore:',e)}
 }
 async function init(){
  const panel=$('musicAccountsPanel');if(!panel)return;
@@ -272,7 +164,7 @@ async function init(){
  const backdrop=document.createElement('div');backdrop.id='musicAccountsBackdrop';backdrop.hidden=true;document.body.appendChild(backdrop);document.body.appendChild(panel);
  panel.hidden=true;
  backdrop.addEventListener('click',closeAccountsPanel);$('musicAccountsClose')?.addEventListener('click',closeAccountsPanel);document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden)closeAccountsPanel()});
- try{await openDB();spotifyRecord=await getProvider(SPOTIFY)||{id:SPOTIFY};neteaseRecord=await getProvider(NETEASE)||{id:NETEASE};renderSpotify();renderNetease();await syncCachedAccountTracks();}
+ try{await openDB();spotifyRecord=await getProvider(SPOTIFY)||{id:SPOTIFY};await deleteProvider('netease');renderSpotify();await restoreSpotifyLibrary();}
  catch(err){console.warn('[LOVE RECORD MUSIC ACCOUNTS]',err);setSpotifyStatus('本地储存不可用',false)}
  $('musicSpotifyConfigure')?.addEventListener('click',()=>showSetup(!$('musicSpotifySetup')?.hidden));
  $('musicSpotifySaveClient')?.addEventListener('click',async()=>{const value=$('musicSpotifyClientId')?.value.trim()||'';if(!/^[A-Za-z0-9_-]{16,128}$/.test(value)){toast('Client ID 格式不正确，请复制 Spotify Dashboard 中的 Client ID');return}spotifyRecord={...(spotifyRecord||{id:SPOTIFY}),clientId:value};await saveProvider(spotifyRecord);showSetup(false);toast('Spotify Client ID 已保存');renderSpotify()});
@@ -280,19 +172,6 @@ async function init(){
  $('musicSpotifyConnect')?.addEventListener('click',()=>startSpotifyAuth().catch(err=>toast('Spotify 授权启动失败：'+err.message)));
  $('musicSpotifySync')?.addEventListener('click',syncSpotify);
  $('musicSpotifyDisconnect')?.addEventListener('click',async()=>{if(!confirm('解除 Spotify 连接？这会清除本设备保存的授权和同步资料，但不会删除已导入的 Library 歌曲。'))return;await deleteProvider(SPOTIFY);spotifyRecord={id:SPOTIFY};renderSpotify();toast('Spotify 已解除连接；已导入的曲目仍保留在 Library')});
- $('musicNeteaseConfigure')?.remove();$('musicNeteaseSaveApi')?.remove();
- // Keep QR actions inside LOVE RECORD and route them to the existing Music Vercel service.
- document.addEventListener('click',e=>{
-  const trigger=e.target?.closest?.('#musicNeteaseConnect, #musicNeteaseQrRefresh');
-  if(!trigger)return;
-  e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
-  startNeteaseQr().catch(err=>toast('网易云二维码失败：'+err.message));
- },true);
- $('musicNeteaseSync')?.addEventListener('click',syncNetease);
- $('musicNeteaseDisconnect')?.addEventListener('click',async()=>{
-  if(!confirm('解除网易云连接？这会删除本设备保存的登录凭证，但不会删除已导入的 Library 歌曲。'))return;
-  stopQrPolling();neteaseRecord={id:NETEASE};await saveProvider(neteaseRecord);renderNetease();showNeteaseQr(false);toast('网易云已解除连接');
- });
  const handled=await handleSpotifyCallback();if(!handled&&spotifyRecord?.refreshToken&&Number(spotifyRecord.expiresAt||0)<Date.now()){try{await ensureAccessToken(true);await saveProvider(spotifyRecord)}catch{}}if(spotifyRecord?.accessToken&&hasSpotifyScope('streaming'))initializeSpotifyPlayer().catch(error=>console.warn('[LR Spotify player warm-up]',error.message));
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
