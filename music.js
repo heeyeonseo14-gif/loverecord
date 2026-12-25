@@ -216,11 +216,15 @@ function normalizeList(data,source){
   return {id:trackId,remoteId:trackId,remoteUrlId:urlId,url_id:urlId,title:String(x.name??x.title??x.songname??x.songName??x.SongName??'未知歌曲'),artist:artists,album:String(x.album??x.album_name??x.AlbumName??''),source:x.source||source,url:x.url||x.music_url||x.play_url||'',cover:x.pic||x.cover||x.pic_url||'',kind:'online'};
  }).filter(x=>x.title!=='未知歌曲'&&x.id);
 }
-async function apiJson(url,{timeoutMs=20000,retries=1}={}){
+async function apiJson(url,options={}){
  const original=new URL(url);
  const type=original.searchParams.get('types');
  const action=type==='search'?'search':type==='url'?'url':'';
  if(!action)throw new Error('不支持的音乐请求类型');
+ const retries=Number.isInteger(options.retries)?options.retries:1;
+ // Playback uses nested upstream calls (e.g. QQ song detail + vkey); give
+ // the Vercel resolver more time than a normal search request.
+ const timeoutMs=Number(options.timeoutMs)||(action==='url'?28000:20000);
  const requestedSource=String(original.searchParams.get('source')||'netease').toLowerCase();
  const target=new URL(METING_SOURCES.has(requestedSource)?MUSIC_AGGREGATE_API:MUSIC_PROXY_API);
  target.searchParams.set('action',action);
@@ -241,7 +245,11 @@ async function apiJson(url,{timeoutMs=20000,retries=1}={}){
    if(data?.failedOver&&!fallbackNoticeShown){fallbackNoticeShown=true;toast('GD Studio 主线路暂时不可用，已尝试备用线路 ♡')}
    if(Array.isArray(data?.warnings)&&data.warnings.length){const names=data.warnings.map(x=>x.provider).filter(Boolean).join('、');if(names)toast('部分音乐平台暂时不可用，已显示其他来源结果：'+names)}
    if(!response.ok||data?.ok===false||data?.error){
-    const detail=data?.error||data?.message||`音乐服务 HTTP ${response.status}`;
+    let detail=data?.error||data?.message||`音乐服务 HTTP ${response.status}`;
+    if(Array.isArray(data?.failures)&&data.failures.length){
+     const diagnostics=data.failures.slice(0,5).map(item=>[item.provider,item.error].filter(Boolean).join(': ')).join('；');
+     if(diagnostics&&!String(detail).includes(diagnostics))detail=String(detail)+'｜平台诊断：'+diagnostics;
+    }
     const error=new Error(typeof detail==='string'?detail:JSON.stringify(detail));
     error.status=response.status;
     error.upstreamStatus=Number(data?.upstreamStatus||0);
@@ -307,11 +315,7 @@ async function rememberResolvedOnlineUrl(track, playableUrl){
 async function resolveOnline(t){
  const resolvedAt=Number(t.urlResolvedAt||0);
  if(t.url&&/^https?:\/\//i.test(t.url)&&resolvedAt>0&&Date.now()-resolvedAt<=15000)return t.url;
- // Old My Library entries may have stored Kugou's encode_album_audio_id
- // as remoteUrlId. The no-cookie Kugou playback endpoint requires its raw hash.
- const trackId=String(t.source||'').toLowerCase()==='kugou'
-  ? (t.remoteId||t.id)
-  : (t.remoteUrlId||t.url_id||t.remoteId||t.id);
+ const trackId=String(t.source||'').toLowerCase()==='kugou'?(t.remoteId||t.id):(t.remoteUrlId||t.url_id||t.remoteId||t.id);
  if(!trackId)throw new Error('缺少歌曲编号，请重新搜索后再试');
  const u=new URL(MUSIC_API);
  u.searchParams.set('types','url');
