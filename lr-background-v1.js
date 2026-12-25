@@ -124,8 +124,14 @@
   }
   function renderIdentity(user, message) {
     const statusNode = $('lrIdentityStatus'), uidNode = $('lrIdentityUid'), copy = $('lrIdentityCopy');
+    const nicknameNode = $('lrIdentityNickname');
     const created = $('lrIdentityCreatedAt'), last = $('lrIdentityLastSeen');
-    if (!statusNode && !uidNode && !copy) return;
+    if (!statusNode && !uidNode && !copy && !nicknameNode) return;
+    try {
+      const entry = JSON.parse(localStorage.getItem('lr-entry-session-v1') || 'null');
+      const nickname = user?.uid && entry?.uid === user.uid ? String(entry.nickname || '') : '';
+      if (nicknameNode) nicknameNode.textContent = nickname || '尚未设置';
+    } catch (_) { if (nicknameNode) nicknameNode.textContent = '尚未设置'; }
     if (message) {
       if (statusNode) statusNode.textContent = message;
       if (uidNode) uidNode.textContent = '暂不可用';

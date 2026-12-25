@@ -13,6 +13,46 @@ service cloud.firestore {
       }
     }
 
+    // Shared entry phrase is stored only in this admin-managed document.
+    // Clients cannot read or change it. Firestore Rules use get() server-side
+    // to validate the submitted phrase without shipping it in public JavaScript.
+    match /privateConfig/{configId} {
+      allow read, write: if false;
+    }
+
+    function validEntryNickname(value) {
+      return value is string && value.size() > 0 && value.size() <= 96;
+    }
+
+    function entryPhraseMatches(value) {
+      return value is string
+        && exists(/databases/$(database)/documents/privateConfig/entryGate)
+        && value == get(/databases/$(database)/documents/privateConfig/entryGate).data.phrase;
+    }
+
+    // One successful entry record per anonymous UID. The phrase is accepted
+    // only at creation, and the client removes it immediately afterward.
+    match /entryAccess/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && request.resource.data.keys().hasOnly(['uid', 'nickname', 'phrase', 'createdAt', 'updatedAt'])
+        && request.resource.data.keys().hasAll(['uid', 'nickname', 'phrase', 'createdAt', 'updatedAt'])
+        && request.resource.data.uid == userId
+        && validEntryNickname(request.resource.data.nickname)
+        && entryPhraseMatches(request.resource.data.phrase)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && request.resource.data.keys().hasOnly(['uid', 'nickname', 'createdAt', 'updatedAt'])
+        && request.resource.data.uid == userId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && validEntryNickname(request.resource.data.nickname)
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nickname', 'updatedAt', 'phrase']);
+      allow delete: if false;
+    }
+
     // Small public catalog metadata; package bytes live in a version subcollection.
     match /lrStoreApps/{appId} {
       function validPublishedApp() {

@@ -114,5 +114,6 @@ function start(){try{if(localStorage.getItem(KEY)==='1')return}catch(e){}if(docu
  draw();requestAnimationFrame(()=>root.classList.add('show'));
 }
 // The purple-dream opening lasts about 7.3s; the tour follows after its fade-out.
-const skipIntro=document.documentElement.classList.contains('lr-skip-intro-once');const introDisabled=document.documentElement.classList.contains('lr-intro-disabled');const reducedMotion=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);const delay=(skipIntro||introDisabled)?120:(reducedMotion?1250:7550);const schedule=()=>window.setTimeout(start,delay);if(document.documentElement.classList.contains('lr-lock-active'))document.addEventListener('lr:lock-unlocked',schedule,{once:true});else schedule();
+// The guided tour starts only after the entry gate has accepted the visitor. The opening animation and entry dialog run before this event.
+document.addEventListener('lr:entry-accepted',()=>window.setTimeout(start,260),{once:true});
 })();
