@@ -141,7 +141,7 @@
       return;
     }
     currentUser = user;
-    if (statusNode) statusNode.textContent = user.isAnonymous ? '已连接 · 匿名账户' : '已连接 · 已绑定账户';
+    if (statusNode) statusNode.textContent = user.isAnonymous ? '已连接 · 游客身份' : '已连接 · 正式账号';
     if (uidNode) uidNode.textContent = user.uid;
     if (copy) copy.disabled = !user.uid;
     if (created) created.textContent = formatAuthDate(user.metadata?.creationTime);
@@ -165,7 +165,27 @@
         }
         if (!authObserverBound) {
           authObserverBound = true;
-          auth.onAuthStateChanged((nextUser) => { currentUser = nextUser || null; renderIdentity(nextUser || null); });
+          auth.onAuthStateChanged((nextUser) => {
+            const previousUid = currentUser?.uid || '';
+            currentUser = nextUser || null;
+            renderIdentity(nextUser || null);
+            if (nextUser?.uid && previousUid && previousUid !== nextUser.uid) {
+              // Cloud consent belongs to a Firebase UID. Never carry one account's
+              // consent over to a different account on the same browser.
+              const prefs = read();
+              if (prefs.cloudConsentGranted === true) write({ ...prefs, cloudConsentGranted: false, cloudContextSyncedAt: 0, cloudConversationCount: 0, cloudLastSyncError: '账号已切换，请在新账号下重新授权云端同步。' });
+            }
+            if (nextUser?.uid && previousUid !== nextUser.uid) {
+              // When a guest switches to an existing registered account (or logs out
+              // to a fresh guest), move this device's push registration to that UID.
+              setTimeout(async () => {
+                try {
+                  await ensureUserDocument(nextUser, dbFor());
+                  if (read().pushEnabled) await refreshRegisteredPushToken();
+                } catch (error) { console.warn('[LOVE RECORD] auth identity follow-up failed', error); }
+              }, 0);
+            }
+          });
         }
         currentUser = user || auth.currentUser || null;
         renderIdentity(currentUser);
@@ -179,7 +199,9 @@
     }
     const core = await firebaseCorePromise;
     if (messaging) await loadCompat('https://www.gstatic.com/firebasejs/' + SDK_VERSION + '/firebase-messaging-compat.js');
-    return core;
+    // Do not return the user snapshot captured at first initialization. Accounts
+    // can be linked or switched later; always expose the current Auth user.
+    return { ...core, user: core.auth.currentUser || null };
   }
   async function bootstrapIdentity() {
     if (!appConfigured()) { renderIdentity(null, '等待 Firebase Web 配置'); return null; }
@@ -191,6 +213,16 @@
       return null;
     }
   }
+  async function prepareIdentitySwitch() {
+    const settings = read();
+    if (!currentUser?.uid || !settings.tokenHash) return true;
+    await dbFor().collection('users').doc(currentUser.uid).collection('devices').doc(settings.tokenHash).set({
+      active: false,
+      signedOutAt: firebase.firestore.FieldValue.serverTimestamp()
+    }, { merge: true });
+    return true;
+  }
+
   async function copyIdentity() {
     const uid = currentUser?.uid;
     if (!uid) return;
@@ -742,12 +774,12 @@
       if (configured) {
         const user = await bootstrapIdentity();
         if (user?.uid) {
-          add('Firebase 匿名身份', '已登录 · UID ' + user.uid.slice(0, 8) + '…', 'ok');
+          add('Firebase 用户身份', (user.isAnonymous ? '游客模式' : '正式账号') + ' · UID ' + user.uid.slice(0, 8) + '…', 'ok');
           try {
             const rootDoc = await dbFor().collection('users').doc(user.uid).get();
             add('Firestore 用户空间', rootDoc.exists ? '已建立用户索引' : '用户索引尚未建立；需检查 Firestore Rules', rootDoc.exists ? 'ok' : 'warn');
           } catch (error) { add('Firestore 用户空间', '访问失败：' + (error?.message || error), 'warn'); }
-        } else add('Firebase 匿名身份', '未能确认登录', 'warn');
+        } else add('Firebase 用户身份', '未能确认登录', 'warn');
       }
       if ('serviceWorker' in navigator) {
         const registration = await navigator.serviceWorker.getRegistration('./').catch(() => null);
@@ -829,7 +861,7 @@
   }, 5 * 60 * 1000);
   window.LRBackground = {
     render, enablePush, refreshRegisteredPushToken, savePreferences, sendTestPush, syncCloudContext, syncIncomingMessages,
-    testBackgroundRuntime, setConversationControl, removeConversation, getEnabledControls, isConversationEnabled,
+    testBackgroundRuntime, setConversationControl, removeConversation, getEnabledControls, isConversationEnabled, prepareIdentitySwitch,
     setGlobalActivityEnabled, isConfigured: appConfigured, isPushConfigured: pushConfigured,
     ensureIdentity: bootstrapIdentity, getCurrentUser: () => currentUser
   };

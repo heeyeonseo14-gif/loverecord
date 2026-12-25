@@ -2548,14 +2548,37 @@ body.music-accounts-open{overflow:hidden!important}
   <section class="settings-subpage" id="settingsPrivacy" aria-labelledby="settingsPrivacyTitle" hidden>
     <div class="settings-subpage-head"><button class="settings-back" type="button" data-settings-back aria-label="返回设置">‹</button><div><div class="eyebrow">PRIVACY &amp; SECURITY</div><h2 id="settingsPrivacyTitle">隐私与安全</h2></div></div>
     <div class="card settings-info-card lr-identity-card" id="lrIdentityCard">
-      <div class="settings-section-kicker">MY LOVE RECORD ID</div>
-      <h3>我的账户</h3>
-      <p>无需注册或输入密码。LOVE RECORD 会在本浏览器中自动创建匿名身份，用于区分当前用户。</p>
-      <div class="settings-about-row"><span>账户状态</span><strong id="lrIdentityStatus" role="status" aria-live="polite">正在连接 Firebase…</strong></div>
-      <div class="lr-identity-uid-wrap"><span>我的用户编号（UID）</span><code id="lrIdentityUid">正在获取…</code><button class="btn" id="lrIdentityCopy" type="button" disabled>复制 UID</button></div>
-      <div class="settings-about-row"><span>首次使用时间</span><strong id="lrIdentityCreatedAt">等待身份建立</strong></div>
-      <div class="settings-about-row"><span>最近登录时间</span><strong id="lrIdentityLastSeen">等待身份建立</strong></div>
-      <p class="settings-help">UID 是匿名账户的识别编号，不是密码。清除浏览器网站数据、更换浏览器或更换设备后，可能会生成新的 UID；当前版本尚未提供跨设备账号恢复。</p>
+      <div class="settings-section-kicker">MY LOVE RECORD ACCOUNT</div>
+      <h3>账号与登录</h3>
+      <p>可以先以游客身份体验，也可以注册邮箱账号。注册时会优先把当前游客身份绑定为正式账号，保留原 UID。</p>
+      <div class="lr-account-status-panel">
+        <div class="settings-about-row"><span>账户状态</span><strong id="lrIdentityStatus" role="status" aria-live="polite">正在连接 Firebase…</strong></div>
+        <div class="settings-about-row"><span>登录邮箱</span><strong id="lrAccountEmailValue">读取中…</strong></div>
+        <div class="settings-about-row"><span>邮箱验证</span><strong id="lrAccountVerifyValue">—</strong></div>
+        <div class="lr-identity-uid-wrap"><span>我的用户编号（UID）</span><code id="lrIdentityUid">正在获取…</code><button class="btn" id="lrIdentityCopy" type="button" disabled>复制 UID</button></div>
+        <div class="settings-about-row"><span>身份创建时间</span><strong id="lrIdentityCreatedAt">等待身份建立</strong></div>
+        <div class="settings-about-row"><span>最近登录时间</span><strong id="lrIdentityLastSeen">等待身份建立</strong></div>
+      </div>
+      <div class="lr-account-form">
+        <label for="lrAccountDisplayName">昵称（选填）</label>
+        <input id="lrAccountDisplayName" type="text" maxlength="40" autocomplete="nickname" placeholder="例如：妍妍">
+        <label for="lrAccountEmail">邮箱</label>
+        <input id="lrAccountEmail" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com">
+        <label for="lrAccountPassword">密码（至少 6 位）</label>
+        <input id="lrAccountPassword" type="password" autocomplete="new-password" placeholder="设置或输入密码">
+        <label for="lrAccountPasswordConfirm">确认密码（注册时填写）</label>
+        <input id="lrAccountPasswordConfirm" type="password" autocomplete="new-password" placeholder="再次输入密码">
+        <div class="lr-account-actions">
+          <button class="btn primary" id="lrAccountRegister" type="button">注册并绑定当前游客</button>
+          <button class="btn" id="lrAccountLogin" type="button">登录已有账号</button>
+          <button class="btn" id="lrAccountResetPassword" type="button">忘记密码</button>
+          <button class="btn" id="lrAccountResendVerify" type="button" hidden>重新发送验证邮件</button>
+          <button class="btn" id="lrAccountLogout" type="button" hidden>退出账号（切换游客）</button>
+        </div>
+        <div id="lrAccountFeedback" class="lr-account-feedback" role="status" aria-live="polite">注册账号会把当前游客身份升级为正式账号；如果邮箱已注册，请使用「登录已有账号」。</div>
+      </div>
+      <p class="settings-help">账号用于识别用户、记录注册与最近登录时间；目前 LOVE RECORD 的聊天、照片、MP3 等主要资料仍保存在当前设备浏览器中，登录不会自动把本地资料同步到其他设备。更换设备请使用「数据与备份」导出/恢复。</p>
+      <p class="settings-help">管理员可在 Firebase Console → Authentication → Users 查看账号列表与注册用户数量。匿名游客也会出现在列表中，请按邮箱/密码提供商区分正式注册账号。</p>
     </div>
     <div class="card settings-info-card"><div class="settings-section-kicker">YOUR DATA, YOUR CONTROL</div><h3>隐私边界</h3><p>LOVE RECORD 的主要资料保存在当前浏览器的本地存储中。不同应用的数据由各自模块管理；设置中心不会读取聊天正文、角色长期记忆、日记内容或其他私人照片。</p></div>
     <div class="card settings-info-card"><h3>API 密钥保护</h3><p>API Key 用于向你配置的服务商发送请求。页面会以密码形式隐藏密钥；不要将密钥放入截图、诊断报告或公开分享的备份文件。</p><p class="settings-help">请只连接你信任的 API 服务商。第三方服务商可能按照其自身政策处理请求内容。</p></div>
@@ -4815,7 +4838,22 @@ body.lr-user-app-open{overflow:hidden}
   <script src="./lr-call-system-v1.js?v=9"></script>
 <script src="./lr-sticker-center-v1.js?v=11"></script>
 <script src="./firebase-config.js?v=9"></script>
-<script src="./lr-background-v1.js?v=17"></script>
+<script src="./lr-background-v1.js?v=18"></script>
+<style id="lr-account-auth-style-v1">
+#lrIdentityCard .lr-account-status-panel{border:1px solid var(--line,rgba(100,85,115,.15));border-radius:18px;padding:12px 14px;margin:12px 0 16px;background:rgba(255,255,255,.46)}
+#lrIdentityCard .lr-account-form{display:grid;gap:8px;margin-top:12px}
+#lrIdentityCard .lr-account-form label{font-size:12px;color:var(--muted,#877d8b);margin-top:5px}
+#lrIdentityCard .lr-account-form input{width:100%;box-sizing:border-box;min-height:46px;padding:11px 13px;border:1px solid var(--line,rgba(100,85,115,.18));border-radius:14px;background:rgba(255,255,255,.82);color:var(--ink,#342d39);font:inherit;outline:none}
+#lrIdentityCard .lr-account-form input:focus{border-color:var(--accent,#aa8db9);box-shadow:0 0 0 3px var(--lr-accent-soft,rgba(170,141,185,.14))}
+#lrIdentityCard .lr-account-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:8px}
+#lrIdentityCard .lr-account-actions .btn{min-height:44px;margin:0}
+#lrIdentityCard .lr-account-actions .btn[hidden]{display:none!important}
+#lrIdentityCard .lr-account-feedback{min-height:42px;padding:11px 13px;border-radius:13px;background:var(--lr-accent-soft,rgba(170,141,185,.12));color:var(--muted,#716779);font-size:12px;line-height:1.65;overflow-wrap:anywhere}
+#lrIdentityCard .lr-account-feedback.is-error{background:rgba(180,70,70,.09);color:#9b4b4b}
+#lrIdentityCard .lr-account-feedback.is-success{background:rgba(80,140,100,.10);color:#4b7958}
+@media(max-width:420px){#lrIdentityCard .lr-account-actions{grid-template-columns:1fr 1fr}#lrIdentityCard .lr-account-actions .btn{padding:11px 8px;font-size:12px}}
+</style>
+<script src="./lr-account-auth-v1.js?v=1"></script>
 <script src="./lr-messaging-enhancements-v1.js?v=5"></script>
 
 <style id="lr-dream-fate-launcher-icon-v1">

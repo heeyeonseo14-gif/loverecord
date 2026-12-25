@@ -4,6 +4,12 @@
 
 > 重要：这是“云端角色任务 + 手机推送”，不是让手机网页进程永远常驻。PWA 被关闭后 GitHub Actions 仍可执行；最终通知仍取决于 FCM / Web Push、网络、系统通知权限和省电策略，不能保证每条通知在每种设备状态下 100% 即时送达。iOS / iPadOS 16.4+ 仅支持已添加到主屏幕并从图标打开的 Web App 接收 Web Push，普通 Safari 标签页不支持。
 
+## 账号注册与登录（新增）
+
+在 Firebase Console → Authentication → Sign-in method 中，保持 **Anonymous（匿名）** 登录启用，并额外启用 **Email/Password（电子邮件/密码）**。这样新访客可以先以游客身份体验，再在「设置 → 隐私与安全 → 账号与登录」把当前游客 UID 绑定到邮箱和密码；绑定会沿用原 UID。若登录一个已经存在的账号，Firebase 身份会切换到该账号，原游客 UID 下的云端后台资料不会自动合并。当前应用的主要聊天、角色、照片与音乐仍保存在浏览器本地，账号登录本身不等于跨设备同步；换设备仍需使用应用内的数据备份与恢复。
+
+正式网站域名还必须列在 Firebase Console → Authentication → Settings → Authorized domains 中。注册用户数量可在 Authentication → Users 查看；自动创建的匿名游客也会列在用户列表中，应按 Email/Password 提供商区分正式注册账号。
+
 ## 一次性部署步骤
 
 ### 1. 发布 Firestore 安全规则
