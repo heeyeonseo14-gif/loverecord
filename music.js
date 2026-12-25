@@ -2,10 +2,10 @@
 (()=>{'use strict';
 const DB='love-record-music-v1',STORE='tracks',META='meta';
 const SOURCES=['netease','joox','bilibili'];
-const MUSIC_API='https://music-api.gdstudio.xyz/api.php';
+const MUSIC_API='https://music.gdstudio.xyz/api.php';
 // Shared LOVE RECORD music proxy. Change this single constant only when the developer migrates the service.
 const MUSIC_PROXY_API='https://love-record-music-proxy.vercel.app/api/music';
-let db,audio,tracks=[],current=null,queue=[],history=[],objectUrl=null,onlineResults=[],coverData='',lyricsLines=[],activeLyricIndex=-1,togetherIds=[],togetherConfig={selfPersonaId:'',selfAvatar:'',contactAvatar:'',contactAvatarForId:'',syncContactAvatar:true},togetherMessages=[],togetherReplyBusy=false,togetherRoomNotice='',togetherRetryMessageId='',togetherQuickCategory='甜蜜',playRequestId=0,fallbackNoticeShown=false,spotifyPlaybackState=null;
+let db,audio,tracks=[],current=null,queue=[],history=[],objectUrl=null,onlineResults=[],coverData='',lyricsLines=[],activeLyricIndex=-1,togetherIds=[],togetherConfig={selfPersonaId:'',selfAvatar:'',contactAvatar:'',contactAvatarForId:'',syncContactAvatar:true},togetherMessages=[],togetherReplyBusy=false,togetherRoomNotice='',togetherRetryMessageId='',togetherQuickCategory='甜蜜',playRequestId=0,fallbackNoticeShown=false,staleCacheNoticeShown=false,spotifyPlaybackState=null;
 let resolveMusicLibraryReady;const musicLibraryReady=new Promise(resolve=>{resolveMusicLibraryReady=resolve});
 const $=id=>document.getElementById(id);
 function req(r){return new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
@@ -209,10 +209,11 @@ function normalizeList(data,source){
  return (Array.isArray(a)?a:[]).map((x,i)=>{
   const trackId=String(x.id??x.track_id??x.song_id??x.songmid??x.mid??x.hash??x.rid??i);
   const artists=Array.isArray(x.artist)?x.artist.map(v=>typeof v==='string'?v:(v?.name||v?.artist||'')).filter(Boolean).join(' / '):String(x.artist??x.singer??x.author??x.artists?.map?.(v=>v.name).join(' / ')??x.SingerName??'');
-  return {id:trackId,remoteId:trackId,remoteUrlId:trackId,title:String(x.name??x.title??x.songname??x.songName??x.SongName??'未知歌曲'),artist:artists,album:String(x.album??x.album_name??x.AlbumName??''),source:x.source||source,url:x.url||x.music_url||x.play_url||'',cover:x.pic||x.cover||x.pic_url||'',kind:'online'};
+  const remoteUrlId=String(x.url_id??x.urlId??x.urlID??trackId);
+  return {id:trackId,remoteId:trackId,remoteUrlId,title:String(x.name??x.title??x.songname??x.songName??x.SongName??'未知歌曲'),artist:artists,album:String(x.album??x.album_name??x.AlbumName??''),source:x.source||source,url:x.url||x.music_url||x.play_url||'',cover:x.pic||x.cover||x.pic_url||'',kind:'online'};
  }).filter(x=>x.title!=='未知歌曲'&&x.id);
 }
-async function apiJson(url,{timeoutMs=20000,retries=1}={}){
+async function apiJson(url,{timeoutMs=30000,retries=1}={}){
  const original=new URL(url);
  const type=original.searchParams.get('types');
  const action=type==='search'?'search':type==='url'?'url':'';
@@ -233,7 +234,8 @@ async function apiJson(url,{timeoutMs=20000,retries=1}={}){
    try{data=JSON.parse(text)}catch{
     const error=new Error('内置音乐服务返回的数据格式无法识别');error.status=response.status;throw error;
    }
-   if(data?.failedOver&&!fallbackNoticeShown){fallbackNoticeShown=true;toast('主音乐线路暂时不可用，已自动切换 GD Studio 备用域名 ♡')}
+   if(data?.failedOver&&!fallbackNoticeShown){fallbackNoticeShown=true;toast('主音乐线路暂时不可用，已自动切换备用线路 ♡')}
+   if(data?.stale&&!staleCacheNoticeShown){staleCacheNoticeShown=true;toast('音乐源暂时不稳定，已显示最近搜索结果；播放时会重新获取音源。')}
    if(!response.ok||data?.ok===false||data?.error){
     const detail=data?.error||data?.message||`音乐服务 HTTP ${response.status}`;
     const error=new Error(typeof detail==='string'?detail:JSON.stringify(detail));
@@ -269,7 +271,7 @@ async function searchOnline(){
    try{batches.push({source,items:normalizeList(await apiJson(u.toString()),source),error:null})}
    catch(error){
     batches.push({source,items:[],error});
-    if(/暂时无法连接 LOVE RECORD 内置音乐服务|内置音乐服务请求超时|请求过于频繁|GD Studio 的官方音乐接口暂时都无法连接/.test(error.message))break;
+    if(/暂时无法连接 LOVE RECORD 内置音乐服务|内置音乐服务请求超时|请求过于频繁|GD Studio 的官方音乐(?:接口|线路)暂时都无法连接/.test(error.message))break;
    }
   }
   onlineResults=batches.flatMap(x=>x.items);
@@ -298,24 +300,60 @@ async function rememberResolvedOnlineUrl(track, playableUrl){
 }
 
 async function resolveOnline(t){
- // A saved stream URL is reusable only when we recorded its resolution time.
- // Older versions persisted URLs without an expiry timestamp; refresh those.
+ // A saved stream URL is reusable only while it is still fresh.
  const resolvedAt=Number(t.urlResolvedAt||0);
  if(t.url&&/^https?:\/\//i.test(t.url)&&resolvedAt>0&&Date.now()-resolvedAt<=15000)return t.url;
- // Current GD Studio docs identify `id` as track_id and mark `url_id` deprecated.
- const trackId=t.remoteId||t.id;
- if(!trackId)throw new Error('缺少歌曲编号，请重新搜索后再试');
+ const source=String(t.source||'netease');
+ const idCandidates=[t.remoteId||t.track_id||t.id,t.remoteUrlId||t.url_id||t.urlId]
+  .map(value=>String(value||'').trim()).filter((value,index,all)=>value&&all.indexOf(value)===index);
+ if(!idCandidates.length)throw new Error('缺少歌曲编号，请重新搜索后再试');
  let lastError=null;
- for(const bitrate of ['320','192','128','740','999']){
-  const u=new URL(MUSIC_API);u.searchParams.set('types','url');u.searchParams.set('source',t.source||'netease');u.searchParams.set('id',trackId);u.searchParams.set('br',bitrate);
-  try{
-   const data=await apiJson(u.toString());
-   const url=data?.url||data?.data?.url||data?.data?.play_url||data?.music_url||data?.data?.music_url||(typeof data==='string'?data:'');
-   if(url&&/^https?:\/\//i.test(url))return url;
-   lastError=new Error('该来源暂时没有可用的播放地址');
-  }catch(error){lastError=error;if(/无法连接音乐服务|连接音乐服务超时|请求过于频繁|暂时不可用|官方音乐接口暂时都无法连接|HTTP \d{3}/.test(error.message))throw error;}
+ const resolveCandidate=async trackId=>{
+  for(const bitrate of ['320','192','128','740','999']){
+   const u=new URL(MUSIC_API);u.searchParams.set('types','url');u.searchParams.set('source',source);u.searchParams.set('id',trackId);u.searchParams.set('br',bitrate);
+   try{
+    const data=await apiJson(u.toString());
+    const url=data?.url||data?.data?.url||data?.data?.play_url||data?.music_url||data?.data?.music_url||(typeof data==='string'?data:'');
+    if(url&&/^https?:\/\//i.test(url))return url;
+    lastError=new Error('该编号暂时没有可用的播放地址');
+   }catch(error){
+    lastError=error;
+    const message=String(error?.message||'');
+    if(/暂时无法连接 LOVE RECORD 内置音乐服务|内置音乐服务请求超时|请求过于频繁|GD Studio 的官方音乐线路暂时都无法连接|签名请求/.test(message))throw error;
+    if(Number(error?.status)===422||/无法识别这首歌曲编号/.test(message))break;
+    if(Number(error?.status)===401||Number(error?.status)===429||Number(error?.status)>=500)throw error;
+   }
+  }
+  return '';
+ };
+ for(const candidate of idCandidates){
+  const url=await resolveCandidate(candidate);
+  if(url)return url;
  }
- throw lastError||new Error('该来源暂时没有可用的播放地址');
+ // Older My Library entries may have saved only track_id. Refresh the IDs once
+ // from search by exact title/artist, then retry the current result's IDs.
+ if(t.title&&source){
+  try{
+   const searchUrl=new URL(MUSIC_API);searchUrl.searchParams.set('types','search');searchUrl.searchParams.set('source',source);searchUrl.searchParams.set('name',String(t.title).slice(0,100));searchUrl.searchParams.set('count','20');searchUrl.searchParams.set('pages','1');
+   const refreshed=normalizeList(await apiJson(searchUrl.toString()),source);
+   const key=value=>String(value||'').toLowerCase().replace(/[\s\p{P}\p{S}]+/gu,'');
+   const titleKey=key(t.title),artistKey=key(t.artist);
+   const match=refreshed.find(row=>key(row.title)===titleKey&&(!artistKey||!row.artist||key(row.artist).includes(artistKey)||artistKey.includes(key(row.artist))));
+   if(match){
+    const refreshedIds=[match.remoteId,match.remoteUrlId].map(value=>String(value||'').trim()).filter((value,index,all)=>value&&all.indexOf(value)===index);
+    for(const candidate of refreshedIds){
+     if(idCandidates.includes(candidate))continue;
+     const url=await resolveCandidate(candidate);
+     if(url){t.remoteId=match.remoteId;t.remoteUrlId=match.remoteUrlId;return url;}
+    }
+   }
+  }catch(error){
+   const message=String(error?.message||'');
+   if(/暂时无法连接 LOVE RECORD 内置音乐服务|内置音乐服务请求超时|请求过于频繁|GD Studio 的官方音乐线路暂时都无法连接/.test(message))throw error;
+   lastError=lastError||error;
+  }
+ }
+ throw lastError||new Error('没有找到可用的播放地址，请重新搜索这首歌后再试');
 }
 async function playTrack(t){
  const requestId=++playRequestId;
@@ -342,8 +380,10 @@ async function playTrack(t){
    // without a NetEase account by resolving their track IDs through GD Studio.
    toast('正在通过内置网易云线路获取播放地址……');
    const trackId=current.remoteId||current.id;
-   const playableUrl=await resolveOnline({...current,kind:'online',source:'netease',id:trackId,remoteId:trackId,url:current.url||'',urlResolvedAt:Number(current.urlResolvedAt||0)});
+   const onlineTrack={...current,kind:'online',source:'netease',id:trackId,remoteId:trackId,remoteUrlId:current.remoteUrlId||current.url_id||trackId,url:current.url||'',urlResolvedAt:Number(current.urlResolvedAt||0)};
+   const playableUrl=await resolveOnline(onlineTrack);
    if(requestId!==playRequestId)return;
+   current.remoteId=onlineTrack.remoteId;current.remoteUrlId=onlineTrack.remoteUrlId;
    current.url=playableUrl;current.urlResolvedAt=Date.now();
    audio.removeAttribute('crossorigin');audio.src=playableUrl;
   }else if(current.kind!=='online'){
