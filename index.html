@@ -2071,7 +2071,7 @@ body.music-accounts-open{overflow:hidden!important}
       <div class="music-account-provider-copy"><h3>Spotify</h3><p>PLAYLISTS · SAVED TRACKS · OFFICIAL PLAYER</p></div>
       <span class="music-account-status" id="musicSpotifyStatus">未连接</span>
     </div>
-    <p class="music-account-description">同步收藏与歌单资料；Spotify Premium 可在 LOVE RECORD 内播放完整歌曲。首次使用需重新授权网页播放权限。</p>
+    <p class="music-account-description">同步收藏与歌单资料；歌曲会收纳在 My Library 的 Spotify 折叠分组，播放交由 Spotify 官方平台。</p>
     <div class="music-account-actions">
       <button class="music-account-primary" id="musicSpotifyConnect" type="button">连接 Spotify</button>
       <button class="music-account-secondary" id="musicSpotifyConfigure" type="button">设置</button>
@@ -2097,7 +2097,7 @@ body.music-accounts-open{overflow:hidden!important}
       <div class="music-account-provider-copy"><h3>网易云音乐</h3><p>NETEASE CLOUD MUSIC · QR LOGIN</p></div>
       <span class="music-account-status is-pending" id="musicNeteaseStatus">未连接</span>
     </div>
-    <p class="music-account-description">直接使用网易云音乐 App 扫码登录；登录后同步收藏歌曲，并在 LOVE RECORD 内播放。账号凭证仅保存在本设备。</p>
+    <p class="music-account-description">使用网易云 App 扫码登录；登录后可同步喜欢的歌曲到 My Library。账号凭证仅保存在本设备。</p>
     <div class="music-account-actions">
       <button class="music-account-primary" id="musicNeteaseConnect" type="button">扫码登录</button>
       <button class="music-account-secondary" id="musicNeteaseSync" type="button" hidden>同步到 My Library</button>
@@ -2106,11 +2106,10 @@ body.music-accounts-open{overflow:hidden!important}
     <div class="music-account-profile" id="musicNeteaseProfile" hidden></div>
     <div class="music-netease-qr" id="musicNeteaseQr" hidden>
       <img id="musicNeteaseQrImage" alt="网易云扫码登录二维码">
-      <div id="musicNeteaseQrFallback" hidden aria-label="网易云扫码登录二维码"></div>
       <p id="musicNeteaseQrStatus">正在生成二维码…</p>
       <button class="music-account-secondary" id="musicNeteaseQrRefresh" type="button">刷新二维码</button>
     </div>
-    <div class="music-account-attribution"><a href="https://music.163.com/" target="_blank" rel="noopener noreferrer">网易云官网（外部链接）↗</a><span>ACCOUNT LINKED · DEVICE LOCAL</span></div>
+    <div class="music-account-attribution"><a href="https://music.163.com/" target="_blank" rel="noopener noreferrer">NETEASE CLOUD MUSIC ↗</a><span>账号连接 · 本机保存</span></div>
   </article>
   <div class="music-accounts-footer"><span>YOUR MUSIC, IN ONE QUIET PLACE.</span><span>DEVICE-LOCAL ACCOUNT DATA</span></div>
 </section>
@@ -2140,7 +2139,6 @@ body.music-accounts-open{overflow:hidden!important}
       <h2 id="musicNowTitle">还没有播放歌曲</h2>
       <p id="musicNowArtist">从你的音乐库选择一首歌</p>
     </div>
-    <div id="musicProviderPlayer" class="music-provider-player" hidden></div>
     <div class="music-progress-row">
       <span id="musicCurrentTime">0:00</span>
       <input id="musicProgress" type="range" min="0" max="100" value="0">
@@ -4480,8 +4478,8 @@ if(loveIntro){
   <script src="./chat-ux-v13.js?v=107"></script>
   
   <script src="./chat-css-unify.js?v=21"></script>
-  <script src="./music.js?v=115"></script>
-  <script src="./music-accounts.js?v=5"></script>
+  <script src="./music.js?v=113"></script>
+  <script src="./music-accounts.js?v=3"></script>
 
 <script>
 (()=>{
@@ -5289,20 +5287,6 @@ body.dark-mode #music.music-page{
 }
 </style>
 <script src="./community-v1.js?v=8"></script>
-
-<style id="lr-music-provider-playback-and-wider-cards-v2">
-/* Keep the slightly wider music cards from the previous patch. */
-#music .music-library,
-#music .music-together-card.our-listening-room{width:calc(100% + 32px)!important;max-width:none!important;margin-left:-16px!important;margin-right:-16px!important;box-sizing:border-box!important}
-#music .music-provider-player{width:100%;margin:9px 0 14px;padding:9px 12px;box-sizing:border-box;border:1px solid rgba(0,0,0,.12);border-radius:12px;background:rgba(255,255,255,.56);color:#777;font-size:9px;letter-spacing:.12em;text-align:center}
-#music .music-provider-player[hidden],#music #musicNeteaseQrFallback[hidden]{display:none!important}
-#music .music-provider-track-play{flex:none;min-width:54px;min-height:32px;padding:6px 12px;border:1px solid #111;border-radius:99px;background:#111;color:#fff;font-size:10px;white-space:nowrap}
-#music .music-provider-track-play:active{transform:scale(.97)}
-#musicAccountsPanel #musicNeteaseQrFallback{display:grid;place-items:center;min-width:220px;min-height:220px;padding:7px;border-radius:10px;background:#fff}
-#musicAccountsPanel #musicNeteaseQrFallback img,#musicAccountsPanel #musicNeteaseQrFallback canvas{display:block;max-width:100%;height:auto}
-@media(max-width:360px){#music .music-library,#music .music-together-card.our-listening-room{width:calc(100% + 24px)!important;margin-left:-12px!important;margin-right:-12px!important}}
-</style>
-
 </body>
 </html>
 
