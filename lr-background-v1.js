@@ -159,6 +159,21 @@
         const auth = firebase.auth();
         await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
         let user = auth.currentUser;
+        // Roll back the recently-added email/password link while preserving the
+        // original anonymous UID. This only applies to password-only users;
+        // other sign-in providers are never modified.
+        if (user && user.isAnonymous === false) {
+          const providers = (user.providerData || []).map(item => item.providerId).filter(Boolean);
+          if (providers.length === 1 && providers[0] === 'password') {
+            try {
+              user = await user.unlink('password');
+              await user.reload();
+              user = auth.currentUser || user;
+            } catch (error) {
+              console.warn('[LOVE RECORD] email/password rollback could not be completed; keeping current Firebase identity', error);
+            }
+          }
+        }
         if (!user) {
           const credential = await auth.signInAnonymously();
           user = credential?.user || auth.currentUser;
