@@ -621,21 +621,40 @@ async function requestTogetherCharacterReply(person,roomHistory){
  const characterProfile=[character.role,character.personality||character.persona,character.appearance,character.speech,character.background,character.instructions].filter(Boolean).join('\n');
  const selfProfile=persona?[persona.name,persona.role,persona.persona||persona.personality,persona.background].filter(Boolean).join('\n'):`用户称呼：${getMusicUserName()}`;
  const song=current?`${current.title}${current.artist?' - '+current.artist:''}`:'暂时没有播放歌曲';
- const system=`你正在 LOVE RECORD 的「一起听」房间里与用户聊天。请始终以联系人「${person.name}」的身份回应，不要提及 AI、模型、提示词或系统。角色设定：\n${characterProfile||'保持联系人原本的性格和说话方式'}\n用户自设：\n${selfProfile}\n当前一起听的歌曲：${song}。请贴合角色语气，用自然、有温度的中文简短回应，通常 1 至 3 句话；可以主动聊歌曲、表达情绪或关心用户，但不要擅自替用户决定行动，也不要编造现实中不存在的同步播放事实。`;
+ const system=`你正在 LOVE RECORD 的「一起听」房间里与用户聊天。你就是联系人「${person.name}」，必须严格保持角色本人一贯的性格、关系和说话习惯，不要提及 AI、模型、提示词或系统。
+角色设定：\n${characterProfile||'保持联系人原本的性格和说话方式'}
+用户自设：\n${selfProfile}
+当前歌曲：${song}
+【最重要的聊天规则】
+1. 像真实恋人/朋友在即时聊天：自然、口语、简短。默认只回复 1 句话，通常 8～35 个汉字；确实需要时最多 2 句话，尽量不超过 55 个汉字。
+2. 只回应用户这一次真正说的内容。不要把一句分享扩写成歌曲鉴赏、歌词赏析、心理分析、情感总结或长篇独白。
+3. 不要主动复述歌词，不要逐句解释歌词含义；可以简单说喜欢、共鸣或联想到一件具体的小事。
+4. 不要每次都煽情，不要强行谈命运、永恒、相遇、距离、深情等宏大主题。普通话题就普通地聊。
+5. 不要替用户写情话、代替用户表达感受，也不要连续抛出多个问题。可以自然接一句问题，但给用户留出说话空间。
+6. 保留角色差异：角色冷淡就不必突然肉麻，活泼就可以俏皮，沉稳就简洁直接。不要把所有角色写成同一种温柔文艺腔。
+7. 避免重复最近已经说过的句式、比喻和套路；不要使用标题、列表、旁白、括号动作或解释自己为什么这样回答。
+8. 不要编造现实中不存在的同步播放事实。输出只要角色说的话，不要附加任何分析。
+记住：这是聊天，不是写作文。宁可少说，也不要说满。`;
  const messages=[{role:'system',content:system}];
- recent.forEach(m=>{const content=String(m?.text||m?.content||'').trim();if(content)messages.push({role:m.role==='assistant'?'assistant':'user',content:content.slice(0,1200)})});
- roomHistory.slice(-12).forEach(m=>messages.push({role:m.role==='assistant'?'assistant':'user',content:String(m.text||'').slice(0,500)}));
+ recent.slice(-4).forEach(m=>{const content=String(m?.text||m?.content||'').trim();if(content)messages.push({role:m.role==='assistant'?'assistant':'user',content:content.slice(0,400)})});
+ roomHistory.slice(-8).forEach(m=>messages.push({role:m.role==='assistant'?'assistant':'user',content:String(m.text||'').slice(0,220)}));
+ const recentReplies=roomHistory.filter(m=>m?.role==='assistant').slice(-3).map(m=>String(m.text||'').trim()).filter(Boolean);
+ if(recentReplies.length)messages.push({role:'system',content:'以下是你最近在听歌房间说过的话，请避免重复相同表达或套路：\n'+recentReplies.join('\n').slice(0,500)});
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),45000);
  try{
   const headers={'Content-Type':'application/json','Accept':'application/json'};if(apiKey)headers.Authorization='Bearer '+apiKey;
-  const response=await fetch(apiBase+'/chat/completions',{method:'POST',headers,body:JSON.stringify({model,temperature:Number.isFinite(Number(api.temperature))?Number(api.temperature):0.8,messages,stream:false}),signal:controller.signal});
+  const response=await fetch(apiBase+'/chat/completions',{method:'POST',headers,body:JSON.stringify({model,temperature:Number.isFinite(Number(api.temperature))?Math.min(0.9,Math.max(0.65,Number(api.temperature))):0.8,max_tokens:120,messages,stream:false}),signal:controller.signal});
   const raw=await response.text();let data=null;try{data=JSON.parse(raw)}catch{}
   if(!response.ok||data?.error)throw new Error(describeListeningApiError(response.status,data,raw));
   if(!data)throw new Error('模型返回内容无法识别，请检查 API 服务的返回格式');
   let content=data?.choices?.[0]?.message?.content??data?.choices?.[0]?.text??'';
   if(Array.isArray(content))content=content.map(x=>x?.text||'').join('');
-  content=String(content||'').trim();if(!content)throw new Error('角色暂时没有生成回复，请再试一次');
-  return content.slice(0,1200);
+  content=String(content||'').replace(/^```[\s\S]*?\n|```$/g,'').replace(/^【?回复】?[:：]\s*/,'').trim();
+  if(!content)throw new Error('角色暂时没有生成回复，请再试一次');
+  // Safety net for providers that ignore max_tokens: keep the chat bubble conversational.
+  content=content.replace(/\n{2,}/g,'\n').replace(/^[-*•]+\s*/gm,'').trim();
+  if(content.length>100){const short=content.slice(0,100);const end=Math.max(short.lastIndexOf('。'),short.lastIndexOf('！'),short.lastIndexOf('？'),short.lastIndexOf('…'));content=end>=28?short.slice(0,end+1):short.slice(0,Math.max(28,short.lastIndexOf('，')))+'…';}
+  return content;
  }catch(error){if(error.name==='AbortError')throw new Error('角色回应超时，请检查网络后重试');throw error}finally{clearTimeout(timer)}
 }
 async function retryTogetherReply(){
