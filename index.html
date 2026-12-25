@@ -1852,6 +1852,21 @@ body.dark-mode #music .music-provider-track-play::before{border-left-color:#111}
 body.dark-mode #music .music-provider-track-play.is-playing::before{color:#111}
 </style>
 
+
+<style id="lr-music-independent-folds-v1">
+#music .music-fold{display:block;width:100%;min-width:0}
+#music .music-fold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;min-height:42px;outline:none;-webkit-tap-highlight-color:transparent}
+#music .music-fold>summary::-webkit-details-marker{display:none}
+#music .music-fold>summary::marker{content:""}
+#music .music-fold-summary .music-section-head{flex:1;min-width:0}
+#music .music-fold-summary::after{content:"＋";flex:none;display:grid;place-items:center;width:29px;height:29px;border:1px solid var(--music-line);border-radius:50%;color:var(--music-muted);font-size:17px;line-height:1}
+#music .music-fold[open]>.music-fold-summary::after{content:"−"}
+#music .music-fold-body{padding-top:12px;margin-top:10px;border-top:1px solid var(--music-line)}
+#music .music-library{padding:17px!important}
+#music .music-online-results{padding:17px!important}
+#music .music-fold-summary:focus-visible{outline:2px solid var(--music-muted);outline-offset:4px;border-radius:12px}
+@media(prefers-reduced-motion:no-preference){#music .music-fold-body{animation:lrMusicFoldIn .16s ease-out}@keyframes lrMusicFoldIn{from{opacity:.65;transform:translateY(-3px)}to{opacity:1;transform:translateY(0)}}}
+</style>
 </head>
 <body class="launcher-open">
 <div id="lrLockScreen" aria-hidden="true">
@@ -2147,12 +2162,23 @@ body.dark-mode #music .music-provider-track-play.is-playing::before{color:#111}
   <div class="music-accounts-footer"><span>YOUR MUSIC, IN ONE QUIET PLACE.</span><span>DEVICE-LOCAL ACCOUNT DATA</span></div>
 </section>
 <section class="music-online-results" id="musicOnlineResults" hidden>
-  <div class="music-section-head"><div><div class="eyebrow">ONLINE DISCOVERY</div><h2>搜索结果</h2></div><span id="musicOnlineCount">0 SONGS</span></div>
-  <div class="music-results-tip">资源由第三方音乐服务提供；LOVE RECORD 不保存在线音频文件。</div>
-  <div id="musicOnlineList" class="music-track-list"><div class="music-empty">输入歌名开始搜索。</div></div>
-  <div class="music-result-actions"><label><input type="checkbox" id="musicSelectAll"> 全选</label><button id="musicAddSelected" type="button">添加到我的歌单</button></div>
+  <details class="music-fold music-online-fold" id="musicOnlineFold" open>
+    <summary class="music-fold-summary"><div class="music-section-head"><div><div class="eyebrow">ONLINE DISCOVERY</div><h2>搜索结果</h2></div><span id="musicOnlineCount">0 SONGS</span></div></summary>
+    <div class="music-fold-body">
+      <div class="music-results-tip">资源由第三方音乐服务提供；LOVE RECORD 不保存在线音频文件。</div>
+      <div id="musicOnlineList" class="music-track-list"><div class="music-empty">输入歌名开始搜索。</div></div>
+      <div class="music-result-actions"><label><input type="checkbox" id="musicSelectAll"> 全选</label><button id="musicAddSelected" type="button">添加到我的歌单</button></div>
+    </div>
+  </details>
 </section>
-  <section class="music-library"><div class="music-section-head"><div><div class="eyebrow">YOUR COLLECTION</div><h2>My Library</h2></div><span id="musicLibraryCount">0 TRACKS</span></div><button class="music-upload" id="musicUpload" type="button"><b>＋</b><span><strong>添加音乐</strong><small>支持单首或批量上传音频</small></span></button><input id="musicFiles" type="file" accept="audio/*" multiple hidden><div id="musicTrackList" class="music-track-list"><div class="music-empty">正在打开音乐库……</div></div><div class="music-provider-libraries" id="musicProviderLibraries"><details class="music-provider-library" id="musicSpotifyLibraryGroup" hidden><summary><span>Spotify · 收藏歌曲</span><span id="musicSpotifyLibraryCount">0 TRACKS</span></summary><div class="music-provider-library-list" id="musicSpotifyLibraryTracks"></div></details><details class="music-provider-library" id="musicNeteaseLibraryGroup" hidden><summary><span>网易云 · 已保存歌曲</span><span id="musicNeteaseLibraryCount">0 TRACKS</span></summary><div class="music-provider-library-list" id="musicNeteaseLibraryTracks"></div></details></div></section>
+  <section class="music-library">
+    <details class="music-fold music-library-fold" id="musicLibraryFold">
+      <summary class="music-fold-summary"><div class="music-section-head"><div><div class="eyebrow">YOUR COLLECTION</div><h2>My Library</h2></div><span id="musicLibraryCount">0 TRACKS</span></div></summary>
+      <div class="music-fold-body">
+        <button class="music-upload" id="musicUpload" type="button"><b>＋</b><span><strong>添加音乐</strong><small>支持单首或批量上传音频</small></span></button><input id="musicFiles" type="file" accept="audio/*" multiple hidden><div id="musicTrackList" class="music-track-list"><div class="music-empty">正在打开音乐库……</div></div><div class="music-provider-libraries" id="musicProviderLibraries"><details class="music-provider-library" id="musicSpotifyLibraryGroup" hidden><summary><span>Spotify · 收藏歌曲</span><span id="musicSpotifyLibraryCount">0 TRACKS</span></summary><div class="music-provider-library-list" id="musicSpotifyLibraryTracks"></div></details><details class="music-provider-library" id="musicNeteaseLibraryGroup" hidden><summary><span>网易云 · 已保存歌曲</span><span id="musicNeteaseLibraryCount">0 TRACKS</span></summary><div class="music-provider-library-list" id="musicNeteaseLibraryTracks"></div></details></div>
+      </div>
+    </details>
+  </section>
 
   <section class="music-playback-view" id="musicPlaybackView" hidden>
     <header class="music-playback-top">
@@ -4511,7 +4537,7 @@ if(loveIntro){
   <script src="./chat-ux-v13.js?v=107"></script>
   
   <script src="./chat-css-unify.js?v=21"></script>
-  <script src="./music.js?v=117"></script>
+  <script src="./music.js?v=118"></script>
   <script src="./music-accounts.js?v=6"></script>
 
 <script>

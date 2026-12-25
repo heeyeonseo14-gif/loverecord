@@ -224,7 +224,7 @@ async function apiJson(url,{timeoutMs=20000,retries=1}={}){
  const requestedSource=String(original.searchParams.get('source')||'netease').toLowerCase();
  const target=new URL(METING_SOURCES.has(requestedSource)?MUSIC_AGGREGATE_API:MUSIC_PROXY_API);
  target.searchParams.set('action',action);
- for(const key of ['source','name','count','pages','id','br']){
+ for(const key of ['source','name','count','pages','id','br','title','artist']){
   const value=original.searchParams.get(key);
   if(value!==null)target.searchParams.set(key,value);
  }
@@ -266,6 +266,7 @@ async function searchOnline(){
  const input=$('musicOnlineSearch'),keyword=input.value.trim();
  if(!keyword){toast('先输入歌名或歌手');return}
  const box=$('musicOnlineResults'),list=$('musicOnlineList'),btn=$('musicOnlineGo');
+ const fold=$('musicOnlineFold');if(fold)fold.open=true;
  box.hidden=false;list.innerHTML='<div class="music-empty">正在搜索音乐资源……</div>';$('musicOnlineCount').textContent='SEARCHING';btn.disabled=true;
  const selected=$('musicOnlineSource').value,sources=selected==='all'?['all']:[selected];
  try{
@@ -304,24 +305,27 @@ async function rememberResolvedOnlineUrl(track, playableUrl){
 }
 
 async function resolveOnline(t){
- // A saved stream URL is reusable only when we recorded its resolution time.
- // Older versions persisted URLs without an expiry timestamp; refresh those.
  const resolvedAt=Number(t.urlResolvedAt||0);
  if(t.url&&/^https?:\/\//i.test(t.url)&&resolvedAt>0&&Date.now()-resolvedAt<=15000)return t.url;
- // Meting providers may use a distinct url_id; keep it separate from the display/search id.
  const trackId=t.remoteUrlId||t.url_id||t.remoteId||t.id;
  if(!trackId)throw new Error('缺少歌曲编号，请重新搜索后再试');
- let lastError=null;
- for(const bitrate of ['320','192','128','740','999']){
-  const u=new URL(MUSIC_API);u.searchParams.set('types','url');u.searchParams.set('source',t.source||'netease');u.searchParams.set('id',trackId);u.searchParams.set('br',bitrate);
-  try{
-   const data=await apiJson(u.toString());
-   const url=data?.url||data?.data?.url||data?.data?.play_url||data?.music_url||data?.data?.music_url||(typeof data==='string'?data:'');
-   if(url&&/^https?:\/\//i.test(url))return url;
-   lastError=new Error('该来源暂时没有可用的播放地址');
-  }catch(error){lastError=error;if(/无法连接音乐服务|连接音乐服务超时|请求过于频繁|暂时不可用|官方音乐接口暂时都无法连接|HTTP \d{3}/.test(error.message))throw error;}
+ const u=new URL(MUSIC_API);
+ u.searchParams.set('types','url');
+ u.searchParams.set('source',t.source||'netease');
+ u.searchParams.set('id',trackId);
+ u.searchParams.set('br','320');
+ if(t.title)u.searchParams.set('title',t.title);
+ if(t.artist)u.searchParams.set('artist',t.artist);
+ const data=await apiJson(u.toString());
+ const playableUrl=data?.url||data?.data?.url||data?.data?.play_url||data?.music_url||data?.data?.music_url||(typeof data==='string'?data:'');
+ if(!playableUrl||!/^https?:\/\//i.test(playableUrl))throw new Error('音乐平台没有返回有效播放地址');
+ const resolvedSource=String(data?.source||'');
+ if(data?.fallback&&resolvedSource){
+  const providerNames={netease:'网易云',tencent:'QQ 音乐',kugou:'酷狗',kuwo:'酷我',baidu:'百度'};
+  toast('原平台暂时无法播放，已自动切换到'+(providerNames[resolvedSource]||resolvedSource)+' ♡');
+  t.playbackSource=resolvedSource;
  }
- throw lastError||new Error('该来源暂时没有可用的播放地址');
+ return playableUrl;
 }
 async function playTrack(t){
  const requestId=++playRequestId;
