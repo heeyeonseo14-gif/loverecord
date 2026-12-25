@@ -34,9 +34,16 @@
   const signalAccepted = (uid, nickname) => {
     saveSession(uid, nickname);
     if (gateRoot) {
-      gateRoot.classList.remove('is-visible');
-      window.setTimeout(() => gateRoot?.remove(), 260);
+      // Keep a stable reference for the fade-out callback. Do not read the
+      // mutable gateRoot variable after setting it to null: otherwise the
+      // transparent fixed overlay remains mounted and blocks all page input.
+      const closingRoot = gateRoot;
       gateRoot = null;
+      closingRoot.classList.remove('is-visible');
+      closingRoot.style.pointerEvents = 'none';
+      window.setTimeout(() => {
+        if (closingRoot.isConnected) closingRoot.remove();
+      }, 280);
     }
     window.dispatchEvent(new CustomEvent('lr:entry-accepted', { detail: { uid, nickname } }));
   };
@@ -74,8 +81,8 @@
     const style = document.createElement('style');
     style.id = 'lr-entry-gate-style-v1';
     style.textContent = `
-      #lrEntryGate{position:fixed;inset:0;z-index:100500;display:flex;align-items:center;justify-content:center;padding:22px 16px calc(22px + env(safe-area-inset-bottom));background:radial-gradient(circle at 18% 10%,rgba(226,208,239,.72),transparent 38%),radial-gradient(circle at 90% 90%,rgba(204,184,222,.6),transparent 40%),rgba(31,20,42,.72);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);opacity:0;transition:opacity .26s ease}
-      #lrEntryGate.is-visible{opacity:1}
+      #lrEntryGate{position:fixed;inset:0;z-index:100500;display:flex;align-items:center;justify-content:center;padding:22px 16px calc(22px + env(safe-area-inset-bottom));pointer-events:none;background:radial-gradient(circle at 18% 10%,rgba(226,208,239,.72),transparent 38%),radial-gradient(circle at 90% 90%,rgba(204,184,222,.6),transparent 40%),rgba(31,20,42,.72);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);opacity:0;transition:opacity .26s ease}
+      #lrEntryGate.is-visible{opacity:1;pointer-events:auto}
       #lrEntryGate .lr-entry-sheet{width:min(100%,430px);max-height:calc(100dvh - 44px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:auto;border:1px solid rgba(255,255,255,.94);border-radius:29px;padding:27px 23px 23px;background:linear-gradient(155deg,rgba(255,255,255,.97),rgba(248,241,251,.96));box-shadow:0 24px 80px rgba(21,11,34,.26),inset 0 1px 0 #fff;color:#45394d;text-align:center}
       #lrEntryGate .lr-entry-kicker{font:10px/1.7 Georgia,serif;letter-spacing:.27em;color:#a08eaa}
       #lrEntryGate .lr-entry-mark{width:62px;height:62px;display:grid;place-items:center;margin:16px auto 13px;border-radius:22px;background:linear-gradient(145deg,#d8c1e5,#9877ab);box-shadow:0 9px 23px rgba(143,105,166,.25);color:white;font:36px Georgia,serif}
