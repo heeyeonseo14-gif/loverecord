@@ -143,9 +143,21 @@ function renderAccountProviderGroups(){
    const title=document.createElement('strong');title.textContent=track.title||'未知歌曲';
    const sub=document.createElement('span');sub.textContent=[track.artist,track.album,label].filter(Boolean).join(' · ');meta.append(title,sub);
    const play=document.createElement('button');play.type='button';play.className='music-provider-track-play';
-   play.textContent=current?.id===track.id&&isSpotifyCurrent()&&spotifyPlaybackState&&!spotifyPlaybackState.paused?'播放中':'播放';
-   play.setAttribute('aria-label','在 LOVE RECORD 内播放 '+(track.title||'歌曲'));
-   play.onclick=()=>playTrack({...track,kind:'account'});
+   const isCurrent=current?.id===track.id;
+   const isPlaying=isCurrent&&(isSpotifyCurrent()?!!spotifyPlaybackState&&!spotifyPlaybackState.paused:!!audio&&!audio.paused);
+   play.classList.toggle('is-playing',isPlaying);
+   play.textContent=isPlaying?'暂停':'播放';
+   play.setAttribute('aria-label',(isPlaying?'暂停':'播放')+' '+(track.title||'歌曲'));
+   play.onclick=()=>{
+    if(isCurrent){
+     if(isSpotifyCurrent()){
+      const action=isPlaying?'pauseSpotifyPlayback':'resumeSpotifyPlayback';
+      window.LRMusicAccounts?.[action]?.().catch(error=>toast(error.message||'Spotify 播放控制失败'));
+     }else if(isPlaying){audio.pause()}else{audio.play().catch(error=>toast(error.message||'歌曲播放失败'))}
+     return;
+    }
+    playTrack({...track,kind:'account'});
+   };
    row.append(meta,play);list.append(row);
   });
   const note=document.createElement('div');note.className='music-provider-track-count-note';

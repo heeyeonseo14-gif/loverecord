@@ -1808,6 +1808,54 @@ body.music-accounts-open{overflow:hidden!important}
 
 
 
+
+<style id="lr-music-recovery-width-and-account-controls-v1">
+/* MUSIC ONLY: remove the duplicated inner gutters so library cards use the available width. */
+#music.music-page{
+  padding-left:4px!important;
+  padding-right:4px!important;
+}
+#music .music-search-panel,
+#music .music-library,
+#music .music-player-card,
+#music .music-online-results{
+  width:100%!important;
+  max-width:none!important;
+  box-sizing:border-box!important;
+}
+/* Account-library rows use the same restrained black circular control as local tracks. */
+#music .music-provider-track{display:flex;align-items:center;gap:12px;min-width:0;padding:11px 0;border-bottom:1px solid var(--music-line)}
+#music .music-provider-track-meta{min-width:0;flex:1;display:grid;gap:4px}
+#music .music-provider-track-meta strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#151515;font-size:12px;font-weight:500}
+#music .music-provider-track-meta span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#858585;font-size:10px}
+#music .music-provider-track-play{
+  appearance:none!important;-webkit-appearance:none!important;
+  flex:0 0 42px!important;width:42px!important;height:42px!important;
+  min-width:42px!important;min-height:42px!important;max-width:42px!important;max-height:42px!important;
+  display:grid!important;place-items:center!important;
+  margin:0!important;padding:0!important;border:0!important;border-radius:50%!important;
+  background:#111!important;color:#fff!important;
+  box-shadow:0 3px 9px rgba(0,0,0,.14)!important;
+  font-size:0!important;line-height:1!important;white-space:normal!important;
+  transition:transform .14s ease,box-shadow .14s ease!important;
+}
+#music .music-provider-track-play::before{
+  content:"";display:block;width:0;height:0;margin-left:3px;
+  border-top:7px solid transparent;border-bottom:7px solid transparent;border-left:11px solid #fff;
+}
+#music .music-provider-track-play.is-playing::before{
+  content:"Ⅱ";width:auto;height:auto;margin:0;border:0;
+  color:#fff;font:700 15px/1 Arial,sans-serif;letter-spacing:1px;
+}
+#music .music-provider-track-play:active{transform:scale(.94)!important;box-shadow:0 1px 4px rgba(0,0,0,.18)!important}
+#music .music-provider-track-count-note{padding:10px 0;color:#898989;font-size:9px;line-height:1.6}
+body.dark-mode #music .music-provider-track-meta strong{color:#f3eef5}
+body.dark-mode #music .music-provider-track-meta span{color:#aaa1ad}
+body.dark-mode #music .music-provider-track-play{background:#f2edf4!important;color:#111!important}
+body.dark-mode #music .music-provider-track-play::before{border-left-color:#111}
+body.dark-mode #music .music-provider-track-play.is-playing::before{color:#111}
+</style>
+
 </head>
 <body class="launcher-open">
 <div id="lrLockScreen" aria-hidden="true">
@@ -4478,8 +4526,8 @@ if(loveIntro){
   <script src="./chat-ux-v13.js?v=107"></script>
   
   <script src="./chat-css-unify.js?v=21"></script>
-  <script src="./music.js?v=113"></script>
-  <script src="./music-accounts.js?v=3"></script>
+  <script src="./music.js?v=115"></script>
+  <script src="./music-accounts.js?v=5"></script>
 
 <script>
 (()=>{
