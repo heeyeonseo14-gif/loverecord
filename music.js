@@ -15,7 +15,17 @@ async function put(t){await req(db.transaction(STORE,'readwrite').objectStore(ST
 async function del(id){await req(db.transaction(STORE,'readwrite').objectStore(STORE).delete(id));if(current?.id===id){if(isSpotifyCurrent())window.LRMusicAccounts?.pauseSpotifyPlayback?.().catch(()=>{});audio.pause();audio.removeAttribute('src');clearProviderPlayer();spotifyPlaybackState=null;current=null;updateLabels(null);saveState()}await all()}
 async function saveState(){try{await req(db.transaction(META,'readwrite').objectStore(META).put({key:'player',current:current?serialTrack(current):null,queue:queue.map(serialTrack)}))}catch{}}
 function serialTrack(t){return {id:t.id,remoteId:t.remoteId||'',remoteUrlId:t.remoteUrlId||t.url_id||'',title:t.title||'',artist:t.artist||'',source:t.source||'',kind:t.kind||'local',provider:t.provider||'',album:t.album||'',cover:t.cover||'',url:t.url||'',externalUrl:t.externalUrl||'',urlResolvedAt:Number(t.urlResolvedAt||0)}}
-async function loadState(){const s=await req(db.transaction(META).objectStore(META).get('player'));if(s){queue=Array.isArray(s.queue)?s.queue:[];return s.current||null}return null}
+async function loadState(){
+ const s=await req(db.transaction(META).objectStore(META).get('player'));
+ if(!s)return null;
+ queue=(Array.isArray(s.queue)?s.queue:[]).filter(t=>!(t?.kind==='account'&&t.provider==='netease'));
+ const savedCurrent=s.current||null;
+ if(savedCurrent?.kind==='account'&&savedCurrent.provider==='netease'){
+  try{await req(db.transaction(META,'readwrite').objectStore(META).put({...s,current:null,queue}))}catch{}
+  return null;
+ }
+ return savedCurrent;
+}
 function fmt(n){if(!Number.isFinite(n))return '0:00';return Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0')}
 function toast(s){const el=$('musicToast');if(!el)return;el.textContent=s;el.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove('show'),2600)}
 async function saveVinylCover(data){try{await req(db.transaction(META,'readwrite').objectStore(META).put({key:'playerCover',data}))}catch(e){toast('封面保存失败，请换一张较小的图片')}}
@@ -131,7 +141,7 @@ window.addEventListener('lr-spotify-device-state',event=>{
  if(event.detail?.ready===false)showSpotifyPlayerNote('Spotify 播放设备暂时断开，点播放键重新连接。');
 });
 function renderAccountProviderGroups(){
- const providers=[['spotify','musicSpotifyLibraryGroup','musicSpotifyLibraryCount','musicSpotifyLibraryTracks','Spotify'],['netease','musicNeteaseLibraryGroup','musicNeteaseLibraryCount','musicNeteaseLibraryTracks','网易云']];
+ const providers=[['spotify','musicSpotifyLibraryGroup','musicSpotifyLibraryCount','musicSpotifyLibraryTracks','Spotify']];
  providers.forEach(([provider,groupId,countId,listId,label])=>{
   const group=$(groupId),count=$(countId),list=$(listId);if(!group||!count||!list)return;
   const rows=tracks.filter(t=>t&&t.kind==='account'&&t.provider===provider);
@@ -854,7 +864,10 @@ function init(){
  window.addEventListener('lr-chat-contacts-updated',()=>renderTogetherPicker());
  openDB().then(async()=>{
   await Promise.all([window.__lrChatContactsReady,window.__lrChatStorageReady].filter(Boolean).map(p=>Promise.resolve(p).catch(()=>{})));
-  await loadVinylCover();const saved=await loadState();await all();resolveMusicLibraryReady();await loadTogether();
+  await loadVinylCover();const saved=await loadState();await all();resolveMusicLibraryReady();
+  // Remove only legacy NetEase-account imports; user-uploaded files and Spotify remain.
+  await window.LRMusicLibrary?.removeAccountTracks?.('netease');
+  await loadTogether();
   if(saved){if(saved.kind==='local'){const t=tracks.find(x=>x.id===saved.id);if(t){current={...t,kind:'local'};objectUrl=URL.createObjectURL(t.blob);audio.src=objectUrl;updateLabels(current)}}else if(saved.kind==='account'){current={...saved,kind:'account'};updateLabels(current);if(current.provider==='spotify'){showPlayerView();showSpotifyPlayerNote('SPOTIFY CONNECT · 点播放键开始完整播放')}}else{current={...saved,kind:'online'};const fresh=!!saved.url&&Date.now()-Number(saved.urlResolvedAt||0)<=15000;if(fresh)audio.src=saved.url;else{current.url='';current.urlResolvedAt=0}updateLabels(current)}}
  }).catch(()=>toast('音乐库初始化失败'));
 }

@@ -272,7 +272,6 @@ function renderNetease(){
 }
 async function syncCachedAccountTracks(){
  try{if(spotifyRecord?.savedTracks?.length)await window.LRMusicLibrary?.syncAccountTracks('spotify',spotifyRecord.savedTracks)}catch(e){console.warn('[LR MUSIC] Spotify library restore:',e)}
- try{if(neteaseRecord?.cachedTracks?.length)await window.LRMusicLibrary?.syncAccountTracks('netease',neteaseRecord.cachedTracks)}catch(e){console.warn('[LR MUSIC] NetEase library restore:',e)}
 }
 async function init(){
  const panel=$('musicAccountsPanel');if(!panel)return;
@@ -280,7 +279,11 @@ async function init(){
  const backdrop=document.createElement('div');backdrop.id='musicAccountsBackdrop';backdrop.hidden=true;document.body.appendChild(backdrop);document.body.appendChild(panel);
  panel.hidden=true;
  backdrop.addEventListener('click',closeAccountsPanel);$('musicAccountsClose')?.addEventListener('click',closeAccountsPanel);document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden)closeAccountsPanel()});
- try{await openDB();spotifyRecord=await getProvider(SPOTIFY)||{id:SPOTIFY};neteaseRecord=await getProvider(NETEASE)||{id:NETEASE};renderSpotify();renderNetease();await syncCachedAccountTracks();}
+ try{await openDB();spotifyRecord=await getProvider(SPOTIFY)||{id:SPOTIFY};
+  // NetEase account integration has been removed from the Music settings UI.
+  // Clear its saved local login/API record; online NetEase search remains available.
+  await deleteProvider(NETEASE);neteaseRecord=null;
+  renderSpotify();await syncCachedAccountTracks();}
  catch(err){console.warn('[LOVE RECORD MUSIC ACCOUNTS]',err);setSpotifyStatus('本地储存不可用',false)}
  $('musicSpotifyConfigure')?.addEventListener('click',()=>showSetup(!$('musicSpotifySetup')?.hidden));
  $('musicSpotifySaveClient')?.addEventListener('click',async()=>{const value=$('musicSpotifyClientId')?.value.trim()||'';if(!/^[A-Za-z0-9_-]{16,128}$/.test(value)){toast('Client ID 格式不正确，请复制 Spotify Dashboard 中的 Client ID');return}spotifyRecord={...(spotifyRecord||{id:SPOTIFY}),clientId:value};await saveProvider(spotifyRecord);showSetup(false);toast('Spotify Client ID 已保存');renderSpotify()});

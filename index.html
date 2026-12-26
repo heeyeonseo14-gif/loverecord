@@ -2091,36 +2091,6 @@ body.music-accounts-open{overflow:hidden!important}
     </div>
     <div class="music-account-attribution"><a href="https://open.spotify.com/" target="_blank" rel="noopener noreferrer">OPEN SPOTIFY ↗</a><span>歌曲在 My Library 折叠显示</span></div>
   </article>
-  <article class="music-account-card" id="musicNeteaseCard">
-    <div class="music-account-provider-top">
-      <div class="music-account-mark netease-mark" aria-hidden="true">云</div>
-      <div class="music-account-provider-copy"><h3>网易云音乐</h3><p>NETEASE CLOUD MUSIC · QR LOGIN</p></div>
-      <span class="music-account-status is-pending" id="musicNeteaseStatus">未连接</span>
-    </div>
-    <p class="music-account-description">使用网易云扫码登录；喜欢的歌曲同步到 My Library，并通过已连接账号在 LOVE RECORD 播放器内播放。</p>
-    <div class="music-account-actions">
-      <button class="music-account-primary" id="musicNeteaseConnect" type="button">扫码登录</button>
-      <button class="music-account-secondary" id="musicNeteaseConfigure" type="button">设置 API</button>
-      <button class="music-account-secondary" id="musicNeteaseSync" type="button" hidden>同步到 My Library</button>
-      <button class="music-account-text-action" id="musicNeteaseDisconnect" type="button" hidden>解除连接</button>
-    </div>
-    <div class="music-account-profile" id="musicNeteaseProfile" hidden></div>
-    <div class="music-account-setup" id="musicNeteaseSetup" hidden>
-      <div class="music-account-setup-title">NETEASE API · SELF-HOSTED</div>
-      <label for="musicNeteaseApiBase">你自己部署的网易云 API 地址</label>
-      <input id="musicNeteaseApiBase" type="url" inputmode="url" autocomplete="url" placeholder="https://your-netease-api.vercel.app">
-      <button class="music-account-primary music-account-save-client" id="musicNeteaseSaveApi" type="button">保存 API 地址</button>
-      <p class="music-account-fineprint">扫码登录使用社区维护的非官方 API。建议部署自己的实例；登录 Cookie 只保存在本设备的 IndexedDB，不要把 API 地址或账号凭据交给陌生公共服务。</p>
-      <a href="https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced" target="_blank" rel="noopener noreferrer">查看 API 项目与部署说明 ↗</a>
-    </div>
-    <div class="music-netease-qr" id="musicNeteaseQr" hidden>
-      <img id="musicNeteaseQrImage" alt="网易云扫码登录二维码">
-      <div id="musicNeteaseQrFallback" hidden aria-label="网易云扫码登录二维码"></div>
-      <p id="musicNeteaseQrStatus">正在生成二维码…</p>
-      <button class="music-account-secondary" id="musicNeteaseQrRefresh" type="button">刷新二维码</button>
-    </div>
-    <div class="music-account-attribution"><a href="https://music.163.com/" target="_blank" rel="noopener noreferrer">网易云官网（外部链接）↗</a><span>社区 API · 扫码授权</span></div>
-  </article>
   <div class="music-accounts-footer"><span>YOUR MUSIC, IN ONE QUIET PLACE.</span><span>DEVICE-LOCAL ACCOUNT DATA</span></div>
 </section>
 <details class="music-online-results music-collapsible" id="musicOnlineResults" hidden>
@@ -2145,7 +2115,7 @@ body.music-accounts-open{overflow:hidden!important}
       <button class="music-upload" id="musicUpload" type="button"><b>＋</b><span><strong>添加音乐</strong><small>支持单首或批量上传音频</small></span></button>
       <input id="musicFiles" type="file" accept="audio/*" multiple hidden>
       <div id="musicTrackList" class="music-track-list"><div class="music-empty">正在打开音乐库……</div></div>
-      <div class="music-provider-libraries" id="musicProviderLibraries"><details class="music-provider-library" id="musicSpotifyLibraryGroup" hidden><summary><span>Spotify · 收藏歌曲</span><span id="musicSpotifyLibraryCount">0 TRACKS</span></summary><div class="music-provider-library-list" id="musicSpotifyLibraryTracks"></div></details><details class="music-provider-library" id="musicNeteaseLibraryGroup" hidden><summary><span>网易云音乐 · 我喜欢的歌曲</span><span id="musicNeteaseLibraryCount">0 TRACKS</span></summary><div class="music-provider-library-list" id="musicNeteaseLibraryTracks"></div></details></div>
+      <div class="music-provider-libraries" id="musicProviderLibraries"><details class="music-provider-library" id="musicSpotifyLibraryGroup" hidden><summary><span>Spotify · 收藏歌曲</span><span id="musicSpotifyLibraryCount">0 TRACKS</span></summary><div class="music-provider-library-list" id="musicSpotifyLibraryTracks"></div></details></div>
     </div>
   </details>
 
@@ -4507,8 +4477,8 @@ if(loveIntro){
   <script src="./chat-ux-v13.js?v=107"></script>
   
   <script src="./chat-css-unify.js?v=21"></script>
-  <script src="./music.js?v=115"></script>
-  <script src="./music-accounts.js?v=4"></script>
+  <script src="./music.js?v=116"></script>
+  <script src="./music-accounts.js?v=5"></script>
 
 <script>
 (()=>{
