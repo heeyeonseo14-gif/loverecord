@@ -282,7 +282,10 @@ async function init(){
  try{await openDB();spotifyRecord=await getProvider(SPOTIFY)||{id:SPOTIFY};
   // NetEase account integration has been removed from the Music settings UI.
   // Clear its saved local login/API record; online NetEase search remains available.
-  await deleteProvider(NETEASE);neteaseRecord=null;
+  await deleteProvider(NETEASE);
+  // Remove only tracks previously imported from a NetEase account. Local uploads and Spotify tracks remain untouched.
+  await window.LRMusicLibrary?.removeAccountTracks('netease');
+  neteaseRecord=null;
   renderSpotify();await syncCachedAccountTracks();}
  catch(err){console.warn('[LOVE RECORD MUSIC ACCOUNTS]',err);setSpotifyStatus('本地储存不可用',false)}
  $('musicSpotifyConfigure')?.addEventListener('click',()=>showSetup(!$('musicSpotifySetup')?.hidden));
