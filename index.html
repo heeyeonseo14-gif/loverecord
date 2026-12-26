@@ -2123,13 +2123,31 @@ body.music-accounts-open{overflow:hidden!important}
   </article>
   <div class="music-accounts-footer"><span>YOUR MUSIC, IN ONE QUIET PLACE.</span><span>DEVICE-LOCAL ACCOUNT DATA</span></div>
 </section>
-<section class="music-online-results" id="musicOnlineResults" hidden>
-  <div class="music-section-head"><div><div class="eyebrow">ONLINE DISCOVERY</div><h2>搜索结果</h2></div><span id="musicOnlineCount">0 SONGS</span></div>
-  <div class="music-results-tip">资源由第三方音乐服务提供；LOVE RECORD 不保存在线音频文件。</div>
-  <div id="musicOnlineList" class="music-track-list"><div class="music-empty">输入歌名开始搜索。</div></div>
-  <div class="music-result-actions"><label><input type="checkbox" id="musicSelectAll"> 全选</label><button id="musicAddSelected" type="button">添加到我的歌单</button></div>
-</section>
-  <section class="music-library"><div class="music-section-head"><div><div class="eyebrow">YOUR COLLECTION</div><h2>My Library</h2></div><span id="musicLibraryCount">0 TRACKS</span></div><button class="music-upload" id="musicUpload" type="button"><b>＋</b><span><strong>添加音乐</strong><small>支持单首或批量上传音频</small></span></button><input id="musicFiles" type="file" accept="audio/*" multiple hidden><div id="musicTrackList" class="music-track-list"><div class="music-empty">正在打开音乐库……</div></div><div class="music-provider-libraries" id="musicProviderLibraries"><details class="music-provider-library" id="musicSpotifyLibraryGroup" hidden><summary><span>Spotify · 收藏歌曲</span><span id="musicSpotifyLibraryCount">0 TRACKS</span></summary><div class="music-provider-library-list" id="musicSpotifyLibraryTracks"></div></details><details class="music-provider-library" id="musicNeteaseLibraryGroup" hidden><summary><span>网易云音乐 · 我喜欢的歌曲</span><span id="musicNeteaseLibraryCount">0 TRACKS</span></summary><div class="music-provider-library-list" id="musicNeteaseLibraryTracks"></div></details></div></section>
+<details class="music-online-results music-collapsible" id="musicOnlineResults" hidden>
+  <summary class="music-section-head music-collapsible-head">
+    <span class="music-section-title"><span class="eyebrow">ONLINE DISCOVERY</span><span class="music-section-title-text">搜索结果</span></span>
+    <span id="musicOnlineCount">0 SONGS</span>
+    <span class="music-collapse-icon" aria-hidden="true">⌄</span>
+  </summary>
+  <div class="music-collapsible-content">
+    <div class="music-results-tip">资源由第三方音乐服务提供；LOVE RECORD 不保存在线音频文件。</div>
+    <div id="musicOnlineList" class="music-track-list"><div class="music-empty">输入歌名开始搜索。</div></div>
+    <div class="music-result-actions"><label><input type="checkbox" id="musicSelectAll"> 全选</label><button id="musicAddSelected" type="button">添加到我的歌单</button></div>
+  </div>
+</details>
+  <details class="music-library music-collapsible" open>
+    <summary class="music-section-head music-collapsible-head">
+      <span class="music-section-title"><span class="eyebrow">YOUR COLLECTION</span><span class="music-section-title-text">My Library</span></span>
+      <span id="musicLibraryCount">0 TRACKS</span>
+      <span class="music-collapse-icon" aria-hidden="true">⌄</span>
+    </summary>
+    <div class="music-collapsible-content">
+      <button class="music-upload" id="musicUpload" type="button"><b>＋</b><span><strong>添加音乐</strong><small>支持单首或批量上传音频</small></span></button>
+      <input id="musicFiles" type="file" accept="audio/*" multiple hidden>
+      <div id="musicTrackList" class="music-track-list"><div class="music-empty">正在打开音乐库……</div></div>
+      <div class="music-provider-libraries" id="musicProviderLibraries"><details class="music-provider-library" id="musicSpotifyLibraryGroup" hidden><summary><span>Spotify · 收藏歌曲</span><span id="musicSpotifyLibraryCount">0 TRACKS</span></summary><div class="music-provider-library-list" id="musicSpotifyLibraryTracks"></div></details><details class="music-provider-library" id="musicNeteaseLibraryGroup" hidden><summary><span>网易云音乐 · 我喜欢的歌曲</span><span id="musicNeteaseLibraryCount">0 TRACKS</span></summary><div class="music-provider-library-list" id="musicNeteaseLibraryTracks"></div></details></div>
+    </div>
+  </details>
 
   <section class="music-playback-view" id="musicPlaybackView" hidden>
     <header class="music-playback-top">
@@ -5301,15 +5319,28 @@ body.dark-mode #music.music-page{
 
 <style id="lr-music-provider-playback-and-wider-cards-v2">
 /* Keep the slightly wider music cards from the previous patch. */
+#music .music-search-panel,
+#music .music-online-results,
 #music .music-library,
 #music .music-together-card.our-listening-room{width:calc(100% + 32px)!important;max-width:none!important;margin-left:-16px!important;margin-right:-16px!important;box-sizing:border-box!important}
+#music .music-collapsible>summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;user-select:none;-webkit-user-select:none}
+#music .music-collapsible>summary::-webkit-details-marker{display:none}
+#music .music-section-title{display:block;min-width:0;flex:1}
+#music .music-section-title .eyebrow{display:block}
+#music .music-section-title-text{display:block;font:400 24px Georgia,serif;color:var(--music-ink,#151515)!important;margin:6px 0}
+#music .music-collapsible-head>span:nth-child(2){white-space:nowrap;margin-left:auto}
+#music .music-collapse-icon{flex:none;font-size:19px!important;line-height:1;letter-spacing:0!important;color:var(--music-muted,rgba(20,20,20,.56));transition:transform .2s ease}
+#music .music-collapsible[open]>.music-collapsible-head .music-collapse-icon{transform:rotate(180deg)}
+#music .music-collapsible>summary:focus-visible{outline:2px solid rgba(120,95,135,.42);outline-offset:4px;border-radius:8px}
+#music .music-collapsible-content{min-width:0}
+#music .music-library>.music-collapsible-content{padding-top:1px}
 #music .music-provider-player{width:100%;margin:9px 0 14px;padding:9px 12px;box-sizing:border-box;border:1px solid rgba(0,0,0,.12);border-radius:12px;background:rgba(255,255,255,.56);color:#777;font-size:9px;letter-spacing:.12em;text-align:center}
 #music .music-provider-player[hidden],#music #musicNeteaseQrFallback[hidden]{display:none!important}
 #music .music-provider-track-play{flex:none;min-width:54px;min-height:32px;padding:6px 12px;border:1px solid #111;border-radius:99px;background:#111;color:#fff;font-size:10px;white-space:nowrap}
 #music .music-provider-track-play:active{transform:scale(.97)}
 #musicAccountsPanel #musicNeteaseQrFallback{display:grid;place-items:center;min-width:220px;min-height:220px;padding:7px;border-radius:10px;background:#fff}
 #musicAccountsPanel #musicNeteaseQrFallback img,#musicAccountsPanel #musicNeteaseQrFallback canvas{display:block;max-width:100%;height:auto}
-@media(max-width:360px){#music .music-library,#music .music-together-card.our-listening-room{width:calc(100% + 24px)!important;margin-left:-12px!important;margin-right:-12px!important}}
+@media(max-width:360px){#music .music-search-panel,#music .music-online-results,#music .music-library,#music .music-together-card.our-listening-room{width:calc(100% + 24px)!important;margin-left:-12px!important;margin-right:-12px!important}}
 </style>
 
 </body>

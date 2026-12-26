@@ -248,7 +248,7 @@ async function searchOnline(){
  const input=$('musicOnlineSearch'),keyword=input.value.trim();
  if(!keyword){toast('先输入歌名或歌手');return}
  const box=$('musicOnlineResults'),list=$('musicOnlineList'),btn=$('musicOnlineGo');
- box.hidden=false;list.innerHTML='<div class="music-empty">正在搜索音乐资源……</div>';$('musicOnlineCount').textContent='SEARCHING';btn.disabled=true;
+ box.hidden=false;box.open=true;list.innerHTML='<div class="music-empty">正在搜索音乐资源……</div>';$('musicOnlineCount').textContent='SEARCHING';btn.disabled=true;
  const selected=$('musicOnlineSource').value,sources=selected==='all'?SOURCES:[selected];
  try{
   const batches=[];
