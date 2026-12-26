@@ -259,3 +259,41 @@ body.lr-home-dialog-open .nav{visibility:hidden!important;pointer-events:none!im
 #launcher .lr-dynamic-app-grid{grid-template-columns:repeat(4,minmax(0,1fr));column-gap:8px;row-gap:25px;padding:8px 1px 24px}
 #launcher .launcher-pages{max-width:calc(100vw - 34px);overflow-x:auto;scrollbar-width:none}
 #launcher .launcher-pages::-webkit-scrollbar{display:none}
+
+
+/* LOVE RECORD · Homepage typography follows Appearance > Font Size (13–19px).
+   Only text is scaled. App icons, images, buttons, progress controls and card geometry stay fixed. */
+#launcher .lr-profile-kicker{font-size:clamp(8px,calc(9px * var(--lr-home-font-scale,var(--ui-scale,1))),12px)!important}
+#launcher .lr-profile-name{font-size:clamp(14px,calc(17px * var(--lr-home-font-scale,var(--ui-scale,1))),22px)!important}
+#launcher .lr-profile-id{font-size:clamp(9px,calc(10px * var(--lr-home-font-scale,var(--ui-scale,1))),13px)!important}
+#launcher .lr-profile-bio{font-size:clamp(9px,calc(10px * var(--lr-home-font-scale,var(--ui-scale,1))),13px)!important}
+#launcher .lr-profile-phrase{font-size:clamp(9px,calc(10px * var(--lr-home-font-scale,var(--ui-scale,1))),13px)!important}
+
+#launcher .lr-home-music-top{font-size:clamp(8px,calc(8px * var(--lr-home-font-scale,var(--ui-scale,1))),11px)!important}
+#launcher .lr-home-music-title{font-size:clamp(10px,calc(11px * var(--lr-home-font-scale,var(--ui-scale,1))),14px)!important}
+#launcher .lr-home-music-artist{font-size:clamp(8px,calc(9px * var(--lr-home-font-scale,var(--ui-scale,1))),12px)!important}
+#launcher .lr-home-music-times{font-size:clamp(8px,calc(8px * var(--lr-home-font-scale,var(--ui-scale,1))),11px)!important}
+
+#launcher .launcher-grid .launcher-app{font-size:clamp(9px,calc(11px * var(--lr-home-font-scale,var(--ui-scale,1))),14px)!important}
+#launcher .launcher-grid .launcher-app>span:not(.app-icon){font-size:clamp(9px,calc(11px * var(--lr-home-font-scale,var(--ui-scale,1))),14px)!important}
+#launcher .launcher-grid [data-drag-id="app-album-room"]>span:last-child{font-size:clamp(8px,calc(9px * var(--lr-home-font-scale,var(--ui-scale,1))),12px)!important}
+
+#launcher .lr-screen-kicker{font-size:clamp(8px,calc(9px * var(--lr-home-font-scale,var(--ui-scale,1))),12px)!important}
+#launcher .lr-countdown-kicker{font-size:clamp(8px,calc(9px * var(--lr-home-font-scale,var(--ui-scale,1))),12px)!important}
+#launcher .lr-countdown-manage{font-size:clamp(9px,calc(10px * var(--lr-home-font-scale,var(--ui-scale,1))),13px)!important}
+#launcher .lr-countdown-title{font-size:clamp(13px,calc(15px * var(--lr-home-font-scale,var(--ui-scale,1))),19px)!important}
+#launcher .lr-countdown-date{font-size:clamp(8px,calc(9px * var(--lr-home-font-scale,var(--ui-scale,1))),12px)!important}
+#launcher .lr-countdown-number{font-size:clamp(26px,calc(30px * var(--lr-home-font-scale,var(--ui-scale,1))),38px)!important}
+#launcher .lr-countdown-number small{font-size:clamp(8px,calc(8px * var(--lr-home-font-scale,var(--ui-scale,1))),11px)!important}
+#launcher .lr-countdown-empty{font-size:clamp(11px,calc(12px * var(--lr-home-font-scale,var(--ui-scale,1))),15px)!important}
+
+#launcher .lr-photo-slot-placeholder{font-size:clamp(8px,calc(9px * var(--lr-home-font-scale,var(--ui-scale,1))),12px)!important}
+#launcher .lr-photo-slot-placeholder b{font-size:clamp(21px,calc(24px * var(--lr-home-font-scale,var(--ui-scale,1))),30px)!important}
+
+#launcher .lr-character-spotlight-kicker{font-size:clamp(8px,calc(9px * var(--lr-home-font-scale,var(--ui-scale,1))),12px)!important}
+#launcher .lr-character-spotlight-copy strong{font-size:clamp(15px,calc(18px * var(--lr-home-font-scale,var(--ui-scale,1))),23px)!important}
+#launcher .lr-character-spotlight-copy span{font-size:clamp(9px,calc(11px * var(--lr-home-font-scale,var(--ui-scale,1))),14px)!important}
+
+#launcher .lr-launcher-dynamic-kicker{font-size:clamp(8px,calc(9px * var(--lr-home-font-scale,var(--ui-scale,1))),12px)!important}
+#launcher .lr-launcher-dynamic-head h2{font-size:clamp(21px,calc(24px * var(--lr-home-font-scale,var(--ui-scale,1))),30px)!important}
+#launcher .lr-launcher-dynamic-head p{font-size:clamp(9px,calc(11px * var(--lr-home-font-scale,var(--ui-scale,1))),14px)!important}

@@ -76,6 +76,12 @@ async function applyTheme(cfg){
 }
 async function loadAndApply(forcedConfig=null,broadcast=false){
   const cfg=forcedConfig&&typeof forcedConfig==='object'?forcedConfig:await readConfig();
+  // Home typography follows the existing Appearance > Font Size slider (13–19px).
+  // Keep this separate from font-family and icon/button sizing.
+  const configuredSize=Number(cfg?.fontSize);
+  const homeBaseSize=Number.isFinite(configuredSize)?Math.min(19,Math.max(13,configuredSize)):15;
+  document.documentElement.style.setProperty('--lr-home-font-scale',String(homeBaseSize/15));
+  document.documentElement.style.setProperty('--lr-home-font-size',homeBaseSize+'px');
   let stack=SYSTEM;
   if(cfg?.font==='serif')stack='Georgia,"Times New Roman",serif';
   if(cfg?.font==='custom'&&cfg.customFontName){
