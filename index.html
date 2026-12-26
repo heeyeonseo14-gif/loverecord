@@ -1808,6 +1808,91 @@ body.music-accounts-open{overflow:hidden!important}
 
 
 
+
+<style id="lr-settings-native-list-v1">
+/* Compact, text-only settings home, styled like a native mobile settings list. */
+#settings > #settingsEyebrow,
+#settings > #settingsMainTitle,
+#settings > #settingsIntro{display:none!important}
+#settings .settings-home-menu.settings-grid{
+  display:flex!important;
+  flex-direction:column!important;
+  gap:0!important;
+  margin:8px 0 18px!important;
+  padding:2px 18px!important;
+  overflow:hidden;
+  border:1px solid rgba(150,140,150,.16)!important;
+  border-radius:22px!important;
+  background:rgba(255,255,255,.82)!important;
+  box-shadow:0 8px 22px rgba(50,42,52,.045)!important;
+  backdrop-filter:blur(16px);
+  -webkit-backdrop-filter:blur(16px);
+}
+#settings .settings-home-menu .settings-entry{
+  position:relative!important;
+  width:100%!important;
+  min-height:66px!important;
+  display:flex!important;
+  flex-direction:row!important;
+  align-items:center!important;
+  justify-content:flex-start!important;
+  gap:0!important;
+  padding:13px 4px!important;
+  border:0!important;
+  border-bottom:1px solid rgba(105,96,108,.12)!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  color:var(--ink,#38343b)!important;
+  text-align:left!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+  transform:none!important;
+}
+#settings .settings-home-menu .settings-entry:last-child{border-bottom:0!important}
+#settings .settings-home-menu .settings-entry:active{background:rgba(130,118,140,.055)!important;transform:none!important}
+#settings .settings-home-menu .settings-entry-icon{display:none!important}
+#settings .settings-home-menu .settings-entry-copy{
+  display:flex!important;
+  flex:1 1 auto!important;
+  min-width:0!important;
+  flex-direction:column!important;
+  align-items:flex-start!important;
+  justify-content:center!important;
+  gap:3px!important;
+  margin:0!important;
+}
+#settings .settings-home-menu .settings-entry-copy strong{
+  display:block!important;
+  font-size:13px!important;
+  font-weight:500!important;
+  letter-spacing:1.15px!important;
+  line-height:1.45!important;
+}
+#settings .settings-home-menu .settings-entry-copy small{
+  display:block!important;
+  font-size:11px!important;
+  line-height:1.45!important;
+  color:var(--muted,#8f8992)!important;
+}
+#settings .settings-home-menu .settings-entry-arrow{
+  position:static!important;
+  flex:0 0 auto!important;
+  margin:0 2px 0 12px!important;
+  font-size:22px!important;
+  font-weight:300!important;
+  line-height:1!important;
+  color:var(--muted,#96909a)!important;
+  transform:none!important;
+}
+#settings .settings-home-menu .settings-entry:focus-visible{outline:2px solid var(--lr-accent,#a78db8)!important;outline-offset:-3px!important;border-radius:10px!important}
+@media(max-width:370px){
+  #settings .settings-home-menu.settings-grid{padding:1px 14px!important;border-radius:19px!important}
+  #settings .settings-home-menu .settings-entry{min-height:62px!important;padding:11px 3px!important}
+  #settings .settings-home-menu .settings-entry-copy strong{font-size:12.5px!important}
+}
+</style>
+
 </head>
 <body class="launcher-open">
 <div id="lrLockScreen" aria-hidden="true">
