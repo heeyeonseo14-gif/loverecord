@@ -76,22 +76,33 @@ async function applyTheme(cfg){
 }
 async function loadAndApply(forcedConfig=null,broadcast=false){
   const cfg=forcedConfig&&typeof forcedConfig==='object'?forcedConfig:await readConfig();
-  // Home typography follows the existing Appearance > Font Size slider (13–19px).
-  // Keep this separate from font-family and icon/button sizing.
+  // Homepage typography follows the Appearance > Font Size slider (13–19px).
+  // Values are semantic and interpolate smoothly; layout, icons and tap targets stay fixed.
   const configuredSize=Number(cfg?.fontSize);
   const homeBaseSize=Number.isFinite(configuredSize)?Math.min(19,Math.max(13,configuredSize)):15;
-  // Expose semantic font sizes for the home screen. Tiny legacy labels (8–11px)
-  // were only growing by a few pixels under a simple scale multiplier.
-  const homeMetaSize=Math.round(homeBaseSize*0.80*100)/100;
-  const homeBodySize=Math.round(homeBaseSize*0.95*100)/100;
-  const homeTitleSize=Math.round(homeBaseSize*1.15*100)/100;
-  const homeNumberSize=Math.round(homeBaseSize*2*100)/100;
-  document.documentElement.style.setProperty('--lr-home-font-scale',String(homeBaseSize/15));
-  document.documentElement.style.setProperty('--lr-home-font-size',homeBaseSize+'px');
-  document.documentElement.style.setProperty('--lr-home-font-meta-size',homeMetaSize+'px');
-  document.documentElement.style.setProperty('--lr-home-font-body-size',homeBodySize+'px');
-  document.documentElement.style.setProperty('--lr-home-font-title-size',homeTitleSize+'px');
-  document.documentElement.style.setProperty('--lr-home-font-number-size',homeNumberSize+'px');
+  const progress=(homeBaseSize-13)/6;
+  const size=(min,max)=>`${(min+(max-min)*progress).toFixed(2)}px`;
+  const root=document.documentElement;
+  const homeTypography={
+    '--lr-home-profile-kicker-size':size(10.5,13),
+    '--lr-home-profile-name-size':size(21,25),
+    '--lr-home-profile-id-size':size(13.5,17),
+    '--lr-home-profile-bio-size':size(14.5,18),
+    '--lr-home-profile-phrase-size':size(12.5,16),
+    '--lr-home-music-label-size':size(10,12.5),
+    '--lr-home-music-title-size':size(14,18.5),
+    '--lr-home-music-artist-size':size(12,15.5),
+    '--lr-home-music-time-size':size(10,12),
+    '--lr-home-char-kicker-size':size(10,12.5),
+    '--lr-home-char-name-size':size(20,25),
+    '--lr-home-char-description-size':size(14.5,18),
+    '--lr-home-app-label-size':size(12.5,16),
+    '--lr-home-countdown-title-size':size(17,22),
+    '--lr-home-countdown-number-size':size(26,38)
+  };
+  root.style.setProperty('--lr-home-font-scale',String(homeBaseSize/15));
+  root.style.setProperty('--lr-home-font-size',`${homeBaseSize}px`);
+  Object.entries(homeTypography).forEach(([name,value])=>root.style.setProperty(name,value));
   let stack=SYSTEM;
   if(cfg?.font==='serif')stack='Georgia,"Times New Roman",serif';
   if(cfg?.font==='custom'&&cfg.customFontName){

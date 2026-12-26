@@ -210,7 +210,11 @@ function notifyHomepageWallpaperChanged(){
   try{window.dispatchEvent(new CustomEvent('lr-home-wallpaper-updated'))}catch(_){}
 }
 function notifyParentAppearance(value){
-  try{if(window.parent&&window.parent!==window)window.parent.postMessage({type:'LR_APPEARANCE_SETTINGS_UPDATED',appearance:value||null},location.origin)}catch(_){}
+  const appearance=value&&typeof value==='object'?value:null;
+  // Broadcast directly to the homepage font controller so slider changes apply live,
+  // even when the settings view is opened in a nested/standalone app container.
+  try{const channel=new BroadcastChannel('lr-global-font-settings-v1');channel.postMessage({type:'LR_GLOBAL_FONT_UPDATED',appearance});channel.close()}catch(_){}
+  try{if(window.parent&&window.parent!==window)window.parent.postMessage({type:'LR_APPEARANCE_SETTINGS_UPDATED',appearance},location.origin)}catch(_){}
 }
 function notifyHomepageIconChanged(id,reset=false){
   const payload={type:'LR_HOME_ICON_UPDATED',iconId:String(id||''),reset:!!reset,at:Date.now()};
