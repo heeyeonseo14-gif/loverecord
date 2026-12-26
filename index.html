@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="./icon-192.png">
 <link rel="manifest" href="./manifest.json?v=120">
 <link rel="icon" href="./icon-192.png">
-<link rel="stylesheet" href="./home-fixed-layout-v1.css?v=12">
+<link rel="stylesheet" href="./home-fixed-layout-v1.css?v=13">
 <title>LOVE RECORD</title>
 <style>
 :root{--bg:#f7f3f9;--card:#fff;--ink:#302b33;--muted:#8f8792;--line:#e2dce4;--soft:#eee5f2;--purple:#b79bc7;--dark:#302c32}
@@ -2474,10 +2474,6 @@ body.music-accounts-open{overflow:hidden!important}
 </div>
 
 <main id="settings" class="page">
-  <div class="eyebrow" id="settingsEyebrow">SETTINGS</div>
-  <h1 id="settingsMainTitle">SETTINGS</h1>
-  <div class="settings-intro sub" id="settingsIntro">选择一个分类，进入对应的设置页面。</div>
-
   <div class="settings-home-menu settings-grid" id="settingsHomeMenu">
     <button class="settings-entry" type="button" data-settings-open="settingsPersonalization"><span class="settings-entry-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="3.2"/><path d="M5 20c.5-4 2.8-6 7-6s6.5 2 7 6"/></svg></span><span class="settings-entry-copy"><strong>PERSONALIZATION</strong><small>自设与个人偏好</small></span><span class="settings-entry-arrow">›</span></button>
     <button class="settings-entry star-assistant-settings-entry" type="button" data-open-star-assistant aria-label="打开星星助手">
@@ -4383,7 +4379,7 @@ if(!window.__loveRecordGlobalActionsBound){window.__loveRecordGlobalActionsBound
 
 // APP settings module removed. Installation remains available through the browser's native menu.
  
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=51',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=52',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
 
 // Explicitly selected background context provider. Only text/profile fields are exported.
 window.__LOVE_RECORD_GET_BACKGROUND_CONTEXT = async (options = {}) => {
@@ -4555,17 +4551,16 @@ if(loveIntro){
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <style>
 
-/* Settings 2.1: horizontal category rows + one-at-a-time detail pages (scoped to #settings) */
-#settings .settings-home-menu.settings-grid{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:11px;margin:22px 0 18px}
-#settings .settings-home-menu .settings-entry{position:relative;width:100%;min-height:82px;display:flex;flex-direction:row!important;align-items:center;justify-content:flex-start!important;gap:15px;padding:14px 17px;border:1px solid rgba(255,255,255,.94);border-radius:21px;background:rgba(255,255,255,.82);box-shadow:0 9px 24px rgba(77,57,88,.05);color:var(--ink);text-align:left;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);transition:transform .18s ease,background .18s ease,border-color .18s ease}
+/* Settings 2.2: text-only native-style rows, with separate cards and comfortable spacing */
+#settings .settings-home-menu.settings-grid{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:11px!important;margin:10px 0 18px!important;background:transparent!important;padding:0!important;border:0!important;box-shadow:none!important}
+#settings .settings-home-menu .settings-entry{position:relative;width:100%;min-height:78px;display:flex;flex-direction:row!important;align-items:center;justify-content:flex-start!important;gap:0!important;padding:14px 18px!important;border:1px solid rgba(255,255,255,.94);border-radius:21px;background:rgba(255,255,255,.84);box-shadow:0 9px 24px rgba(77,57,88,.05);color:var(--ink);text-align:left;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);transition:transform .18s ease,background .18s ease,border-color .18s ease}
 #settings .settings-home-menu .settings-entry:active{transform:scale(.99)}
 #settings .settings-home-menu .settings-entry:focus-visible{outline:2px solid var(--lr-accent,#a78db8);outline-offset:3px}
-#settings .settings-home-menu .settings-entry-icon{width:44px;height:44px;flex:0 0 44px;display:grid;place-items:center;border-radius:15px;background:rgba(187,158,202,.13);border:1px solid rgba(255,255,255,.95)}
-#settings .settings-home-menu .settings-entry-icon svg{width:22px;height:22px;fill:none;stroke:#9b83aa;stroke-width:1.35;stroke-linecap:round;stroke-linejoin:round}
-#settings .settings-home-menu .settings-entry-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:5px}
-#settings .settings-home-menu .settings-entry-copy strong{font-size:12px;font-weight:500;letter-spacing:2px;line-height:1.4}
+#settings .settings-home-menu .settings-entry-icon{display:none!important}
+#settings .settings-home-menu .settings-entry-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:5px;margin:0!important}
+#settings .settings-home-menu .settings-entry-copy strong{font-size:12px;font-weight:500;letter-spacing:1.7px;line-height:1.4;overflow-wrap:anywhere}
 #settings .settings-home-menu .settings-entry-copy small{font-size:11px;color:var(--muted);line-height:1.5}
-#settings .settings-home-menu .settings-entry-arrow{position:static;flex:0 0 auto;margin-left:auto;font-size:25px;font-weight:300;color:#a78db8;line-height:1}
+#settings .settings-home-menu .settings-entry-arrow{position:static;flex:0 0 auto;margin-left:auto;font-size:23px;font-weight:300;color:var(--lr-accent,#a78db8);line-height:1}
 #settings .settings-home-menu[hidden],#settings .settings-subpage[hidden]{display:none!important}
 #settings .settings-subpage{width:100%;min-width:0;margin:0 0 24px;animation:lrSettingsIn .22s ease}
 #settings .settings-subpage:not([hidden]){display:block}
@@ -4576,7 +4571,7 @@ if(loveIntro){
 #settings .settings-subpage-head h2{font-size:13px;font-weight:400;letter-spacing:2.5px;margin:4px 0 0}
 #settings .settings-back{width:40px;height:40px;flex:0 0 40px;border:1px solid rgba(255,255,255,.95);border-radius:50%;background:rgba(255,255,255,.86);color:#887596;font-size:25px;line-height:1}
 #settings .settings-future-note{font-size:11px;line-height:1.7;color:var(--muted);text-align:center;padding:18px 12px 8px}
-@media(max-width:370px){#settings .settings-home-menu .settings-entry{min-height:76px;padding:12px 13px;gap:12px}#settings .settings-home-menu .settings-entry-copy strong{font-size:11px;letter-spacing:1.5px}}
+@media(max-width:370px){#settings .settings-home-menu .settings-entry{min-height:74px;padding:12px 15px!important}#settings .settings-home-menu .settings-entry-copy strong{font-size:11px;letter-spacing:1.4px}}
 .nav-inner{width:100%;max-width:600px;margin:0 auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
 .nav-btn{width:100%;min-width:0}
 .dock-icon-svg{width:21px;height:21px;display:block;fill:none;stroke:#a28bb3;stroke-width:1.35;stroke-linecap:round;stroke-linejoin:round}

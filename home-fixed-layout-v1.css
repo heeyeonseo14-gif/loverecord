@@ -266,3 +266,14 @@ body.lr-home-dialog-open .nav{visibility:hidden!important;pointer-events:none!im
   font-size: 24px !important;
   line-height: 1.05 !important;
 }
+
+
+/* Homepage profile + CHAR spotlight: a gentle readability lift, preserving the editorial scale. */
+#launcher .lr-profile-name{font-size:18px!important;line-height:1.35!important}
+#launcher .lr-profile-id{font-size:11px!important;line-height:1.5!important}
+#launcher .lr-profile-bio{font-size:12px!important;line-height:1.6!important}
+#launcher .lr-profile-phrase{font-size:11px!important;line-height:1.5!important}
+#launcher .lr-profile-kicker{font-size:9.5px!important}
+#launcher .lr-character-spotlight-kicker{font-size:10px!important;letter-spacing:2.2px!important}
+#launcher .lr-character-spotlight-copy strong{font-size:19px!important;line-height:1.25!important}
+#launcher .lr-character-spotlight-copy span{font-size:12.5px!important;line-height:1.55!important}
