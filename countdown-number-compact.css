@@ -1,0 +1,7 @@
+/* LOVE RECORD — compact only the countdown day number.
+   Append this rule to the END of the existing home-fixed-layout-v1.css.
+   Keep all other countdown text and card geometry unchanged. */
+#launcher .lr-countdown-card .lr-countdown-number {
+  font-size: 24px !important;
+  line-height: 1.05 !important;
+}
