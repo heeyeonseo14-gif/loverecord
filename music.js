@@ -1,26 +1,20 @@
 /* LOVE RECORD MUSIC V8 · interactive listening room · immersive player, synced LRC lyrics, listen together */
 (()=>{'use strict';
 const DB='love-record-music-v1',STORE='tracks',META='meta';
-const SOURCES=['netease','tencent','kugou','kuwo','baidu'];
-const METING_SOURCES=new Set([...SOURCES,'all']);
-// Keep only legacy-only providers on GD Studio. NetEase now uses the Vercel aggregate
-// so a blocked GD Studio 403/502 cannot break NetEase search or playback.
-const LEGACY_GD_SOURCES=new Set(['joox','bilibili']);
-// Query-parameter template only; apiJson routes independent providers to /api/aggregate.
+const SOURCES=['netease','joox','bilibili'];
 const MUSIC_API='https://music-api.gdstudio.xyz/api.php';
 // Shared LOVE RECORD music proxy. Change this single constant only when the developer migrates the service.
 const MUSIC_PROXY_API='https://love-record-music-proxy.vercel.app/api/music';
-const MUSIC_AGGREGATE_API='https://love-record-music-proxy.vercel.app/api/aggregate';
-let db,audio,tracks=[],current=null,queue=[],history=[],objectUrl=null,onlineResults=[],coverData='',lyricsLines=[],activeLyricIndex=-1,togetherIds=[],togetherConfig={selfPersonaId:'',selfAvatar:'',contactAvatar:'',contactAvatarForId:'',syncContactAvatar:true},togetherMessages=[],togetherReplyBusy=false,togetherRoomNotice='',togetherRetryMessageId='',togetherQuickCategory='甜蜜',playRequestId=0,fallbackNoticeShown=false,spotifyPlaybackState=null;
+let db,audio,tracks=[],current=null,queue=[],history=[],objectUrl=null,onlineResults=[],coverData='',lyricsLines=[],activeLyricIndex=-1,togetherIds=[],togetherConfig={selfPersonaId:'',selfAvatar:'',contactAvatar:'',contactAvatarForId:'',syncContactAvatar:true},togetherMessages=[],togetherReplyBusy=false,togetherRoomNotice='',togetherRetryMessageId='',togetherQuickCategory='甜蜜',playRequestId=0,fallbackNoticeShown=false;
 let resolveMusicLibraryReady;const musicLibraryReady=new Promise(resolve=>{resolveMusicLibraryReady=resolve});
 const $=id=>document.getElementById(id);
 function req(r){return new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
 function openDB(){return new Promise((res,rej)=>{const r=indexedDB.open(DB);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains(STORE))d.createObjectStore(STORE,{keyPath:'id'});if(!d.objectStoreNames.contains(META))d.createObjectStore(META,{keyPath:'key'})};r.onsuccess=()=>{db=r.result;res()};r.onerror=()=>rej(r.error)})}
 async function all(){tracks=await req(db.transaction(STORE).objectStore(STORE).getAll());tracks.sort((a,b)=>b.added-a.added);renderLocal()}
 async function put(t){await req(db.transaction(STORE,'readwrite').objectStore(STORE).put(t))}
-async function del(id){await req(db.transaction(STORE,'readwrite').objectStore(STORE).delete(id));if(current?.id===id){if(isSpotifyCurrent())window.LRMusicAccounts?.pauseSpotifyPlayback?.().catch(()=>{});audio.pause();audio.removeAttribute('src');clearProviderPlayer();spotifyPlaybackState=null;current=null;updateLabels(null);saveState()}await all()}
+async function del(id){await req(db.transaction(STORE,'readwrite').objectStore(STORE).delete(id));if(current?.id===id){audio.pause();audio.removeAttribute('src');current=null;updateLabels(null);saveState()}await all()}
 async function saveState(){try{await req(db.transaction(META,'readwrite').objectStore(META).put({key:'player',current:current?serialTrack(current):null,queue:queue.map(serialTrack)}))}catch{}}
-function serialTrack(t){return {id:t.id,remoteId:t.remoteId||'',remoteUrlId:t.remoteUrlId||t.url_id||'',songId:t.songId||'',title:t.title||'',artist:t.artist||'',source:t.source||'',kind:t.kind||'local',provider:t.provider||'',album:t.album||'',cover:t.cover||'',url:t.url||'',externalUrl:t.externalUrl||'',urlResolvedAt:Number(t.urlResolvedAt||0)}}
+function serialTrack(t){return {id:t.id,remoteId:t.remoteId||'',remoteUrlId:t.remoteUrlId||t.url_id||'',title:t.title||'',artist:t.artist||'',source:t.source||'',kind:t.kind||'local',album:t.album||'',url:t.url||'',urlResolvedAt:Number(t.urlResolvedAt||0)}}
 async function loadState(){const s=await req(db.transaction(META).objectStore(META).get('player'));if(s){queue=Array.isArray(s.queue)?s.queue:[];return s.current||null}return null}
 function fmt(n){if(!Number.isFinite(n))return '0:00';return Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0')}
 function toast(s){const el=$('musicToast');if(!el)return;el.textContent=s;el.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove('show'),2600)}
@@ -29,8 +23,7 @@ async function loadVinylCover(){try{const x=await req(db.transaction(META).objec
 function applyPlayerCover(data){
  const art=$('musicMainArt'),img=$('musicMainCover');
  if(!art||!img)return;
- const image=data||current?.cover||'';
- if(image){img.src=image;art.classList.add('has-cover')}
+ if(data){img.src=data;art.classList.add('has-cover')}
  else{img.removeAttribute('src');art.classList.remove('has-cover')}
 }
 function chooseVinylCover(file){if(!file||!file.type.startsWith('image/'))return;const reader=new FileReader();reader.onload=async()=>{coverData=reader.result;applyPlayerCover(coverData);publishMusicState();await saveVinylCover(coverData);toast('歌曲封面已更新 ♡')};reader.onerror=()=>toast('图片读取失败，请重试');reader.readAsDataURL(file)}
@@ -70,27 +63,28 @@ window.LRMusicSyncBackground=syncMusicBackground;
 window.addEventListener('lr-home-wallpaper-updated',()=>syncMusicBackground());
 window.addEventListener('storage',event=>{if(event.key==='lr-home-wallpaper-revision')syncMusicBackground()});
 try{if('BroadcastChannel'in window){const wallpaperChannel=new BroadcastChannel('lr-home-wallpaper');wallpaperChannel.addEventListener('message',event=>{if(event.data?.type==='updated')syncMusicBackground()})}}catch(_){}
-function isSpotifyCurrent(){return current?.kind==='account'&&current.provider==='spotify'}
-function spotifyCurrentSeconds(){return spotifyPlaybackState?Number(spotifyPlaybackState.position||0)/1000:0}
-function spotifyDurationSeconds(){return spotifyPlaybackState?Number(spotifyPlaybackState.duration||0)/1000:0}
 function publishMusicState(){
- const cover=$('musicMainCover'),spotify=isSpotifyCurrent(),spotifyTrack=spotifyPlaybackState?.track;
- const trackTitle=spotifyTrack?.name||current?.title||'还没有播放歌曲';
- const trackArtist=spotifyTrack?.artist||current?.artist||current?.source||'音乐';
- const coverUrl=cover&&cover.getAttribute('src')?cover.src:(spotifyTrack?.cover||current?.cover||'');
- const state={title:trackTitle,artist:spotify?trackArtist:(current?(current.artist||current.source||'音乐'):'从你的音乐库选择一首歌'),playing:spotify?!!spotifyPlaybackState&&!spotifyPlaybackState.paused:!!(audio&&!audio.paused),cover:coverUrl,currentTime:spotify?spotifyCurrentSeconds():(audio?.currentTime||0),duration:spotify?spotifyDurationSeconds():(audio?.duration||0)};
+ const cover=$('musicMainCover');
+ const state={title:current?.title||'还没有播放歌曲',artist:current?(current.artist||current.source||'音乐'):'从你的音乐库选择一首歌',playing:!!(audio&&!audio.paused),cover:cover&&cover.getAttribute('src')?cover.src:'',currentTime:audio?.currentTime||0,duration:audio?.duration||0};
  window.LRMusicSnapshot=state;
  if(audio){audio.dataset.title=state.title;audio.dataset.artist=state.artist}
+ // Android Chrome's system media controls can keep controlling the same
+ // document-level audio element while LOVE RECORD switches between SPA apps.
  if('mediaSession' in navigator){
   try{
-   if(current && 'MediaMetadata' in window){navigator.mediaSession.metadata=new MediaMetadata({title:state.title,artist:state.artist,album:current.album||'LOVE RECORD',artwork:state.cover?[{src:state.cover,sizes:'512x512',type:'image/png'}]:[]})}
-   else navigator.mediaSession.metadata=null;
+   if(current && 'MediaMetadata' in window){
+    navigator.mediaSession.metadata=new MediaMetadata({
+     title:state.title,
+     artist:state.artist,
+     album:current.album||'LOVE RECORD',
+     artwork:state.cover?[{src:state.cover,sizes:'512x512',type:'image/png'}]:[]
+    });
+   }else navigator.mediaSession.metadata=null;
    navigator.mediaSession.playbackState=state.playing?'playing':'paused';
-  }catch(_){ }
+  }catch(_){}
  }
  window.dispatchEvent(new CustomEvent('lr-music-state-change',{detail:state}));
 }
-
 function updateLabels(t){
  $('musicNowTitle').textContent=t?.title||'还没有播放歌曲';
  $('musicNowArtist').textContent=t?(t.artist||t.source||'音乐'):'从你的音乐库选择一首歌';
@@ -99,44 +93,12 @@ function updateLabels(t){
  updateTogetherPlaybackStatus();
 }
 function setButtons(){
- const playing=isSpotifyCurrent()?!!spotifyPlaybackState&&!spotifyPlaybackState.paused:!audio.paused;
+ const playing=!audio.paused;
  $('musicPlay').textContent=playing?'Ⅱ':'▶';
  $('musicPlay').setAttribute('aria-label',playing?'暂停':'播放');
  $('musicMainArt').classList.toggle('is-playing',playing);
  publishMusicState();
 }
-function clearProviderPlayer(){
- const mount=$('musicProviderPlayer');
- if(mount){mount.hidden=true;mount.replaceChildren()}
- $('musicPlaybackView')?.classList.remove('has-official-embed');
-}
-function showSpotifyPlayerNote(message){
- const mount=$('musicProviderPlayer');if(!mount)return;
- mount.textContent=message;mount.hidden=false;
-}
-window.addEventListener('lr-spotify-playback-state',event=>{
- spotifyPlaybackState=event.detail||null;
- if(!isSpotifyCurrent())return;
- const state=spotifyPlaybackState;
- if(state?.track){
-  current.title=state.track.name||current.title;
-  current.artist=state.track.artist||current.artist;
-  current.album=state.track.album||current.album;
-  current.cover=state.track.cover||current.cover;
-  applyPlayerCover(coverData||current.cover);
- }
- if(state){
-  $('musicProgress').value=state.duration?Math.min(100,Math.max(0,state.position/state.duration*100)):0;
-  $('musicCurrentTime').textContent=fmt(Number(state.position||0)/1000);
-  $('musicDuration').textContent=fmt(Number(state.duration||0)/1000);
-  $('musicVolume').value=String(Math.max(0,Math.min(1,Number(state.volume??0.85))));
- }
- setButtons();renderLocal();updateLyrics();updateTogetherPlaybackStatus();
-});
-window.addEventListener('lr-spotify-device-state',event=>{
- if(!isSpotifyCurrent())return;
- if(event.detail?.ready===false)showSpotifyPlayerNote('Spotify 播放设备暂时断开，点播放键重新连接。');
-});
 function renderAccountProviderGroups(){
  const providers=[['spotify','musicSpotifyLibraryGroup','musicSpotifyLibraryCount','musicSpotifyLibraryTracks','Spotify'],['netease','musicNeteaseLibraryGroup','musicNeteaseLibraryCount','musicNeteaseLibraryTracks','网易云']];
  providers.forEach(([provider,groupId,countId,listId,label])=>{
@@ -149,27 +111,10 @@ function renderAccountProviderGroups(){
    const meta=document.createElement('div');meta.className='music-provider-track-meta';
    const title=document.createElement('strong');title.textContent=track.title||'未知歌曲';
    const sub=document.createElement('span');sub.textContent=[track.artist,track.album,label].filter(Boolean).join(' · ');meta.append(title,sub);
-   const play=document.createElement('button');play.type='button';play.className='music-provider-track-play';
-   const isCurrent=current?.id===track.id;
-   const isPlaying=isCurrent&&(isSpotifyCurrent()?!!spotifyPlaybackState&&!spotifyPlaybackState.paused:!!audio&&!audio.paused);
-   play.classList.toggle('is-playing',isPlaying);
-   play.textContent=isPlaying?'暂停':'播放';
-   play.setAttribute('aria-label',(isPlaying?'暂停':'播放')+' '+(track.title||'歌曲'));
-   play.onclick=()=>{
-    if(isCurrent){
-     if(isSpotifyCurrent()){
-      const action=isPlaying?'pauseSpotifyPlayback':'resumeSpotifyPlayback';
-      window.LRMusicAccounts?.[action]?.().catch(error=>toast(error.message||'Spotify 播放控制失败'));
-     }else if(isPlaying){audio.pause()}else{audio.play().catch(error=>toast(error.message||'歌曲播放失败'))}
-     return;
-    }
-    playTrack({...track,kind:'account'});
-   };
-   row.append(meta,play);list.append(row);
+   const open=document.createElement('a');open.textContent='打开 ↗';open.href=track.externalUrl||track.url|| (provider==='spotify'?'https://open.spotify.com/':'https://music.163.com/');open.target='_blank';open.rel='noopener noreferrer';
+   row.append(meta,open);list.append(row);
   });
-  const note=document.createElement('div');note.className='music-provider-track-count-note';
-  note.textContent=provider==='spotify'?'使用 Spotify Premium 在 LOVE RECORD 内完整播放。':'使用 LOVE RECORD 内置 GD Studio 网易云线路获取音源，无需登录；个别歌曲可能受上游版权或可用性限制。';
-  list.append(note);
+  const note=document.createElement('div');note.className='music-provider-track-count-note';note.textContent='歌曲资料保存在本机 Library；音频由 '+label+' 官方平台提供。';list.append(note);
  });
 }
 window.LRMusicLibrary={
@@ -215,25 +160,18 @@ function normalizeList(data,source){
  if(!Array.isArray(a)&&a&&typeof a==='object')a=Object.values(a);
  return (Array.isArray(a)?a:[]).map((x,i)=>{
   const trackId=String(x.id??x.track_id??x.song_id??x.songmid??x.mid??x.hash??x.rid??i);
-  const urlId=String(x.url_id??x.urlId??x.play_id??x.remoteUrlId??trackId);
   const artists=Array.isArray(x.artist)?x.artist.map(v=>typeof v==='string'?v:(v?.name||v?.artist||'')).filter(Boolean).join(' / '):String(x.artist??x.singer??x.author??x.artists?.map?.(v=>v.name).join(' / ')??x.SingerName??'');
-  return {id:trackId,remoteId:trackId,remoteUrlId:urlId,url_id:urlId,songId:String(x.songId??x.songid??x.song_id??''),title:String(x.name??x.title??x.songname??x.songName??x.SongName??'未知歌曲'),artist:artists,album:String(x.album??x.album_name??x.AlbumName??''),source:x.source||source,url:x.url||x.music_url||x.play_url||'',cover:x.pic||x.cover||x.pic_url||'',kind:'online'};
+  return {id:trackId,remoteId:trackId,remoteUrlId:trackId,title:String(x.name??x.title??x.songname??x.songName??x.SongName??'未知歌曲'),artist:artists,album:String(x.album??x.album_name??x.AlbumName??''),source:x.source||source,url:x.url||x.music_url||x.play_url||'',cover:x.pic||x.cover||x.pic_url||'',kind:'online'};
  }).filter(x=>x.title!=='未知歌曲'&&x.id);
 }
-async function apiJson(url,options={}){
+async function apiJson(url,{timeoutMs=20000,retries=1}={}){
  const original=new URL(url);
  const type=original.searchParams.get('types');
  const action=type==='search'?'search':type==='url'?'url':'';
  if(!action)throw new Error('不支持的音乐请求类型');
- const retries=Number.isInteger(options.retries)?options.retries:1;
- // Playback uses nested upstream calls (e.g. QQ song detail + vkey); give
- // the Vercel resolver more time than a normal search request.
- const timeoutMs=Number(options.timeoutMs)||(action==='url'?28000:20000);
- const requestedSource=String(original.searchParams.get('source')||'netease').toLowerCase();
- const defaultEndpoint=LEGACY_GD_SOURCES.has(requestedSource)?MUSIC_PROXY_API:(METING_SOURCES.has(requestedSource)?MUSIC_AGGREGATE_API:MUSIC_PROXY_API);
- const target=new URL(options.endpoint||defaultEndpoint);
+ const target=new URL(MUSIC_PROXY_API);
  target.searchParams.set('action',action);
- for(const key of ['source','name','count','pages','id','br','title','artist']){
+ for(const key of ['source','name','count','pages','id','br']){
   const value=original.searchParams.get(key);
   if(value!==null)target.searchParams.set(key,value);
  }
@@ -247,14 +185,9 @@ async function apiJson(url,options={}){
    try{data=JSON.parse(text)}catch{
     const error=new Error('内置音乐服务返回的数据格式无法识别');error.status=response.status;throw error;
    }
-   if(data?.failedOver&&!fallbackNoticeShown){fallbackNoticeShown=true;toast('GD Studio 主线路暂时不可用，已尝试备用线路 ♡')}
-   if(Array.isArray(data?.warnings)&&data.warnings.length){const names=data.warnings.map(x=>x.provider).filter(Boolean).join('、');if(names)toast('部分音乐平台暂时不可用，已显示其他来源结果：'+names)}
+   if(data?.failedOver&&!fallbackNoticeShown){fallbackNoticeShown=true;toast('主音乐线路暂时不可用，已自动切换 GD Studio 备用域名 ♡')}
    if(!response.ok||data?.ok===false||data?.error){
-    let detail=data?.error||data?.message||`音乐服务 HTTP ${response.status}`;
-    if(Array.isArray(data?.failures)&&data.failures.length){
-     const diagnostics=data.failures.slice(0,5).map(item=>[item.provider,item.error].filter(Boolean).join(': ')).join('；');
-     if(diagnostics&&!String(detail).includes(diagnostics))detail=String(detail)+'｜平台诊断：'+diagnostics;
-    }
+    const detail=data?.error||data?.message||`音乐服务 HTTP ${response.status}`;
     const error=new Error(typeof detail==='string'?detail:JSON.stringify(detail));
     error.status=response.status;
     error.upstreamStatus=Number(data?.upstreamStatus||0);
@@ -279,9 +212,8 @@ async function searchOnline(){
  const input=$('musicOnlineSearch'),keyword=input.value.trim();
  if(!keyword){toast('先输入歌名或歌手');return}
  const box=$('musicOnlineResults'),list=$('musicOnlineList'),btn=$('musicOnlineGo');
- const fold=$('musicOnlineFold');if(fold)fold.open=true;
  box.hidden=false;list.innerHTML='<div class="music-empty">正在搜索音乐资源……</div>';$('musicOnlineCount').textContent='SEARCHING';btn.disabled=true;
- const selected=$('musicOnlineSource').value,sources=selected==='all'?['all']:[selected];
+ const selected=$('musicOnlineSource').value,sources=selected==='all'?SOURCES:[selected];
  try{
   const batches=[];
   for(const source of sources){
@@ -317,177 +249,41 @@ async function rememberResolvedOnlineUrl(track, playableUrl){
  if(saved){saved.url=playableUrl;saved.urlResolvedAt=resolvedAt;try{await put(saved)}catch(e){console.warn('[LOVE RECORD MUSIC] playable URL cache save skipped:',e)}}
 }
 
-function extractOnlinePlayableUrl(data){
- return data?.url||data?.data?.url||data?.data?.play_url||data?.music_url||data?.data?.music_url||(typeof data==='string'?data:'');
-}
-function buildOnlineResolveRequest(t,id,bitrate){
- const u=new URL(MUSIC_API);
- u.searchParams.set('types','url');
- u.searchParams.set('source',t.source||'netease');
- u.searchParams.set('id',String(id));
- u.searchParams.set('br',String(bitrate));
- if(t.title)u.searchParams.set('title',t.title);
- if(t.artist)u.searchParams.set('artist',t.artist);
- return u.toString();
-}
 async function resolveOnline(t){
+ // A saved stream URL is reusable only when we recorded its resolution time.
+ // Older versions persisted URLs without an expiry timestamp; refresh those.
  const resolvedAt=Number(t.urlResolvedAt||0);
  if(t.url&&/^https?:\/\//i.test(t.url)&&resolvedAt>0&&Date.now()-resolvedAt<=15000)return t.url;
- const source=String(t.source||'netease').toLowerCase();
- const diagnostics=[];
-
- // Legacy-only sources still use GD Studio. NetEase and the supported
- // domestic catalogue providers resolve through the Vercel aggregate.
- if(LEGACY_GD_SOURCES.has(source)){
-  const legacyId=String(t.remoteId||t.id||'').trim();
-  if(!legacyId)throw new Error('缺少歌曲编号，请重新搜索后再试');
-  for(const bitrate of ['320','192','128','740','999']){
-   try{
-    const data=await apiJson(buildOnlineResolveRequest(t,legacyId,bitrate),{endpoint:MUSIC_PROXY_API,timeoutMs:22000,retries:0});
-    const playableUrl=extractOnlinePlayableUrl(data);
-    if(playableUrl&&/^https?:\/\//i.test(playableUrl))return playableUrl;
-    diagnostics.push('GD Studio '+bitrate+' 音质未返回播放地址');
-   }catch(error){
-    diagnostics.push('GD Studio '+(error?.status?'HTTP '+error.status+'：':'')+(error?.message||'请求失败'));
-    // A blocked HTML/403 response will not be fixed by trying another bitrate.
-    if([400,401,403,404,429].includes(Number(error?.status))||/HTML|验证页|数据格式无法识别/i.test(String(error?.message||'')))break;
-   }
-  }
+ // Current GD Studio docs identify `id` as track_id and mark `url_id` deprecated.
+ const trackId=t.remoteId||t.id;
+ if(!trackId)throw new Error('缺少歌曲编号，请重新搜索后再试');
+ let lastError=null;
+ for(const bitrate of ['320','192','128','740','999']){
+  const u=new URL(MUSIC_API);u.searchParams.set('types','url');u.searchParams.set('source',t.source||'netease');u.searchParams.set('id',trackId);u.searchParams.set('br',bitrate);
+  try{
+   const data=await apiJson(u.toString());
+   const url=data?.url||data?.data?.url||data?.data?.play_url||data?.music_url||data?.data?.music_url||(typeof data==='string'?data:'');
+   if(url&&/^https?:\/\//i.test(url))return url;
+   lastError=new Error('该来源暂时没有可用的播放地址');
+  }catch(error){lastError=error;if(/无法连接音乐服务|连接音乐服务超时|请求过于频繁|暂时不可用|官方音乐接口暂时都无法连接|HTTP \d{3}/.test(error.message))throw error;}
  }
-
- // Aggregate providers use their provider-specific playback IDs.
- if(source==='netease'||!LEGACY_GD_SOURCES.has(source)){
-  const aggregateIds=source==='kugou'
-   ?[t.remoteId||t.id]
-   :[t.remoteUrlId||t.url_id,t.remoteId||t.id];
-  const uniqueIds=[...new Set(aggregateIds.map(value=>String(value||'').trim()).filter(Boolean))];
-  for(const id of uniqueIds){
-   try{
-    const data=await apiJson(buildOnlineResolveRequest(t,id,320),{endpoint:MUSIC_AGGREGATE_API,timeoutMs:28000,retries:0});
-    const playableUrl=extractOnlinePlayableUrl(data);
-    if(playableUrl&&/^https?:\/\//i.test(playableUrl)){
-     const resolvedSource=String(data?.source||'');
-     if(data?.fallback&&resolvedSource){
-      const providerNames={netease:'网易云',tencent:'QQ 音乐',kugou:'酷狗',kuwo:'酷我',baidu:'百度'};
-      toast('原平台暂时无法播放，已自动切换到'+(providerNames[resolvedSource]||resolvedSource)+' ♡');
-      t.playbackSource=resolvedSource;
-     }
-     return playableUrl;
-    }
-    diagnostics.push('聚合解析没有返回有效播放地址');
-   }catch(error){
-    diagnostics.push('聚合解析'+(error?.status?'HTTP '+error.status+'：':'：')+(error?.message||'请求失败'));
-    if(Number(error?.status)===429)throw error;
-   }
-  }
- }
-
- throw new Error('没有取得有效音源。'+diagnostics.slice(0,4).join('；'));
-}
-function normalizeEmbedText(value){return String(value||'').normalize('NFKC').toLocaleLowerCase().replace(/[\s\p{P}\p{S}]+/gu,'')}
-function officialEmbedConfig(track){
- const source=String(track?.source||track?.provider||'').toLowerCase();
- if(source==='netease'){
-  const id=String(track.remoteId||track.id||'').trim();
-  if(!/^\d+$/.test(id))return null;
-  return {provider:'netease',label:'网易云音乐',id,src:`https://music.163.com/outchain/player?type=2&id=${encodeURIComponent(id)}&auto=0&height=66`,open:`https://music.163.com/song?id=${encodeURIComponent(id)}`,height:86};
- }
- if(source==='tencent'){
-  const id=String(track.songId||'').trim();
-  if(!/^\d+$/.test(id))return null;
-  return {provider:'tencent',label:'QQ音乐',id,src:`https://i.y.qq.com/n2/m/outchain/player/index.html?songid=${encodeURIComponent(id)}&songtype=0`,open:`https://y.qq.com/n/ryqq/songDetail/${encodeURIComponent(track.remoteId||track.id||'')}`,height:86};
- }
- return null;
-}
-async function searchForOfficialEmbed(provider,track){
- const keyword=[track.title,track.artist].filter(Boolean).join(' ').trim();
- if(!keyword)return null;
- const u=new URL(MUSIC_API);u.searchParams.set('types','search');u.searchParams.set('source',provider);u.searchParams.set('name',keyword);u.searchParams.set('count','10');u.searchParams.set('pages','1');
- const data=await apiJson(u.toString(),{endpoint:MUSIC_AGGREGATE_API,timeoutMs:14000,retries:0});
- const wantedTitle=normalizeEmbedText(track.title),wantedArtist=normalizeEmbedText(track.artist);
- const candidates=normalizeList(data,provider).map(item=>{
-  const title=normalizeEmbedText(item.title),artist=normalizeEmbedText(item.artist);
-  const titleScore=title===wantedTitle?3:(title.includes(wantedTitle)||wantedTitle.includes(title)?1:0);
-  const artistScore=!wantedArtist||!artist?1:(artist===wantedArtist||artist.includes(wantedArtist)||wantedArtist.includes(artist)?2:0);
-  return {item,score:titleScore+artistScore};
- }).filter(x=>x.score>=4).sort((a,b)=>b.score-a.score);
- for(const candidate of candidates){const config=officialEmbedConfig(candidate.item);if(config)return config;}
- return null;
-}
-async function findOfficialEmbedFallback(track){
- const source=String(track?.source||track?.provider||'').toLowerCase();
- const direct=officialEmbedConfig(track);if(direct)return direct;
- // Chinese-market fallback: use only the domestic platforms that expose a
- // share/embed player. No YouTube or forced direct-stream extraction.
- const providers=source==='tencent'?['tencent','netease']:['netease','tencent'];
- for(const provider of providers){
-  try{const config=await searchForOfficialEmbed(provider,track);if(config)return config;}catch(error){console.warn('[LOVE RECORD MUSIC] official embed lookup failed:',provider,error)}
- }
- return null;
-}
-function showOfficialProviderEmbed(config,track){
- const mount=$('musicProviderPlayer');if(!mount)return false;
- mount.replaceChildren();
- const heading=document.createElement('div');heading.className='music-provider-embed-heading';
- const name=document.createElement('strong');name.textContent=config.label+' · 平台分享播放器';
- const hint=document.createElement('span');hint.textContent='请在播放器内点击播放';heading.append(name,hint);
- const iframe=document.createElement('iframe');iframe.title=(track?.title||'音乐')+' - '+config.label+'播放器';iframe.src=config.src;iframe.width='100%';iframe.height=String(config.height||86);iframe.loading='eager';iframe.referrerPolicy='strict-origin-when-cross-origin';iframe.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';iframe.setAttribute('frameborder','0');iframe.setAttribute('allowfullscreen','');
- const open=document.createElement('a');open.className='music-provider-embed-open';open.href=config.open;open.target='_blank';open.rel='noopener noreferrer';open.textContent='播放器无法显示？打开'+config.label+'歌曲页面';
- const note=document.createElement('p');note.className='music-provider-embed-note';note.textContent='播放、音量和进度由音乐平台控制；部分歌曲可能受版权或地区限制。';
- mount.append(heading,iframe,open,note);mount.hidden=false;$('musicPlaybackView')?.classList.add('has-official-embed');
- return true;
-}
-async function activateOfficialEmbedFallback(track,requestId){
- if(!track||requestId!==playRequestId||track._officialEmbedTried)return false;
- track._officialEmbedTried=true;
- const lookupTrack=track.kind==='account'&&track.provider==='netease'?{...track,source:'netease',remoteId:track.remoteId||track.id}:track;
- let config=null;
- try{config=await findOfficialEmbedFallback(lookupTrack)}catch(error){console.warn('[LOVE RECORD MUSIC] official player fallback failed:',error)}
- if(!config||requestId!==playRequestId)return false;
- audio.pause();audio.removeAttribute('src');audio.load();
- current.playbackMode='official-embed';current.embedProvider=config.provider;current.url='';current.urlResolvedAt=0;
- if(!showOfficialProviderEmbed(config,current))return false;
- await saveState();setButtons();renderLocal();
- toast('原生音源暂不可用，已切换到'+config.label+'播放器');
- return true;
+ throw lastError||new Error('该来源暂时没有可用的播放地址');
 }
 async function playTrack(t){
  const requestId=++playRequestId;
  try{
-  if(isSpotifyCurrent()&&!(t?.kind==='account'&&t.provider==='spotify'))window.LRMusicAccounts?.pauseSpotifyPlayback?.().catch(()=>{});
   audio.pause();
-  clearProviderPlayer();
   if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl=null}
-  current={...t,_officialEmbedTried:false};
-  updateLabels(current);showPlayerView();
-  if(current.kind==='account'&&current.provider==='spotify'){
-   const spotify=window.LRMusicAccounts;
-   if(!spotify?.playSpotifyTrack)throw new Error('Spotify 播放模块尚未准备好，请刷新页面后重试');
-   spotifyPlaybackState=null;showSpotifyPlayerNote('SPOTIFY CONNECT · 正在连接 LOVE RECORD 播放器…');
-   await spotify.playSpotifyTrack(current.remoteId||current.id);
-   if(requestId!==playRequestId)return;
-   await saveState();renderLocal();
-   const state=await spotify.getSpotifyState?.();if(state)spotifyPlaybackState={paused:!!state.paused,position:Number(state.position||0),duration:Number(state.duration||0),volume:Number(state.volume||0.85),track:state.track_window?.current_track?{id:state.track_window.current_track.id,name:state.track_window.current_track.name,artist:(state.track_window.current_track.artists||[]).map(a=>a.name).join(' / '),album:state.track_window.current_track.album?.name||'',cover:state.track_window.current_track.album?.images?.[0]?.url||''}:null};
-   showSpotifyPlayerNote('SPOTIFY CONNECT · 完整歌曲由你的 Premium 账号播放');
-   setButtons();await loadLyricsForCurrent();return;
-  }
-  if(current.kind==='account'&&current.provider==='netease'){
-   // Old NetEase favorites already imported into My Library remain playable
-   // without a NetEase account by resolving their track IDs through GD Studio.
-   toast('正在通过内置音乐服务获取网易云播放地址……');
-   const trackId=current.remoteId||current.id;
-   const playableUrl=await resolveOnline({...current,kind:'online',source:'netease',id:trackId,remoteId:trackId,url:current.url||'',urlResolvedAt:Number(current.urlResolvedAt||0)});
-   if(requestId!==playRequestId)return;
-   current.url=playableUrl;current.urlResolvedAt=Date.now();
-   audio.removeAttribute('crossorigin');audio.src=playableUrl;
-  }else if(current.kind!=='online'){
-   if(!current.blob)throw new Error('本地音频文件没有读取到，请重新上传这首歌');
-   objectUrl=URL.createObjectURL(current.blob);audio.src=objectUrl;
+  current=t;
+  updateLabels(t);showPlayerView();
+  if(t.kind!=='online'){
+   if(!t.blob)throw new Error('本地音频文件没有读取到，请重新上传这首歌');
+   objectUrl=URL.createObjectURL(t.blob);audio.src=objectUrl;
   }else{
    toast('正在获取播放地址……');
-   const playableUrl=await resolveOnline(current);
+   const playableUrl=await resolveOnline(t);
    if(requestId!==playRequestId)return;
-   await rememberResolvedOnlineUrl(current,playableUrl);
+   await rememberResolvedOnlineUrl(t,playableUrl);
    if(requestId!==playRequestId)return;
    // Do not set crossOrigin here: direct audio playback does not require CORS,
    // and forcing anonymous CORS can make otherwise playable streams fail.
@@ -495,7 +291,7 @@ async function playTrack(t){
    audio.src=playableUrl;
   }
   if(requestId!==playRequestId)return;
-  audio.load();updateLabels(current);await saveState();
+  audio.load();updateLabels(t);await saveState();
   await audio.play();
   if(requestId!==playRequestId)return;
   setButtons();renderLocal();await loadLyricsForCurrent();
@@ -503,14 +299,8 @@ async function playTrack(t){
   if(requestId!==playRequestId)return;
   showPlayerView();audio.pause();
   const message=error?.message||String(error);
-  if(isSpotifyCurrent())showSpotifyPlayerNote('SPOTIFY · '+message);
-  const canEmbedFallback=(current?.kind==='online'||(current?.kind==='account'&&current.provider==='netease'))&&error?.name!=='NotAllowedError';
-  if(canEmbedFallback){
-   const embedded=await activateOfficialEmbedFallback(current,requestId);
-   if(embedded){await loadLyricsForCurrent();return;}
-  }
   if(error?.name==='NotAllowedError'||/user didn't interact|not allowed to start/i.test(message)){
-   toast('浏览器需要确认播放，请再点一次播放键。');
+   toast('播放地址已获取。浏览器需要再一次点击，请再按一下播放键。');
   }else{
    toast('暂时无法播放：'+message);
   }
@@ -518,29 +308,22 @@ async function playTrack(t){
  }
 }
 function toggle(){
- if(current?.playbackMode==='official-embed'){toast('请使用下方音乐平台播放器的播放控制');return}
- if(isSpotifyCurrent()){
-  const spotify=window.LRMusicAccounts;if(!spotify){toast('Spotify 播放模块尚未准备好');return}
-  const sameTrack=spotifyPlaybackState?.track?.id===String(current.remoteId||current.id);
-  const action=spotifyPlaybackState&&!spotifyPlaybackState.paused?spotify.pauseSpotifyPlayback():sameTrack?spotify.resumeSpotifyPlayback():spotify.playSpotifyTrack(current.remoteId||current.id);
-  Promise.resolve(action).then(()=>spotify.getSpotifyState?.()).catch(error=>{showSpotifyPlayerNote('SPOTIFY · '+(error?.message||'播放失败'));toast(error?.message||'Spotify 播放失败')});return;
- }
  if(!current){if(tracks[0])playTrack(tracks[0].kind==='online'?tracks[0]:{...tracks[0],kind:'local'});else if(queue.length)next();else toast('请先添加或搜索歌曲');return}
  if(audio.paused){
   const expiredOnline=current.kind==='online'&&(!audio.src||!current.url||Date.now()-Number(current.urlResolvedAt||0)>15000);
-  const expiredNetease=current.kind==='account'&&current.provider==='netease'&&(!current.url||Date.now()-Number(current.urlResolvedAt||0)>15000);
-  if(expiredOnline||expiredNetease){playTrack(current);return}
+  if(expiredOnline){playTrack(current);return}
   audio.play().then(setButtons).catch(error=>{
-   if((current?.kind==='online'&&(audio.error?.code===4||error?.name==='NotSupportedError'))||(current?.kind==='account'&&current.provider==='netease'&&(audio.error?.code===4||error?.name==='NotSupportedError'))||expiredNetease){current.url='';current.urlResolvedAt=0;audio.removeAttribute('src');playTrack(current)}
-   else if(error?.name==='NotAllowedError')toast('浏览器需要确认播放，请再点一次播放键');
+   if(current?.kind==='online'&&(audio.error?.code===4||error?.name==='NotSupportedError')){
+    current.url='';current.urlResolvedAt=0;audio.removeAttribute('src');playTrack(current);
+   }else if(error?.name==='NotAllowedError')toast('浏览器需要确认播放，请再点一次播放键');
    else toast('播放失败：'+(error?.message||'请稍后重试'));
   });
  }else audio.pause();
 }
 function addFiles(files){return (async()=>{let count=0;for(const f of [...files]){if(!f.type.startsWith('audio/'))continue;const id='track-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);await put({id,title:f.name.replace(/\.[^.]+$/,''),artist:'',blob:f,mime:f.type,size:f.size,added:Date.now(),duration:0});count++}await all();toast('已添加 '+count+' 首本地歌曲 ♡')})()}
-async function addSelected(){const ids=[...document.querySelectorAll('.music-result-check:checked')].map(x=>Number(x.dataset.index));if(!ids.length){toast('请先勾选歌曲');return}const chosen=ids.map(i=>onlineResults[i]).filter(Boolean);let added=0;for(const t of chosen){const key='online-'+t.source+'-'+t.id;const saved={id:key,remoteId:t.remoteId||t.id,remoteUrlId:t.remoteUrlId||t.url_id||t.id,songId:t.songId||'',title:t.title,artist:t.artist||'',album:t.album||'',source:t.source,url:t.url||'',kind:'online',added:Date.now()};const exists=tracks.some(x=>x.id===key);if(!exists){await put(saved);added++}if(!queue.some(x=>x.kind==='online'&&x.source===t.source&&String(x.id)===String(t.id)))queue.push({...t,kind:'online'})}await all();await saveState();$('musicSelectAll').checked=false;document.querySelectorAll('.music-result-check').forEach(x=>x.checked=false);toast('已加入我的歌单 '+added+' 首，并加入播放队列 ♡');if(!current&&queue.length)next();}
-function next(){if(isSpotifyCurrent()){window.LRMusicAccounts?.nextSpotifyTrack?.().catch(error=>toast(error.message||'Spotify 无法切换下一首'));return}if(queue.length){let t=queue.shift();if(t.kind==='local'){const found=tracks.find(x=>x.id===t.id);if(found)t={...found,kind:'local'}}history.push(current);saveState();if(t?.blob||t?.kind==='online'||t?.kind==='account')playTrack(t);else next();return}if(current?.kind==='local'&&tracks.length){const i=tracks.findIndex(t=>t.id===current.id);playTrack({...tracks[(i+1)%tracks.length],kind:'local'});return}audio.pause();toast('播放队列已结束')}
-function prev(){if(isSpotifyCurrent()){window.LRMusicAccounts?.previousSpotifyTrack?.().catch(error=>toast(error.message||'Spotify 无法切换上一首'));return}if(audio.currentTime>3){audio.currentTime=0;return}const t=history.pop();if(t)playTrack(t);else if(current?.kind==='local'&&tracks.length){const i=tracks.findIndex(x=>x.id===current.id);playTrack({...tracks[(i-1+tracks.length)%tracks.length],kind:'local'})}}
+async function addSelected(){const ids=[...document.querySelectorAll('.music-result-check:checked')].map(x=>Number(x.dataset.index));if(!ids.length){toast('请先勾选歌曲');return}const chosen=ids.map(i=>onlineResults[i]).filter(Boolean);let added=0;for(const t of chosen){const key='online-'+t.source+'-'+t.id;const saved={id:key,remoteId:t.remoteId||t.id,remoteUrlId:t.remoteUrlId||t.url_id||t.id,title:t.title,artist:t.artist||'',album:t.album||'',source:t.source,url:t.url||'',kind:'online',added:Date.now()};const exists=tracks.some(x=>x.id===key);if(!exists){await put(saved);added++}if(!queue.some(x=>x.kind==='online'&&x.source===t.source&&String(x.id)===String(t.id)))queue.push({...t,kind:'online'})}await all();await saveState();$('musicSelectAll').checked=false;document.querySelectorAll('.music-result-check').forEach(x=>x.checked=false);toast('已加入我的歌单 '+added+' 首，并加入播放队列 ♡');if(!current&&queue.length)next();}
+function next(){if(queue.length){let t=queue.shift();if(t.kind==='local'){const found=tracks.find(x=>x.id===t.id);if(found)t={...found,kind:'local'}}history.push(current);saveState();if(t?.blob||t?.kind==='online')playTrack(t);else next();return}if(current?.kind==='local'&&tracks.length){const i=tracks.findIndex(t=>t.id===current.id);playTrack({...tracks[(i+1)%tracks.length],kind:'local'});return}audio.pause();toast('播放队列已结束')}
+function prev(){if(audio.currentTime>3){audio.currentTime=0;return}const t=history.pop();if(t)playTrack(t);else if(current?.kind==='local'&&tracks.length){const i=tracks.findIndex(x=>x.id===current.id);playTrack({...tracks[(i-1+tracks.length)%tracks.length],kind:'local'})}}
 
 // Read-only state + control bridge for the fixed home music surface.
 // All commands reuse this module's existing audio element and playback state.
@@ -838,34 +621,22 @@ async function requestTogetherCharacterReply(person,roomHistory){
  const characterProfile=[character.role,character.personality||character.persona,character.appearance,character.speech,character.background,character.instructions].filter(Boolean).join('\n');
  const selfProfile=persona?[persona.name,persona.role,persona.persona||persona.personality,persona.background].filter(Boolean).join('\n'):`用户称呼：${getMusicUserName()}`;
  const song=current?`${current.title}${current.artist?' - '+current.artist:''}`:'暂时没有播放歌曲';
- const recentReplies=roomHistory.filter(m=>m?.role==='assistant').slice(-3).map(m=>String(m.text||'').trim()).filter(Boolean);
- const antiRepeat=recentReplies.length?`\n最近你已经说过：${recentReplies.join('；').slice(0,260)}。请换一种自然表达，不要重复。`:'';
- const system=`你正在 LOVE RECORD 的「一起听」房间里与用户聊天。请以联系人「${person.name}」本人的身份、性格和关系自然回应，不提及 AI 或系统。
-角色设定：\n${characterProfile||'保持联系人原本的性格和说话方式'}
-用户自设：\n${selfProfile}
-当前歌曲：${song}
-聊天要求：像即时聊天一样口语、简短，通常只说 1 句话，约 8～35 个汉字，必要时最多 2 句。只回应用户当前说的话，不写歌曲鉴赏、歌词分析、心理总结或长篇情话；不要强行煽情，不要连续追问。保留角色原本的说话习惯，普通话题就普通地聊。不要编造同步播放事实。只输出角色说的话。${antiRepeat}`;
+ const system=`你正在 LOVE RECORD 的「一起听」房间里与用户聊天。请始终以联系人「${person.name}」的身份回应，不要提及 AI、模型、提示词或系统。角色设定：\n${characterProfile||'保持联系人原本的性格和说话方式'}\n用户自设：\n${selfProfile}\n当前一起听的歌曲：${song}。请贴合角色语气，用自然、有温度的中文简短回应，通常 1 至 3 句话；可以主动聊歌曲、表达情绪或关心用户，但不要擅自替用户决定行动，也不要编造现实中不存在的同步播放事实。`;
  const messages=[{role:'system',content:system}];
- recent.slice(-4).forEach(m=>{const content=String(m?.text||m?.content||'').trim();if(content)messages.push({role:m.role==='assistant'?'assistant':'user',content:content.slice(0,400)})});
- roomHistory.slice(-8).forEach(m=>messages.push({role:m.role==='assistant'?'assistant':'user',content:String(m.text||'').slice(0,220)}));
+ recent.forEach(m=>{const content=String(m?.text||m?.content||'').trim();if(content)messages.push({role:m.role==='assistant'?'assistant':'user',content:content.slice(0,1200)})});
+ roomHistory.slice(-12).forEach(m=>messages.push({role:m.role==='assistant'?'assistant':'user',content:String(m.text||'').slice(0,500)}));
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),45000);
  try{
   const headers={'Content-Type':'application/json','Accept':'application/json'};if(apiKey)headers.Authorization='Bearer '+apiKey;
-  // Keep the original OpenAI-compatible request shape; do not force max_tokens,
-  // since some providers/models reject that parameter or require another name.
   const response=await fetch(apiBase+'/chat/completions',{method:'POST',headers,body:JSON.stringify({model,temperature:Number.isFinite(Number(api.temperature))?Number(api.temperature):0.8,messages,stream:false}),signal:controller.signal});
   const raw=await response.text();let data=null;try{data=JSON.parse(raw)}catch{}
   if(!response.ok||data?.error)throw new Error(describeListeningApiError(response.status,data,raw));
   if(!data)throw new Error('模型返回内容无法识别，请检查 API 服务的返回格式');
   let content=data?.choices?.[0]?.message?.content??data?.choices?.[0]?.text??'';
   if(Array.isArray(content))content=content.map(x=>x?.text||'').join('');
-  content=String(content||'').replace(/^```[\s\S]*?\n|```$/g,'').replace(/^【?回复】?[:：]\s*/,'').trim();
-  if(!content)throw new Error('角色暂时没有生成回复，请再试一次');
-  // Safety net for providers that ignore max_tokens: keep the chat bubble conversational.
-  content=content.replace(/\n{2,}/g,'\n').replace(/^[-*•]+\s*/gm,'').trim();
-  if(content.length>100){const short=content.slice(0,100);const end=Math.max(short.lastIndexOf('。'),short.lastIndexOf('！'),short.lastIndexOf('？'),short.lastIndexOf('…'));content=end>=28?short.slice(0,end+1):short.slice(0,Math.max(28,short.lastIndexOf('，')))+'…';}
-  return content;
- }catch(error){if(error.name==='AbortError')throw new Error('API 请求超过 45 秒仍未返回，请检查 API 地址、网络或服务商状态后重试');throw error}finally{clearTimeout(timer)}
+  content=String(content||'').trim();if(!content)throw new Error('角色暂时没有生成回复，请再试一次');
+  return content.slice(0,1200);
+ }catch(error){if(error.name==='AbortError')throw new Error('角色回应超时，请检查网络后重试');throw error}finally{clearTimeout(timer)}
 }
 async function retryTogetherReply(){
  if(togetherReplyBusy||!togetherRetryMessageId)return;
@@ -929,13 +700,13 @@ function init(){
  audio.setAttribute('webkit-playsinline','');
  if('mediaSession' in navigator){
   const actions={
-   play:()=>{if(isSpotifyCurrent())window.LRMusicAccounts?.resumeSpotifyPlayback?.().catch(()=>{});else if(current)audio.play().then(setButtons).catch(()=>{});else toggle()},
-   pause:()=>{if(isSpotifyCurrent())window.LRMusicAccounts?.pauseSpotifyPlayback?.().catch(()=>{});else audio.pause();setButtons()},
+   play:()=>{if(current)audio.play().then(setButtons).catch(()=>{});else toggle()},
+   pause:()=>{audio.pause();setButtons()},
    previoustrack:prev,
    nexttrack:next,
-   seekbackward:details=>{const offset=details.seekOffset||10;if(isSpotifyCurrent())window.LRMusicAccounts?.seekSpotify?.(Math.max(0,spotifyCurrentSeconds()-offset));else audio.currentTime=Math.max(0,audio.currentTime-offset)},
-   seekforward:details=>{const offset=details.seekOffset||10;if(isSpotifyCurrent())window.LRMusicAccounts?.seekSpotify?.(Math.min(spotifyDurationSeconds(),spotifyCurrentSeconds()+offset));else audio.currentTime=Math.min(audio.duration||Infinity,audio.currentTime+offset)},
-   seekto:details=>{if(Number.isFinite(details.seekTime)){if(isSpotifyCurrent())window.LRMusicAccounts?.seekSpotify?.(details.seekTime);else audio.currentTime=details.seekTime}}
+   seekbackward:details=>{audio.currentTime=Math.max(0,audio.currentTime-(details.seekOffset||10))},
+   seekforward:details=>{audio.currentTime=Math.min(audio.duration||Infinity,audio.currentTime+(details.seekOffset||10))},
+   seekto:details=>{if(Number.isFinite(details.seekTime))audio.currentTime=details.seekTime}
   };
   for(const [name,handler] of Object.entries(actions)){try{navigator.mediaSession.setActionHandler(name,handler)}catch(_){}}
  }
@@ -952,15 +723,9 @@ function init(){
   if(!current)return;
   const code=audio.error?.code;
   const reason=code===2?'音源连接中断，请换一个来源或稍后重试':code===3?'音频解码失败，可能是音源文件异常':code===4?'播放地址已失效，请再点播放键刷新音源':'音频加载失败，请换一个来源重试';
-  const canEmbedFallback=(current.kind==='online'||(current.kind==='account'&&current.provider==='netease'))&&current.playbackMode!=='official-embed';
   if(current?.kind==='online'){
    current.url='';current.urlResolvedAt=0;
    audio.removeAttribute('src');
-  }
-  if(canEmbedFallback){
-   const requestId=playRequestId;
-   activateOfficialEmbedFallback(current,requestId).then(used=>{if(!used){toast(reason);setButtons()}}).catch(()=>{toast(reason);setButtons()});
-   return;
   }
   toast(reason);setButtons();
  });
@@ -969,8 +734,8 @@ function init(){
  $('musicUpload').onclick=()=>$('musicFiles').click();
  $('musicFiles').onchange=e=>{addFiles(e.target.files).catch(()=>toast('歌曲保存失败，请检查浏览器储存空间'));e.target.value=''};
  $('musicSearch').oninput=renderLocal;$('musicPlay').onclick=toggle;$('musicPrev').onclick=prev;$('musicNext').onclick=next;
- $('musicProgress').oninput=()=>{if(isSpotifyCurrent()){if(spotifyDurationSeconds())window.LRMusicAccounts?.seekSpotify?.(spotifyDurationSeconds()*Number($('musicProgress').value)/100)}else if(audio.duration)audio.currentTime=audio.duration*Number($('musicProgress').value)/100};
- $('musicVolume').oninput=()=>{const value=Number($('musicVolume').value);if(isSpotifyCurrent())window.LRMusicAccounts?.volumeSpotify?.(value);else audio.volume=value};
+ $('musicProgress').oninput=()=>{if(audio.duration)audio.currentTime=audio.duration*Number($('musicProgress').value)/100};
+ $('musicVolume').oninput=()=>audio.volume=Number($('musicVolume').value);
  $('musicShuffle').onclick=()=>{queue=tracks.filter(t=>t.kind!=='account').map(t=>t.kind==='online'?{...t,kind:'online'}:{...t,kind:'local'}).sort(()=>Math.random()-.5);saveState();toast('已将可直接播放的歌曲加入随机队列')};
  $('musicRepeat').onclick=()=>{audio.loop=!audio.loop;$('musicRepeat').classList.toggle('active',audio.loop)};
  $('musicClearSearch').onclick=()=>{$('musicSearch').value='';renderLocal()};
@@ -1015,7 +780,7 @@ function init(){
  openDB().then(async()=>{
   await Promise.all([window.__lrChatContactsReady,window.__lrChatStorageReady].filter(Boolean).map(p=>Promise.resolve(p).catch(()=>{})));
   await loadVinylCover();const saved=await loadState();await all();resolveMusicLibraryReady();await loadTogether();
-  if(saved){if(saved.kind==='local'){const t=tracks.find(x=>x.id===saved.id);if(t){current={...t,kind:'local'};objectUrl=URL.createObjectURL(t.blob);audio.src=objectUrl;updateLabels(current)}}else if(saved.kind==='account'){current={...saved,kind:'account'};updateLabels(current);if(current.provider==='spotify'){showPlayerView();showSpotifyPlayerNote('SPOTIFY CONNECT · 点播放键开始完整播放')}}else{current={...saved,kind:'online'};const fresh=!!saved.url&&Date.now()-Number(saved.urlResolvedAt||0)<=15000;if(fresh)audio.src=saved.url;else{current.url='';current.urlResolvedAt=0}updateLabels(current)}}
+  if(saved){if(saved.kind==='local'){const t=tracks.find(x=>x.id===saved.id);if(t){current={...t,kind:'local'};objectUrl=URL.createObjectURL(t.blob);audio.src=objectUrl;updateLabels(current)}}else{current={...saved,kind:'online'};const fresh=!!saved.url&&Date.now()-Number(saved.urlResolvedAt||0)<=15000;if(fresh)audio.src=saved.url;else{current.url='';current.urlResolvedAt=0}updateLabels(current)}}
  }).catch(()=>toast('音乐库初始化失败'));
 }
 

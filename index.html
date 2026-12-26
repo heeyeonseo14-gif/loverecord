@@ -1744,6 +1744,10 @@ body.music-open #systemAppbar #systemAppbarAction{color:#111!important}
 #musicAccountsPanel .music-account-profile img,#musicAccountsPanel .music-account-avatar{display:none!important}
 #musicAccountsPanel .music-account-actions{gap:7px}
 #musicAccountsPanel .music-account-actions button{min-width:0;max-width:100%;white-space:normal}
+#musicAccountsPanel .music-netease-qr{display:grid;justify-items:center;gap:9px;margin-top:12px;padding:14px;border:1px solid var(--music-line);border-radius:14px;background:rgba(255,255,255,.7)}
+#musicAccountsPanel .music-netease-qr[hidden]{display:none!important}
+#musicAccountsPanel .music-netease-qr img{display:block;width:min(64vw,220px);height:auto;aspect-ratio:1;object-fit:contain;background:#fff;padding:7px;border-radius:10px}
+#musicAccountsPanel .music-netease-qr p{margin:0;color:#555;font-size:11px;text-align:center}
 #musicProviderLibraries{display:grid;gap:8px;margin-top:14px}
 .music-provider-library{border:1px solid rgba(0,0,0,.14);border-radius:15px;background:rgba(255,255,255,.56);overflow:hidden}
 .music-provider-library[hidden]{display:none!important}
@@ -1804,80 +1808,6 @@ body.music-accounts-open{overflow:hidden!important}
 
 
 
-
-<style id="lr-music-recovery-width-and-account-controls-v1">
-/* MUSIC ONLY: remove the duplicated inner gutters so library cards use the available width. */
-#music.music-page{
-  padding-left:4px!important;
-  padding-right:4px!important;
-}
-#music .music-search-panel,
-#music .music-library,
-#music .music-player-card,
-#music .music-online-results{
-  width:100%!important;
-  max-width:none!important;
-  box-sizing:border-box!important;
-}
-/* Account-library rows use the same restrained black circular control as local tracks. */
-#music .music-provider-track{display:flex;align-items:center;gap:12px;min-width:0;padding:11px 0;border-bottom:1px solid var(--music-line)}
-#music .music-provider-track-meta{min-width:0;flex:1;display:grid;gap:4px}
-#music .music-provider-track-meta strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#151515;font-size:12px;font-weight:500}
-#music .music-provider-track-meta span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#858585;font-size:10px}
-#music .music-provider-track-play{
-  appearance:none!important;-webkit-appearance:none!important;
-  flex:0 0 42px!important;width:42px!important;height:42px!important;
-  min-width:42px!important;min-height:42px!important;max-width:42px!important;max-height:42px!important;
-  display:grid!important;place-items:center!important;
-  margin:0!important;padding:0!important;border:0!important;border-radius:50%!important;
-  background:#111!important;color:#fff!important;
-  box-shadow:0 3px 9px rgba(0,0,0,.14)!important;
-  font-size:0!important;line-height:1!important;white-space:normal!important;
-  transition:transform .14s ease,box-shadow .14s ease!important;
-}
-#music .music-provider-track-play::before{
-  content:"";display:block;width:0;height:0;margin-left:3px;
-  border-top:7px solid transparent;border-bottom:7px solid transparent;border-left:11px solid #fff;
-}
-#music .music-provider-track-play.is-playing::before{
-  content:"Ⅱ";width:auto;height:auto;margin:0;border:0;
-  color:#fff;font:700 15px/1 Arial,sans-serif;letter-spacing:1px;
-}
-#music .music-provider-track-play:active{transform:scale(.94)!important;box-shadow:0 1px 4px rgba(0,0,0,.18)!important}
-#music .music-provider-track-count-note{padding:10px 0;color:#898989;font-size:9px;line-height:1.6}
-body.dark-mode #music .music-provider-track-meta strong{color:#f3eef5}
-body.dark-mode #music .music-provider-track-meta span{color:#aaa1ad}
-body.dark-mode #music .music-provider-track-play{background:#f2edf4!important;color:#111!important}
-body.dark-mode #music .music-provider-track-play::before{border-left-color:#111}
-body.dark-mode #music .music-provider-track-play.is-playing::before{color:#111}
-</style>
-
-
-<style id="lr-music-independent-folds-v1">
-#music .music-fold{display:block;width:100%;min-width:0}
-#music .music-fold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;min-height:42px;outline:none;-webkit-tap-highlight-color:transparent}
-#music .music-fold>summary::-webkit-details-marker{display:none}
-#music .music-fold>summary::marker{content:""}
-#music .music-fold-summary .music-section-head{flex:1;min-width:0}
-#music .music-fold-summary::after{content:"＋";flex:none;display:grid;place-items:center;width:29px;height:29px;border:1px solid var(--music-line);border-radius:50%;color:var(--music-muted);font-size:17px;line-height:1}
-#music .music-fold[open]>.music-fold-summary::after{content:"−"}
-#music .music-fold-body{padding-top:12px;margin-top:10px;border-top:1px solid var(--music-line)}
-#music .music-library{padding:17px!important}
-#music .music-online-results{padding:17px!important}
-#music .music-fold-summary:focus-visible{outline:2px solid var(--music-muted);outline-offset:4px;border-radius:12px}
-@media(prefers-reduced-motion:no-preference){#music .music-fold-body{animation:lrMusicFoldIn .16s ease-out}@keyframes lrMusicFoldIn{from{opacity:.65;transform:translateY(-3px)}to{opacity:1;transform:translateY(0)}}}
-</style>
-
-<style id="lr-music-official-embed-style">
-#musicProviderPlayer[hidden]{display:none!important}
-#musicProviderPlayer{margin:0 8px 18px;padding:12px;border:1px solid var(--music-line,rgba(0,0,0,.12));border-radius:18px;background:var(--music-card,rgba(255,255,255,.86));overflow:hidden;box-sizing:border-box}
-#musicProviderPlayer .music-provider-embed-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 2px 10px;color:var(--music-text,#333);font-size:11px}
-#musicProviderPlayer .music-provider-embed-heading span{color:var(--music-muted,#888);font-size:10px;white-space:nowrap}
-#musicProviderPlayer iframe{display:block;width:100%;max-width:100%;border:0;border-radius:10px;background:#fff}
-#musicProviderPlayer .music-provider-embed-open{display:inline-block;margin-top:9px;color:var(--music-muted,#777);font-size:10px;text-decoration:underline;text-underline-offset:3px}
-#musicProviderPlayer .music-provider-embed-note{margin:7px 0 0;color:var(--music-muted,#888);font-size:9px;line-height:1.55}
-#musicPlaybackView.has-official-embed .music-progress-row,#musicPlaybackView.has-official-embed .music-controls,#musicPlaybackView.has-official-embed .music-volume{display:none!important}
-</style>
 </head>
 <body class="launcher-open">
 <div id="lrLockScreen" aria-hidden="true">
@@ -2125,7 +2055,7 @@ body.dark-mode #music .music-provider-track-play.is-playing::before{color:#111}
   <section class="music-search-panel"><div class="music-search-row"><span>⌕</span><input id="musicSearch" type="search" placeholder="搜索本地歌曲、歌手或专辑……"><button id="musicClearSearch" type="button">×</button></div><div class="music-source-note"><span>LOCAL LIBRARY</span><span>ONLINE MUSIC · SEARCH</span></div>
   <div class="music-online-tools">
     <div class="music-online-row"><input id="musicOnlineSearch" type="search" placeholder="搜索在线歌曲 / 歌手……"><button id="musicOnlineGo" type="button">搜索</button></div>
-    <div class="music-online-options"><label for="musicOnlineSource">搜索来源</label><select id="musicOnlineSource"><option value="all">聚合搜索 · 网易云 / QQ / 酷狗 / 酷我 / 百度</option><option value="netease">网易云音乐</option><option value="tencent">QQ 音乐</option><option value="kugou">酷狗音乐</option><option value="kuwo">酷我音乐</option><option value="baidu">百度音乐</option><option value="joox">JOOX（GD Studio）</option><option value="bilibili">哔哩哔哩（GD Studio）</option></select></div>
+    <div class="music-online-options"><label for="musicOnlineSource">搜索来源</label><select id="musicOnlineSource"><option value="all">聚合搜索</option><option value="netease">网易云音乐</option><option value="joox">JOOX</option><option value="bilibili">哔哩哔哩</option></select></div>
     <div class="music-service-note"><span>✦ LOVE RECORD 内置在线音乐服务 · 无需手动连接</span></div>
   </div>
 </section>
@@ -2133,7 +2063,7 @@ body.dark-mode #music .music-provider-track-play.is-playing::before{color:#111}
   <div class="music-accounts-heading">
     <div class="eyebrow">CONNECTED MUSIC</div>
     <div class="music-accounts-title-row"><h2 id="musicAccountsTitle">音乐账号</h2><span>ACCOUNTS</span><button id="musicAccountsClose" class="music-accounts-close" type="button" aria-label="关闭音乐账号">×</button></div>
-    <p>Spotify 使用官方账号授权；网易云歌曲通过内置在线音乐服务搜索和播放，无需登录。</p>
+    <p>连接你的音乐账号，把收藏与歌单收进 LOVE RECORD。</p>
   </div>
   <article class="music-account-card" id="musicSpotifyCard">
     <div class="music-account-provider-top">
@@ -2161,35 +2091,44 @@ body.dark-mode #music .music-provider-track-play.is-playing::before{color:#111}
     </div>
     <div class="music-account-attribution"><a href="https://open.spotify.com/" target="_blank" rel="noopener noreferrer">OPEN SPOTIFY ↗</a><span>歌曲在 My Library 折叠显示</span></div>
   </article>
-  <div class="music-account-card music-net-service-note" id="musicNeteaseServiceNote">
+  <article class="music-account-card" id="musicNeteaseCard">
     <div class="music-account-provider-top">
       <div class="music-account-mark netease-mark" aria-hidden="true">云</div>
-      <div class="music-account-provider-copy"><h3>网易云音乐</h3><p>MULTI-PLATFORM · BUILT-IN MUSIC SOURCE</p></div>
-      <span class="music-account-status is-connected">无需登录</span>
+      <div class="music-account-provider-copy"><h3>网易云音乐</h3><p>NETEASE CLOUD MUSIC · QR LOGIN</p></div>
+      <span class="music-account-status is-pending" id="musicNeteaseStatus">未连接</span>
     </div>
-    <p class="music-account-description">在音乐搜索的「搜索来源」选择网易云音乐，或使用「聚合搜索」。聚合搜索通过独立平台适配器查询网易云、QQ、酷狗、酷我和百度音乐；无需绑定网易云账号或扫码授权。</p>
-    <div class="music-account-attribution"><span>NETEASE SOURCE · NO ACCOUNT LOGIN</span><span>METING ADAPTER</span></div>
-  </div>
+    <p class="music-account-description">使用网易云扫码登录；喜欢的歌曲同步到 My Library 的网易云折叠分组，歌曲由网易云官方页面 / APP 打开。</p>
+    <div class="music-account-actions">
+      <button class="music-account-primary" id="musicNeteaseConnect" type="button">扫码登录</button>
+      <button class="music-account-secondary" id="musicNeteaseConfigure" type="button">设置 API</button>
+      <button class="music-account-secondary" id="musicNeteaseSync" type="button" hidden>同步到 My Library</button>
+      <button class="music-account-text-action" id="musicNeteaseDisconnect" type="button" hidden>解除连接</button>
+    </div>
+    <div class="music-account-profile" id="musicNeteaseProfile" hidden></div>
+    <div class="music-account-setup" id="musicNeteaseSetup" hidden>
+      <div class="music-account-setup-title">NETEASE API · SELF-HOSTED</div>
+      <label for="musicNeteaseApiBase">你自己部署的网易云 API 地址</label>
+      <input id="musicNeteaseApiBase" type="url" inputmode="url" autocomplete="url" placeholder="https://your-netease-api.vercel.app">
+      <button class="music-account-primary music-account-save-client" id="musicNeteaseSaveApi" type="button">保存 API 地址</button>
+      <p class="music-account-fineprint">扫码登录使用社区维护的非官方 API。建议部署自己的实例；登录 Cookie 只保存在本设备的 IndexedDB，不要把 API 地址或账号凭据交给陌生公共服务。</p>
+      <a href="https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced" target="_blank" rel="noopener noreferrer">查看 API 项目与部署说明 ↗</a>
+    </div>
+    <div class="music-netease-qr" id="musicNeteaseQr" hidden>
+      <img id="musicNeteaseQrImage" alt="网易云扫码登录二维码">
+      <p id="musicNeteaseQrStatus">正在生成二维码…</p>
+      <button class="music-account-secondary" id="musicNeteaseQrRefresh" type="button">刷新二维码</button>
+    </div>
+    <div class="music-account-attribution"><a href="https://music.163.com/" target="_blank" rel="noopener noreferrer">NETEASE CLOUD MUSIC ↗</a><span>社区 API · 扫码授权</span></div>
+  </article>
   <div class="music-accounts-footer"><span>YOUR MUSIC, IN ONE QUIET PLACE.</span><span>DEVICE-LOCAL ACCOUNT DATA</span></div>
 </section>
 <section class="music-online-results" id="musicOnlineResults" hidden>
-  <details class="music-fold music-online-fold" id="musicOnlineFold" open>
-    <summary class="music-fold-summary"><div class="music-section-head"><div><div class="eyebrow">ONLINE DISCOVERY</div><h2>搜索结果</h2></div><span id="musicOnlineCount">0 SONGS</span></div></summary>
-    <div class="music-fold-body">
-      <div class="music-results-tip">资源由第三方音乐服务提供；LOVE RECORD 不保存在线音频文件。</div>
-      <div id="musicOnlineList" class="music-track-list"><div class="music-empty">输入歌名开始搜索。</div></div>
-      <div class="music-result-actions"><label><input type="checkbox" id="musicSelectAll"> 全选</label><button id="musicAddSelected" type="button">添加到我的歌单</button></div>
-    </div>
-  </details>
+  <div class="music-section-head"><div><div class="eyebrow">ONLINE DISCOVERY</div><h2>搜索结果</h2></div><span id="musicOnlineCount">0 SONGS</span></div>
+  <div class="music-results-tip">资源由第三方音乐服务提供；LOVE RECORD 不保存在线音频文件。</div>
+  <div id="musicOnlineList" class="music-track-list"><div class="music-empty">输入歌名开始搜索。</div></div>
+  <div class="music-result-actions"><label><input type="checkbox" id="musicSelectAll"> 全选</label><button id="musicAddSelected" type="button">添加到我的歌单</button></div>
 </section>
-  <section class="music-library">
-    <details class="music-fold music-library-fold" id="musicLibraryFold">
-      <summary class="music-fold-summary"><div class="music-section-head"><div><div class="eyebrow">YOUR COLLECTION</div><h2>My Library</h2></div><span id="musicLibraryCount">0 TRACKS</span></div></summary>
-      <div class="music-fold-body">
-        <button class="music-upload" id="musicUpload" type="button"><b>＋</b><span><strong>添加音乐</strong><small>支持单首或批量上传音频</small></span></button><input id="musicFiles" type="file" accept="audio/*" multiple hidden><div id="musicTrackList" class="music-track-list"><div class="music-empty">正在打开音乐库……</div></div><div class="music-provider-libraries" id="musicProviderLibraries"><details class="music-provider-library" id="musicSpotifyLibraryGroup" hidden><summary><span>Spotify · 收藏歌曲</span><span id="musicSpotifyLibraryCount">0 TRACKS</span></summary><div class="music-provider-library-list" id="musicSpotifyLibraryTracks"></div></details><details class="music-provider-library" id="musicNeteaseLibraryGroup" hidden><summary><span>网易云 · 已保存歌曲</span><span id="musicNeteaseLibraryCount">0 TRACKS</span></summary><div class="music-provider-library-list" id="musicNeteaseLibraryTracks"></div></details></div>
-      </div>
-    </details>
-  </section>
+  <section class="music-library"><div class="music-section-head"><div><div class="eyebrow">YOUR COLLECTION</div><h2>My Library</h2></div><span id="musicLibraryCount">0 TRACKS</span></div><button class="music-upload" id="musicUpload" type="button"><b>＋</b><span><strong>添加音乐</strong><small>支持单首或批量上传音频</small></span></button><input id="musicFiles" type="file" accept="audio/*" multiple hidden><div id="musicTrackList" class="music-track-list"><div class="music-empty">正在打开音乐库……</div></div><div class="music-provider-libraries" id="musicProviderLibraries"><details class="music-provider-library" id="musicSpotifyLibraryGroup" hidden><summary><span>Spotify · 收藏歌曲</span><span id="musicSpotifyLibraryCount">0 TRACKS</span></summary><div class="music-provider-library-list" id="musicSpotifyLibraryTracks"></div></details><details class="music-provider-library" id="musicNeteaseLibraryGroup" hidden><summary><span>网易云音乐 · 我喜欢的歌曲</span><span id="musicNeteaseLibraryCount">0 TRACKS</span></summary><div class="music-provider-library-list" id="musicNeteaseLibraryTracks"></div></details></div></section>
 
   <section class="music-playback-view" id="musicPlaybackView" hidden>
     <header class="music-playback-top">
@@ -2222,7 +2161,6 @@ body.dark-mode #music .music-provider-track-play.is-playing::before{color:#111}
       <button id="musicRepeat" type="button" aria-label="循环播放">↻</button>
     </div>
     <div class="music-volume"><span>VOLUME</span><input id="musicVolume" type="range" min="0" max="1" step="0.01" value="0.85"></div>
-    <div id="musicProviderPlayer" class="music-provider-player" hidden></div>
 
     <section class="music-together-card our-listening-room">
       <div class="music-together-kicker">OUR LISTENING ROOM</div>
@@ -4443,7 +4381,7 @@ if(!window.__loveRecordGlobalActionsBound){window.__loveRecordGlobalActionsBound
 
 // APP settings module removed. Installation remains available through the browser's native menu.
  
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=52',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=51',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
 
 // Explicitly selected background context provider. Only text/profile fields are exported.
 window.__LOVE_RECORD_GET_BACKGROUND_CONTEXT = async (options = {}) => {
@@ -4549,8 +4487,8 @@ if(loveIntro){
   <script src="./chat-ux-v13.js?v=107"></script>
   
   <script src="./chat-css-unify.js?v=21"></script>
-  <script src="./music.js?v=121"></script>
-  <script src="./music-accounts.js?v=6"></script>
+  <script src="./music.js?v=113"></script>
+  <script src="./music-accounts.js?v=2"></script>
 
 <script>
 (()=>{
