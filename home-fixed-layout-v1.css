@@ -261,77 +261,8 @@ body.lr-home-dialog-open .nav{visibility:hidden!important;pointer-events:none!im
 #launcher .launcher-pages::-webkit-scrollbar{display:none}
 
 
-/* LOVE RECORD · Homepage typography follows Appearance > Font Size (13–19px).
-   Use readable semantic sizes instead of scaling tiny legacy 8–11px values.
-   Geometry, icons, covers, avatars and control hit areas are intentionally untouched. */
-#launcher .lr-profile-kicker,
-#launcher .lr-home-music-top,
-#launcher .lr-countdown-kicker,
-#launcher .lr-screen-kicker,
-#launcher .lr-character-spotlight-kicker,
-#launcher .lr-launcher-dynamic-kicker{
-  font-size:clamp(10px,var(--lr-home-font-meta-size,12px),16px)!important;
-}
-#launcher #lrProfileName,
-#launcher #lrHomeMusicTitle,
-#launcher #lrCountdownTitle,
-#launcher #lrCharacterSpotlightName,
-#launcher .lr-launcher-dynamic-head h2{
-  font-size:clamp(16px,var(--lr-home-font-title-size,17.25px),25px)!important;
-}
-#launcher #lrProfileId,
-#launcher #lrProfileBio,
-#launcher #lrProfilePhrase,
-#launcher #lrHomeMusicArtist,
-#launcher .lr-home-music-times,
-#launcher .lr-countdown-manage,
-#launcher .lr-countdown-date,
-#launcher .lr-countdown-number small,
-#launcher .lr-countdown-empty,
-#launcher .lr-photo-slot-placeholder,
-#launcher #lrCharacterSpotlightDescription,
-#launcher .lr-launcher-dynamic-head p{
-  font-size:clamp(11px,var(--lr-home-font-body-size,14.25px),19px)!important;
-  line-height:1.55!important;
-}
-#launcher .launcher-grid .launcher-app,
-#launcher .launcher-grid .launcher-app>span:not(.app-icon),
-#launcher .launcher-grid [data-drag-id="app-album-room"]>span:last-child{
-  font-size:clamp(12px,var(--lr-home-font-body-size,14.25px),19px)!important;
-}
-#launcher .lr-countdown-title{font-size:clamp(15px,var(--lr-home-font-title-size,17.25px),24px)!important}
-#launcher .lr-countdown-number{font-size:clamp(26px,var(--lr-home-font-number-size,30px),40px)!important}
-#launcher .lr-photo-slot-placeholder b{font-size:clamp(22px,var(--lr-home-font-number-size,30px),40px)!important}
-
-
-
-/* LOVE RECORD · Compact music and launcher labels (keep home typography airy). */
-/* Music widget returns to its original compact editorial scale. */
-#launcher .lr-home-music-top{
-  font-size:8px!important;
-  line-height:1.3!important;
-}
-#launcher #lrHomeMusicTitle{
-  font-size:11px!important;
-  line-height:1.35!important;
-}
-#launcher #lrHomeMusicArtist{
-  font-size:9px!important;
-  line-height:1.35!important;
-}
-#launcher .lr-home-music-times{
-  font-size:8px!important;
-  line-height:1.25!important;
-}
-/* App names beneath icons stay small and consistent with the original mobile grid. */
-#launcher .launcher-grid .launcher-app,
-#launcher .launcher-grid .launcher-app>span:not(.app-icon){
-  font-size:10px!important;
-  line-height:1.3!important;
-  letter-spacing:1px!important;
-}
-#launcher .launcher-grid [data-drag-id="app-album-room"]>span:last-child{
-  font-size:9px!important;
-  line-height:1.3!important;
-  letter-spacing:-.2px!important;
+/* LOVE RECORD — compact countdown number only; preserve all other homepage typography. */
+#launcher .lr-countdown-card .lr-countdown-number {
+  font-size: 24px !important;
+  line-height: 1.05 !important;
 }
