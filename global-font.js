@@ -80,8 +80,18 @@ async function loadAndApply(forcedConfig=null,broadcast=false){
   // Keep this separate from font-family and icon/button sizing.
   const configuredSize=Number(cfg?.fontSize);
   const homeBaseSize=Number.isFinite(configuredSize)?Math.min(19,Math.max(13,configuredSize)):15;
+  // Expose semantic font sizes for the home screen. Tiny legacy labels (8–11px)
+  // were only growing by a few pixels under a simple scale multiplier.
+  const homeMetaSize=Math.round(homeBaseSize*0.80*100)/100;
+  const homeBodySize=Math.round(homeBaseSize*0.95*100)/100;
+  const homeTitleSize=Math.round(homeBaseSize*1.15*100)/100;
+  const homeNumberSize=Math.round(homeBaseSize*2*100)/100;
   document.documentElement.style.setProperty('--lr-home-font-scale',String(homeBaseSize/15));
   document.documentElement.style.setProperty('--lr-home-font-size',homeBaseSize+'px');
+  document.documentElement.style.setProperty('--lr-home-font-meta-size',homeMetaSize+'px');
+  document.documentElement.style.setProperty('--lr-home-font-body-size',homeBodySize+'px');
+  document.documentElement.style.setProperty('--lr-home-font-title-size',homeTitleSize+'px');
+  document.documentElement.style.setProperty('--lr-home-font-number-size',homeNumberSize+'px');
   let stack=SYSTEM;
   if(cfg?.font==='serif')stack='Georgia,"Times New Roman",serif';
   if(cfg?.font==='custom'&&cfg.customFontName){
