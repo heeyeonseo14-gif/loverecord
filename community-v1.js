@@ -157,7 +157,7 @@
   function homeView() {
     const list=visiblePosts();
     const featured=CATS.map(catMarkup).join('');
-    return `${header()}<main class="lr-cm-scroll"><section class="lr-cm-welcome"><div class="lr-cm-eyebrow">A PLACE FOR YOUR INTERESTS</div><h1>兴趣，让生活<br><em>有回音。</em></h1><p>记录喜欢的事，也遇见喜欢相同事物的人。</p><button class="lr-cm-write" data-c-action="compose"><span>＋</span><span><b>分享一个新发现</b><small>写下此刻想说的话……</small></span><i>↗</i></button><div class="lr-cm-search-wrap"><span>⌕</span><input id="lrCmSearch" type="search" placeholder="搜索帖子、话题或分区……" value="${esc(searchTerm)}"></div></section>
+    return `${header()}<main class="lr-cm-scroll"><section class="lr-cm-welcome"><button class="lr-cm-write" data-c-action="compose"><span>＋</span><span><b>分享一个新发现</b><small>写下此刻想说的话……</small></span><i>↗</i></button><div class="lr-cm-search-wrap"><span>⌕</span><input id="lrCmSearch" type="search" placeholder="搜索帖子、话题或分区……" value="${esc(searchTerm)}"></div></section>
       <section class="lr-cm-section"><div class="lr-cm-section-head"><div><small>EXPLORE BY INTEREST</small><h2>发现兴趣分区</h2></div><button data-c-action="groups">全部分区 ↗</button></div><div class="lr-cm-cats">${featured}</div></section>
       <section class="lr-cm-section lr-cm-feed"><div class="lr-cm-section-head"><div><small>COMMUNITY NOTES</small><h2>社区动态</h2></div><span class="lr-cm-local-pill">AI 虚拟社区</span></div><div class="lr-cm-ai-panel"><div><b>让社区生活起来</b><small>每轮随机生成 15–20 篇动态 · 仅调用 1 次 API · 每篇 5–7 条评论 · 已加入 ${Array.isArray(profile.aiUsers)?profile.aiUsers.length:0} 位随机网友</small></div><button class="lr-cm-primary" data-c-action="ai-generate">✦ 生成社区动态</button><div class="lr-cm-ai-status" id="lrCmAiStatus">${aiBusy?'AI 正在创作…':'六个分区随机分布，每轮生成 15–20 篇帖子'}</div></div><div class="lr-cm-feed-tabs"><button class="${sortMode==='new'?'on':''}" data-c-action="sort" data-id="new">最新</button><button class="${sortMode==='hot'?'on':''}" data-c-action="sort" data-id="hot">热门</button></div>
       <div class="lr-cm-post-list">${list.length?list.map(p=>postCard(p)).join(''):emptyState()}</div></section><div class="lr-cm-local-note">AI 内容由你配置的模型生成 · 帖子与资料保存在当前设备</div></main>${bottomNav('home')}`;
@@ -682,7 +682,7 @@
 .lr-cm-brand b{display:block;font-size:10px;letter-spacing:2px;font-weight:650}.lr-cm-brand small{display:block;font-size:9px;letter-spacing:2px;color:#96978e;margin-top:3px}
 .lr-cm-header-actions{display:flex;gap:8px;align-items:center}.lr-cm-header-actions button{width:36px;height:36px;border:1px solid #e6e5dc;background:#fff;border-radius:50%;font-size:20px;color:#656b60}.lr-cm-header-actions button:last-child{font-size:24px;font-weight:300}
 .lr-cm-scroll{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:0 20px calc(104px + env(safe-area-inset-bottom));scrollbar-width:thin}
-.lr-cm-welcome{padding:35px 2px 27px}.lr-cm-eyebrow{font-size:9px;letter-spacing:2.5px;color:#93968a;font-weight:650}
+.lr-cm-welcome{padding:16px 2px 18px}.lr-cm-eyebrow{font-size:9px;letter-spacing:2.5px;color:#93968a;font-weight:650}
 .lr-cm-welcome h1,.lr-cm-page-intro h1,.lr-cm-compose h1{font:400 34px/1.27 Georgia,"Noto Serif SC",serif;letter-spacing:.02em;margin:13px 0 10px;color:#353b33}
 .lr-cm-welcome h1 em,.lr-cm-page-intro h1 em,.lr-cm-compose h1 em{font-style:normal;color:#78907a}
 .lr-cm-welcome>p,.lr-cm-page-intro>p{font-size:13px;color:#85877e;line-height:1.8;margin:0 0 22px}
