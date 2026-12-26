@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#fff7fb"><title>星星助手 · LOVE RECORD</title>
-<link rel="stylesheet" href="./star-assistant.css?v=7">
+<link rel="stylesheet" href="./star-assistant.css?v=9">
 </head>
 <body>
 <div class="star-app">
@@ -24,6 +24,17 @@
 <button id="uploadShortcut"><i>⌕</i><b>截图诊断</b><small>上传截图，帮你分析问题</small></button>
 <button data-prompt="请介绍当前版本的更新内容和功能变更。"><i>▤</i><b>版本说明</b><small>了解版本与更新内容</small></button>
 <button data-prompt="我遇到了故障，请告诉我应该如何提供信息并排查。"><i>♡</i><b>故障排查</b><small>一步步解决异常</small></button>
+</section>
+<section class="home-ask" aria-label="直接向星星提问">
+  <div class="home-ask-heading"><b>没有找到你想问的问题？</b><span>直接向星星提问</span></div>
+  <div class="home-ask-preview" id="homeAskPreview" hidden></div>
+  <div class="home-ask-row">
+    <button type="button" id="homeAskImageBtn" class="home-ask-image" aria-label="附加图片">＋</button>
+    <textarea id="homeAskInput" rows="1" maxlength="4000" placeholder="输入你想问的任何问题……"></textarea>
+    <button type="button" id="homeAskSend" class="home-ask-send">发送</button>
+    <input id="homeAskFile" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+  </div>
+  <p class="home-ask-note">支持文字和 PNG / JPG / WEBP 截图 · 单张不超过 8MB</p>
 </section>
 <section class="question-bank" id="questionBank">
   <div class="section-title">常见问题库 <span>✦</span></div>
@@ -109,5 +120,5 @@
 <div id="toast" class="toast"></div>
 </div>
 <script src="./global-font.js?v=101"></script>
-<script src="./star-assistant.js?v=13"></script>
+<script src="./star-assistant.js?v=16"></script>
 <script src="./lr-global-accent-v1.js?v=1"></script></body></html>
